@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Maximize2 } from 'lucide-react'
 import { encodeQr, qrSvgPath } from '@/lib/vip/qr'
-import { Monogram } from '../monogram'
+import { VipLogo } from '../brand/vip-logo'
 
 /** The member number as a scannable QR (inline SVG, dark on white with a quiet zone). */
 export function QrCode({ value, size = 160, label }: { value: string; size?: number; label: string }) {
@@ -46,8 +46,8 @@ export function MemberCard({
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand-500/20 blur-3xl" />
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Monogram size={28} />
+          <div className="flex flex-col items-start gap-2">
+            <VipLogo height={30} />
             <span className="vip-kicker">Member card</span>
           </div>
           <p className="mt-4 truncate text-lg font-bold">{name}</p>

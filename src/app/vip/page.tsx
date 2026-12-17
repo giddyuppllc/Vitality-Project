@@ -15,7 +15,7 @@ import { getTierRewardSettings } from '@/lib/vip/rewards'
 import { getVipSettings } from '@/lib/vip/settings'
 import { getEarningRules } from '@/lib/vip/earning'
 import { Wordmark } from '@/components/vip/ui'
-import { Monogram } from '@/components/vip/monogram'
+import { VipLogo } from '@/components/vip/brand/vip-logo'
 import { SignOutButton } from '@/components/vip/sign-out-button'
 import { formatPrice, cn } from '@/lib/utils'
 
@@ -159,8 +159,8 @@ export default async function VipLanding() {
             <div className="absolute -inset-8 rounded-[40px] bg-[radial-gradient(closest-side,rgba(29,111,214,0.28),transparent)]" />
             <div className="vip-surface-strong vip-premium relative space-y-3 p-5">
               <div className="flex items-center gap-3">
-                <Monogram size={44} />
-                <div>
+                <VipLogo height={34} />
+                <div className="ml-auto text-right">
                   <p className="vip-kicker">Your Clubhouse</p>
                   <p className="font-bold">Good morning</p>
                 </div>
@@ -392,8 +392,8 @@ export default async function VipLanding() {
         {/* Closing */}
         <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
           <div className="vip-surface-strong vip-premium flex flex-col items-start gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10">
-            <div className="flex items-center gap-4">
-              <Monogram size={52} />
+            <div className="flex flex-col items-start gap-4">
+              <VipLogo height={56} />
               <div>
                 <h2 className="text-2xl font-bold tracking-tight">{LANDING.closingTitle}</h2>
                 <p className="mt-1.5 text-white/70">{LANDING.closingBody}</p>

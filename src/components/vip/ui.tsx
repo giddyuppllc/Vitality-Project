@@ -1,29 +1,15 @@
 import type { MembershipTier } from '@prisma/client'
 import { cn } from '@/lib/utils'
 import { TIER_BENEFITS } from '@/lib/membership-tiers'
-import { Monogram } from './monogram'
+import { VipLogo } from './brand/vip-logo'
 
 /**
  * Small presentational pieces shared by the clubhouse pages (server-safe).
  */
 
-/** Clubhouse wordmark: the VP monogram + name. */
+/** Clubhouse wordmark: The Vitality Project logo with VIP. */
 export function Wordmark({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <Monogram size={36} />
-      {compact ? (
-        <span className="sr-only">The Vitality Project Clubhouse</span>
-      ) : (
-        <span className="leading-tight">
-          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.2em] text-white/55">
-            The Vitality Project
-          </span>{' '}
-          <span className="block text-[15px] font-extrabold tracking-tight text-white">Clubhouse</span>
-        </span>
-      )}
-    </span>
-  )
+  return <VipLogo height={compact ? 34 : 46} />
 }
 
 const TIER_STYLE: Record<MembershipTier, string> = {
