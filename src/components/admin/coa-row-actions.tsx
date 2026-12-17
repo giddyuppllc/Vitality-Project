@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { Pencil, Trash2 } from 'lucide-react'
 
 export function CoaRowActions({ id }: { id: string }) {
   const router = useRouter()
@@ -20,15 +21,24 @@ export function CoaRowActions({ id }: { id: string }) {
     }
   }
 
+  // 44px targets: this list is used from a phone.
   return (
-    <button
-      onClick={handleDelete}
-      disabled={busy}
-      className="p-1.5 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40"
-      aria-label="Delete CoA"
-      title="Delete CoA"
-    >
-      <Trash2 className="w-4 h-4" />
-    </button>
+    <>
+      <Link
+        href={`/admin/coa/${id}/edit`}
+        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs text-white/70 bg-white/[0.05] hover:bg-white/10 hover:text-white transition-colors"
+      >
+        <Pencil className="w-4 h-4" /> Edit
+      </Link>
+      <button
+        onClick={handleDelete}
+        disabled={busy}
+        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+        aria-label="Delete CoA"
+        title="Delete CoA"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </>
   )
 }

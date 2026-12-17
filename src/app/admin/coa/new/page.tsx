@@ -30,7 +30,7 @@ export default async function CoaNewPage() {
 
       <h1 className="text-2xl font-bold mb-1">Upload Certificate of Analysis</h1>
       <p className="text-white/40 mb-8 text-sm">
-        Attach a PDF or paste an external URL. Each upload is preserved as a new record — full history per peptide is kept.
+        Take a photo of the certificate, choose a PDF or image, or paste a link. Each upload is kept as its own record, so every lot stays in the history.
       </p>
 
       <CoaUploadForm products={products} />

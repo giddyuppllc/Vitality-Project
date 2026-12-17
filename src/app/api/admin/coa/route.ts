@@ -3,22 +3,15 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
-import fs from 'fs/promises'
-import path from 'path'
-import crypto from 'crypto'
 import { z } from 'zod'
-
-const COA_DIR = path.resolve(process.cwd(), 'public', 'coa')
-
-// Uploaded certificates are served from the store's own origin (/coa/...), so
-// only document/image types are accepted — an uploaded .html or .svg would be
-// stored XSS on vitalityproject.global.
-const ALLOWED_EXT = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp'])
-const MAX_COA_BYTES = 25 * 1024 * 1024
-
-async function ensureDir() {
-  await fs.mkdir(COA_DIR, { recursive: true }).catch(() => {})
-}
+import {
+  CoaFileError,
+  assertProductSlug,
+  documentUrlSchema,
+  saveCoaFile,
+  textFields,
+  uploadedFile,
+} from '@/lib/coa-files'
 
 // ── GET /api/admin/coa?q=... — list / search ─────────────────────────────────
 export const dynamic = 'force-dynamic'
@@ -60,8 +53,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  await ensureDir()
-
   const formData = await req.formData()
 
   const schema = z.object({
@@ -74,22 +65,11 @@ export async function POST(req: NextRequest) {
     purity: z.string().optional(),
     testingLab: z.string().optional(),
     notes: z.string().optional(),
-    // external URL alternative to file upload — http(s) or a site path (it is rendered
-    // as a link on the public COA pages; javascript:/data: would run there)
-    documentUrl: z
-      .string()
-      .trim()
-      .refine(
-        (u) => u === '' || /^https?:\/\//i.test(u) || /^\/(?!\/)/.test(u),
-        'Document URL must start with https:// (or be a /path on this site)',
-      )
-      .optional(),
+    // external URL alternative to file upload
+    documentUrl: documentUrlSchema.optional(),
   })
 
-  const fields: Record<string, string> = {}
-  formData.forEach((value, key) => {
-    if (typeof value === 'string') fields[key] = value
-  })
+  const fields = textFields(formData)
 
   let parsed
   try {
@@ -104,28 +84,14 @@ export async function POST(req: NextRequest) {
 
   let documentUrl = parsed.documentUrl ?? ''
   let fileName: string | null = null
-
-  const file = formData.get('file')
-  if (file && file instanceof File && file.size > 0) {
-    const safeBase = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80)
-    const id = crypto.randomBytes(8).toString('hex')
-    const ext = (path.extname(safeBase) || '.pdf').toLowerCase()
-    if (!ALLOWED_EXT.has(ext)) {
-      return NextResponse.json(
-        { error: 'Upload a PDF or an image (JPG, PNG, WebP).' },
-        { status: 400 },
-      )
-    }
-    if (file.size > MAX_COA_BYTES) {
-      return NextResponse.json({ error: 'File too large (max 25MB)' }, { status: 413 })
-    }
-    const stem = path.basename(safeBase, ext)
-    const finalName = `${id}-${stem}${ext}`
-    const targetPath = path.join(COA_DIR, finalName)
-    const ab = await file.arrayBuffer()
-    await fs.writeFile(targetPath, Buffer.from(ab))
-    documentUrl = `/coa/${finalName}`
-    fileName = file.name
+  let productSlug: string | null
+  try {
+    productSlug = await assertProductSlug(parsed.productSlug)
+    const file = uploadedFile(formData)
+    if (file) ({ documentUrl, fileName } = await saveCoaFile(file))
+  } catch (err) {
+    if (err instanceof CoaFileError) return NextResponse.json({ error: err.message }, { status: err.status })
+    throw err
   }
 
   if (!documentUrl) {
@@ -138,7 +104,7 @@ export async function POST(req: NextRequest) {
   const created = await prisma.certificateOfAnalysis.create({
     data: {
       productName: parsed.productName.trim(),
-      productSlug: parsed.productSlug?.trim() || null,
+      productSlug,
       variant: parsed.variant?.trim() || null,
       lotNumber: parsed.lotNumber.trim(),
       documentUrl,

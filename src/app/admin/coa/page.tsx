@@ -98,8 +98,8 @@ export default async function CoaPage({ searchParams }: Props) {
             </div>
             <div className="divide-y divide-white/5">
               {items.map((r) => (
-                <div key={r.id} className="px-5 py-4 flex items-center gap-4 flex-wrap">
-                  <div className="flex-1 min-w-[280px]">
+                <div key={r.id} className="px-4 sm:px-5 py-4 flex items-center gap-3 sm:gap-4 flex-wrap">
+                  <div className="flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[280px]">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="font-mono text-sm text-brand-300">{r.lotNumber}</span>
                       {r.variant && (
@@ -124,6 +124,9 @@ export default async function CoaPage({ searchParams }: Props) {
                       <span>· Uploaded {formatDate(r.createdAt)}</span>
                       {r.uploadedByName && <span>by {r.uploadedByName}</span>}
                     </div>
+                    <p className="text-xs mt-1 text-white/45">
+                      {r.productSlug ? <>On product page: <span className="text-white/70">/products/{r.productSlug}</span></> : 'Library only (not on a product page)'}
+                    </p>
                     {r.notes && (
                       <p className="text-xs text-white/50 mt-1.5 italic">{r.notes}</p>
                     )}
@@ -133,7 +136,7 @@ export default async function CoaPage({ searchParams }: Props) {
                       href={r.documentUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs px-3 py-1.5 rounded-lg bg-brand-500/15 text-brand-300 hover:bg-brand-500/25 hover:text-white transition-colors"
+                      className="inline-flex items-center min-h-[44px] text-xs px-3 rounded-lg bg-brand-500/15 text-brand-300 hover:bg-brand-500/25 hover:text-white transition-colors"
                     >
                       View CoA
                     </a>
