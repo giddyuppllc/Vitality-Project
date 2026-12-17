@@ -4,7 +4,7 @@ import { prisma } from './prisma'
 const FROM =
   process.env.EMAIL_FROM ||
   'The Vitality Project <noreply@vitalityproject.global>'
-const REPLY_TO = process.env.EMAIL_REPLY_TO || 'support@vitalityproject.global'
+const REPLY_TO = process.env.EMAIL_REPLY_TO || 'vital@vitalityproject.global'
 
 // Synthetic test recipients from local E2E scripts and audits. These addresses
 // at @vitalityproject.global don't have real mailboxes, so every send bounces

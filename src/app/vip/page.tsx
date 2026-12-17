@@ -271,9 +271,6 @@ export default async function VipLanding() {
               const popular = t === 'PLUS'
               return (
                 <div key={t} className={cn('vip-surface relative flex flex-col p-6', premium && 'vip-premium', popular && 'border-brand-400/40')} data-testid={`tier-${t}`}>
-                  {popular && (
-                    <span className="absolute -top-3 left-6 rounded-full bg-brand-500 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">Most chosen</span>
-                  )}
                   <div className="flex items-center gap-2">
                     {premium && <Sparkles className="vip-gold h-4 w-4" aria-hidden="true" />}
                     <h3 className={cn('text-lg font-bold', premium && 'vip-gold-soft')}>{VIP_COPY.tiers[t].name}</h3>

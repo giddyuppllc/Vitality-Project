@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { Sparkles, Check, Zap, Shield, Package, Star, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
+import { FREE_SHIPPING_TIERS, MAX_MEMBER_DISCOUNT_PCT } from '@/lib/membership-tiers'
 
 const plans = [
   {
@@ -61,8 +62,8 @@ const plans = [
 ]
 
 const perks = [
-  { icon: Zap, title: 'Member Pricing', desc: 'Up to 25% off every single order, every month. The more you commit, the more you save.' },
-  { icon: Package, title: 'Free Shipping', desc: 'Every membership tier includes free shipping. Quarterly and annual members get expedited.' },
+  { icon: Zap, title: 'Member Pricing', desc: `Up to ${MAX_MEMBER_DISCOUNT_PCT}% off every single order, every month. The more you commit, the more you save.` },
+  { icon: Package, title: 'Free Shipping', desc: `${FREE_SHIPPING_TIERS} include free shipping.` },
   { icon: Shield, title: 'First Access', desc: 'New compounds and stacks drop to members first. The public waits. You don\'t.' },
   { icon: Star, title: 'Member-Only Products', desc: 'Exclusive formulations and stack configurations only available to active members.' },
 ]
@@ -204,8 +205,8 @@ function MembershipPageInner() {
         <div className="glass-subtle rounded-2xl p-5 max-w-xl mx-auto">
           <h3 className="font-semibold text-white mb-3 text-sm uppercase tracking-wider">What's included</h3>
           <div className="grid grid-cols-2 gap-3 text-sm text-white/60">
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Up to 25% off every order</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Free shipping on all orders</div>
+            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Up to {MAX_MEMBER_DISCOUNT_PCT}% off every order</div>
+            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Free shipping with {FREE_SHIPPING_TIERS}</div>
             <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Member-only products</div>
             <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Early access to new drops</div>
             <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Exclusive stacks & bundles</div>

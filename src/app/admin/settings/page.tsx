@@ -153,7 +153,7 @@ export default function AdminSettingsPage() {
             label="Contact Email"
             type="email"
             {...s('siteEmail')}
-            placeholder="support@vitalityproject.global"
+            placeholder="vital@vitalityproject.global"
           />
         </Section>
 

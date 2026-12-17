@@ -89,7 +89,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer support',
-      email: 'support@vitalityproject.global',
+      email: 'vital@vitalityproject.global',
       availableLanguage: ['English'],
     },
   }

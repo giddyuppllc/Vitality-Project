@@ -38,3 +38,17 @@ export const TIER_BENEFITS = {
     label: 'Premium Stacks',
   },
 } as const
+
+/**
+ * What the membership page may claim, derived from the tiers above so the copy
+ * can't promise more than checkout gives (it said "up to 25%" and "free
+ * shipping on every tier"; the top tier is 15% and The Club pays shipping).
+ */
+export const MAX_MEMBER_DISCOUNT_PCT = Math.max(
+  ...Object.values(TIER_BENEFITS).map((t) => t.permanentDiscountPct),
+)
+
+export const FREE_SHIPPING_TIERS = Object.values(TIER_BENEFITS)
+  .filter((t) => t.freeShipping)
+  .map((t) => t.label)
+  .join(' and ')
