@@ -49,8 +49,10 @@ describe('clubhouse art manifest (src/lib/vip/art.ts)', () => {
       const own = PEPTIDE_ART[e.slug]
       expect(artForPeptide(e.slug, e.category), e.slug).toBe(own ?? artForCategory(e.category))
     }
-    // No file for this entry yet → the growth-hormone tile.
-    expect(artForPeptide('cjc-1295-no-dac', 'Growth hormone axis')).toBe(ART['cat-gh-axis'])
+    // Every library entry now has its own picture.
+    for (const e of entries) expect(PEPTIDE_ART[e.slug], e.slug).toBeTruthy()
+    // An unknown slug still falls back to its research-area tile.
+    expect(artForPeptide('not-in-library', 'Growth hormone axis')).toBe(ART['cat-gh-axis'])
   })
 
   it('starter courses and the monthly event series get their own pictures', () => {

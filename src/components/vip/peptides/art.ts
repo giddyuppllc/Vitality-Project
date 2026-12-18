@@ -10,6 +10,7 @@ import catSexualHealth from '@/components/vip/art/cat-sexual-health.webp'
 import catNeuro from '@/components/vip/art/cat-neuro.webp'
 import catMetabolic from '@/components/vip/art/cat-metabolic.webp'
 import pepBpc157 from '@/components/vip/art/pep-bpc-157.webp'
+import pepCjcNoDac from '@/components/vip/art/pep-cjc-1295-no-dac.webp'
 import pepCjcIpamorelin from '@/components/vip/art/pep-cjc-1295-ipamorelin.webp'
 import pepDsip from '@/components/vip/art/pep-dsip.webp'
 import pepEpithalon from '@/components/vip/art/pep-epithalon.webp'
@@ -36,9 +37,7 @@ import pepTesamorelin from '@/components/vip/art/pep-tesamorelin.webp'
  * into the clubhouse manifest, src/lib/vip/art.ts.
  *
  * An entry with no artwork of its own falls back to its research-area tile
- * (artForCategory). cjc-1295-no-dac has none yet and shows the growth-hormone
- * tile; once pep-cjc-1295-no-dac.webp exists, add its import above and its
- * row below.
+ * (artForCategory).
  */
 export interface PeptideArt {
   src: StaticImageData
@@ -78,6 +77,7 @@ export function artForCategory(category: string | null | undefined): PeptideArt 
 }
 
 export const PEPTIDE_ART: Record<string, PeptideArt> = {
+  'cjc-1295-no-dac': { src: pepCjcNoDac, alt: 'Abstract artwork for CJC-1295 (no DAC): a ribbon of light pulsing toward a glowing gland' },
   'bpc-157': { src: pepBpc157, alt: 'Abstract artwork for BPC-157: a glowing chain of beads drawn over soft tissue fibres' },
   'cjc-1295-ipamorelin': { src: pepCjcIpamorelin, alt: 'Abstract artwork for CJC-1295 with Ipamorelin: a gold molecular ribbon wound around a pale blue one' },
   dsip: { src: pepDsip, alt: 'Abstract artwork for DSIP: soft blue waves of light over a sleeping city at night' },
