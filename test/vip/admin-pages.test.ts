@@ -16,6 +16,7 @@ import PartnerDetail from '@/app/admin/vip/partners/[id]/page'
 import StatementsPage from '@/app/admin/vip/partners/statements/page'
 import ReportedConversation from '@/app/admin/vip/conversations/[id]/page'
 import LibraryPage from '@/app/admin/vip/library/page'
+import SuppliesAdmin from '@/app/admin/vip/supplies/page'
 import FitnessPage from '@/app/admin/vip/fitness/page'
 import FitArticles from '@/app/admin/vip/fitness/articles/page'
 import FitArticle from '@/app/admin/vip/fitness/articles/[id]/page'
@@ -53,6 +54,7 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/partners/statements', () => StatementsPage({ searchParams: Promise.resolve({}) })],
   ['/admin/vip/conversations/[id]', () => ReportedConversation({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/library', () => LibraryPage()],
+  ['/admin/vip/supplies', () => SuppliesAdmin()],
   ['/admin/vip/fitness', () => FitnessPage()],
   ['/admin/vip/fitness/articles', () => FitArticles()],
   ['/admin/vip/fitness/articles/[id]', () => FitArticle({ params: Promise.resolve({ id: 'nope' }) })],

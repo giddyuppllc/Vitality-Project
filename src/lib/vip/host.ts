@@ -87,7 +87,17 @@ const VIP_PASSTHROUGH_API = [/^\/api\/auth(\/|$)/, /^\/api\/vip(\/|$)/, /^\/api\
 const VIP_BLOCKED_API = [/^\/api\/auth\/(register|post-login)(\/|$)/]
 
 /** .global's PWA files must never be served on .vip (would install the store's worker). */
-const VIP_BLOCKED_FILES = new Set(['/service-worker.js', '/manifest.json', '/sitemap.xml'])
+const VIP_BLOCKED_FILES = new Set(['/service-worker.js', '/manifest.json'])
+
+/**
+ * The only crawlable part of the clubhouse: the public research-hygiene
+ * guides (owner request 2026-12-17) and the clubhouse's own sitemap that
+ * lists them. Everything else on .vip stays noindex (src/proxy.ts).
+ */
+export const VIP_INDEXABLE_PREFIX = '/research-hygiene'
+export function isVipIndexable(pathname: string): boolean {
+  return pathname === VIP_INDEXABLE_PREFIX || pathname.startsWith(`${VIP_INDEXABLE_PREFIX}/`) || pathname === '/sitemap.xml'
+}
 
 /**
  * The clubhouse's OWN installable-app files (served by src/app/vip/pwa/[file]).
@@ -126,6 +136,8 @@ export function routeFor(site: Site, pathname: string): RouteDecision {
   // ── .vip ──
   if (pathname.startsWith('/_next/')) return { kind: 'next' }
   if (pathname === '/robots.txt') return { kind: 'rewrite', path: `${VIP_PREFIX}/robots.txt` }
+  // The clubhouse's OWN sitemap (src/app/vip/sitemap.ts), never the store's.
+  if (pathname === '/sitemap.xml') return { kind: 'rewrite', path: `${VIP_PREFIX}/sitemap.xml` }
   if (VIP_BLOCKED_FILES.has(pathname)) return { kind: 'not-found' }
   if (VIP_PWA_FILES.has(pathname)) return { kind: 'rewrite', path: `${VIP_PREFIX}/pwa${pathname}` }
   if (pathname.startsWith('/api/')) {

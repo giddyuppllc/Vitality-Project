@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MembershipTier } from '@prisma/client'
 import { Bell, ExternalLink, LayoutGrid, LogOut, Search, Shield, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { isActive, visibleNav, type VipNavBadge, type VipNavItem } from '@/lib/vip/nav'
+import { isActive, navSections, visibleNav, type VipNavBadge, type VipNavItem } from '@/lib/vip/nav'
 import { Avatar, TierBadge, Wordmark } from './ui'
 import { MessagesNavLink, useUnreadMessages } from './messages-nav-link'
 
@@ -32,17 +32,20 @@ function Count({ n, className }: { n: number | undefined; className?: string }) 
   )
 }
 
-function navLabel(item: VipNavItem, badges: Badges): string {
+function navLabel(item: VipNavItem, badges: Badges, label = item.label): string {
   const n = item.badge ? badges[item.badge] : 0
-  return n ? `${item.label}, ${n} unread` : item.label
+  return n ? `${label}, ${n} unread` : label
 }
+
+const railText = (item: VipNavItem) => item.railLabel ?? item.label
 
 /**
  * Clubhouse shell. Navigation comes from ONE array (lib/vip/nav.ts):
- *  - desktop (lg+): a left rail — main sections, then everything else, spaces,
- *    and the account footer;
+ *  - desktop (lg+): a left rail grouped under section headings (Community,
+ *    Learn, Explore health, Rewards, Supplies, Account), then spaces and the
+ *    account footer;
  *  - mobile: a five-tab bottom bar plus "More", which opens a sheet with the
- *    remaining sections.
+ *    remaining items under the same headings.
  */
 export function VipShell({
   viewer,
@@ -68,8 +71,7 @@ export function VipShell({
   const badges: Badges = { ...initialBadges, messages }
   const nav = visibleNav({ suspended: viewer.suspended })
   const tabs = nav.filter((n) => n.tab).slice(0, 5)
-  const main = nav.filter((n) => n.group === 'main')
-  const more = nav.filter((n) => n.group === 'more')
+  const sections = navSections(nav)
   const sheetItems = nav.filter((n) => !n.tab)
   const moreActive = sheetItems.some((n) => isActive(n, pathname))
   // Messages is left out of the More tab's total: on mobile the top bar
@@ -94,14 +96,14 @@ export function VipShell({
         key={n.key}
         href={n.href}
         aria-current={on ? 'page' : undefined}
-        aria-label={navLabel(n, badges)}
+        aria-label={navLabel(n, badges, railText(n))}
         className={cn(
-          'vip-focus group flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
+          'vip-focus group flex min-h-[34px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
           on ? 'bg-brand-500/15 text-white ring-1 ring-inset ring-brand-400/25' : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
         )}
       >
         <n.icon className={cn('h-[18px] w-[18px] shrink-0', on ? 'text-brand-300' : 'text-white/50 group-hover:text-white/80')} aria-hidden="true" />
-        <span className="flex-1">{n.label}</span>
+        <span className="flex-1">{railText(n)}</span>
         <Count n={n.badge ? badges[n.badge] : 0} />
       </Link>
     )
@@ -156,9 +158,20 @@ export function VipShell({
       <div className="mx-auto flex max-w-7xl gap-8 px-4 pt-5 sm:px-6">
         {/* Desktop rail */}
         <aside className="vip-no-print sticky top-[5.25rem] hidden h-[calc(100vh-6rem)] w-60 shrink-0 flex-col overflow-y-auto pb-4 lg:flex" aria-label="Clubhouse">
-          <nav aria-label="Main" className="space-y-0.5">{main.map(railLink)}</nav>
-          <p className="mt-6 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Explore</p>
-          <nav aria-label="Explore" className="mt-1.5 space-y-0.5">{more.map(railLink)}</nav>
+          <nav aria-label="Clubhouse sections">
+            {sections.map((sec) => (
+              <div key={sec.key} className={sec.label ? 'mt-3.5' : undefined}>
+                {sec.label && (
+                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60" id={`rail-${sec.key}`}>
+                    {sec.label}
+                  </p>
+                )}
+                <div className="space-y-0.5" role="group" aria-labelledby={sec.label ? `rail-${sec.key}` : undefined}>
+                  {sec.items.map(railLink)}
+                </div>
+              </div>
+            ))}
+          </nav>
 
           {!viewer.suspended && spaces.length > 0 && (
             <div className="mt-6">
@@ -341,34 +354,43 @@ function MoreSheet({
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <ul className="mt-3 grid grid-cols-2 gap-2">
-          {items.map((n) => {
-            const on = isActive(n, pathname)
-            const count = n.badge ? badges[n.badge] : 0
-            return (
-              <li key={n.key}>
-                <Link
-                  href={n.href}
-                  aria-current={on ? 'page' : undefined}
-                  aria-label={navLabel(n, badges)}
-                  className={cn(
-                    'vip-focus relative flex h-full min-h-[76px] flex-col justify-between gap-2 rounded-2xl border p-3.5',
-                    on ? 'border-brand-400/40 bg-brand-500/15' : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06]',
-                  )}
-                >
-                  <span className="flex items-center justify-between">
-                    <n.icon className={cn('h-5 w-5', on ? 'text-brand-300' : 'text-white/70')} aria-hidden="true" />
-                    <Count n={count} />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-semibold">{n.label}</span>
-                    {n.hint && <span className="mt-0.5 block text-xs leading-snug text-white/60">{n.hint}</span>}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        {navSections(items).map((sec) => (
+          <section key={sec.key} className="mt-4" aria-labelledby={sec.label ? `more-${sec.key}` : undefined}>
+            {sec.label && (
+              <h3 id={`more-${sec.key}`} className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+                {sec.label}
+              </h3>
+            )}
+            <ul className="grid grid-cols-2 gap-2">
+              {sec.items.map((n) => {
+                const on = isActive(n, pathname)
+                const count = n.badge ? badges[n.badge] : 0
+                return (
+                  <li key={n.key}>
+                    <Link
+                      href={n.href}
+                      aria-current={on ? 'page' : undefined}
+                      aria-label={navLabel(n, badges, railText(n))}
+                      className={cn(
+                        'vip-focus relative flex h-full min-h-[76px] flex-col justify-between gap-2 rounded-2xl border p-3.5',
+                        on ? 'border-brand-400/40 bg-brand-500/15' : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06]',
+                      )}
+                    >
+                      <span className="flex items-center justify-between">
+                        <n.icon className={cn('h-5 w-5', on ? 'text-brand-300' : 'text-white/70')} aria-hidden="true" />
+                        <Count n={count} />
+                      </span>
+                      <span>
+                        <span className="block text-sm font-semibold">{railText(n)}</span>
+                        {n.hint && <span className="mt-0.5 block text-xs leading-snug text-white/60">{n.hint}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
         <div className="mt-4 space-y-1 border-t border-white/[0.08] pt-3">
           <div className="px-1 pb-1"><TierBadge tier={viewer.tier} admin={viewer.isAdmin} /></div>
           <a href={shopUrl} className="vip-focus flex min-h-[44px] items-center gap-3 rounded-xl px-2 text-sm text-white/75 hover:bg-white/[0.05]">

@@ -76,6 +76,9 @@ const CLUBHOUSE_SOURCES = [
   path.join(root, 'scripts/vip/starter-content.ts'),
   path.join(root, 'scripts/vip/starter-courses.ts'),
   path.join(root, 'scripts/vip/starter-academy.ts'),
+  // Rendered on the clubhouse's public research-hygiene pages (shared with .global).
+  path.join(root, 'src/lib/research-hygiene.ts'),
+  ...files(path.join(root, 'src/components/research-hygiene')),
 ]
 // Surfaces the clubhouse must never carry: product/peptide sales, dosing,
 // treatment claims, supplier / manufacturer / third-party brand names, AI model names.
@@ -90,6 +93,18 @@ const LIBRARY_SURFACE = (f: string) =>
   /src\/lib\/vip\/(peptides|nav)\.ts$/.test(f.replace(/\\/g, '/'))
 const FORBIDDEN_LIBRARY = /\b(dos(e|es|ing|age)|inject(ion|able)?s?|reconstitut\w*|syringes?|agerecode|chromate|lingke|juventix|hacksmith|lance|cures?|treats? (disease|illness)|diagnos\w*|claude|gpt|openai|anthropic)\b/i
 
+// Supplies + research hygiene (owner request 2026-12-17): the Supplies list
+// names the supplies it links to (syringes, the containers they go into) and
+// the hygiene guides describe clean handling of sealed containers, so these
+// surfaces alone may say "syringe(s)" and "vial(s)", and use the single
+// category label "Reconstitution supplies". Everything else stays banned,
+// with a stricter inject* match: no peptides, no amounts or administration,
+// no supplier/lab names, no claims, no AI model names.
+const SUPPLIES_SURFACE = (f: string) =>
+  /src\/(app\/vip\/\(club\)\/supplies|app\/vip\/research-hygiene|components\/vip\/supplies|components\/research-hygiene)\//.test(f.replace(/\\/g, '/')) ||
+  /src\/lib\/(vip\/supplies|research-hygiene)\.ts$/.test(f.replace(/\\/g, '/'))
+const FORBIDDEN_SUPPLIES = /\b(peptides?|dos(e|es|ing|age)|inject\w*|reconstitut(?!ion supplies\b)\w*|BPC|TB-?500|agerecode|chromate|lingke|juventix|hacksmith|lance|IPS|cures?|treats? (disease|illness)|diagnos\w*|claude|gpt|openai|anthropic)\b/i
+
 describe('clubhouse copy guard', () => {
   it('no product / dosing / supplier / model wording in any clubhouse source or starter content', () => {
     const hits: string[] = []
@@ -100,7 +115,7 @@ describe('clubhouse copy guard', () => {
         .replace(/^\s*\/\/.*$/gm, '')
         // module paths are code, not copy
         .replace(/^\s*import [\s\S]*? from '[^']*'$/gm, '')
-      const m = text.match(LIBRARY_SURFACE(f) ? FORBIDDEN_LIBRARY : FORBIDDEN)
+      const m = text.match(SUPPLIES_SURFACE(f) ? FORBIDDEN_SUPPLIES : LIBRARY_SURFACE(f) ? FORBIDDEN_LIBRARY : FORBIDDEN)
       if (m) hits.push(`${path.relative(root, f)}: ${m[0]}`)
     }
     expect(hits).toEqual([])
@@ -110,6 +125,18 @@ describe('clubhouse copy guard', () => {
     expect(FORBIDDEN.test('Reconstitute the vial')).toBe(true)
     expect(FORBIDDEN.test('AgeREcode')).toBe(true)
     expect(FORBIDDEN.test('Protein first')).toBe(false)
+    // the supplies/hygiene exemption is narrow
+    expect(FORBIDDEN_SUPPLIES.test('Sterile single-use syringes and sealed vials')).toBe(false)
+    expect(FORBIDDEN_SUPPLIES.test('Reconstitution supplies')).toBe(false)
+    expect(FORBIDDEN_SUPPLIES.test('Reconstitute the powder')).toBe(true)
+    expect(FORBIDDEN_SUPPLIES.test('before injecting')).toBe(true)
+    expect(FORBIDDEN_SUPPLIES.test('the right dose')).toBe(true)
+    expect(FORBIDDEN_SUPPLIES.test('research peptides')).toBe(true)
+    expect(FORBIDDEN_SUPPLIES.test('made by Lingke')).toBe(true)
+    // the exemption only covers the supplies + hygiene files
+    expect(SUPPLIES_SURFACE(path.join(root, 'src/app/vip/(club)/supplies/page.tsx'))).toBe(true)
+    expect(SUPPLIES_SURFACE(path.join(root, 'src/app/vip/(club)/feed/page.tsx'))).toBe(false)
+    expect(SUPPLIES_SURFACE(path.join(root, 'src/lib/vip/nav.ts'))).toBe(false)
   })
 
   it('no paragraph starts with "And"; no copy-needed placeholders remain', () => {
