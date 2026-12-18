@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { memberRateLimit } from '@/lib/vip/guard'
 import { createAdminNotification } from '@/lib/notifications'
+import { isBlockedBetween } from '@/lib/vip/blocks'
+import { memberWhere } from '@/lib/vip/members'
+import { REPORT_CATEGORIES } from '@/lib/vip/moderation'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,9 +15,14 @@ const schema = z
     postId: z.string().max(64).optional(),
     commentId: z.string().max(64).optional(),
     messageId: z.string().max(64).optional(),
-    reason: z.string().trim().min(3).max(1000),
+    /** A member (their profile, name, photo or behaviour). */
+    userId: z.string().max(64).optional(),
+    category: z.enum(REPORT_CATEGORIES).optional(),
+    reason: z.string().trim().max(1000).default(''),
   })
-  .refine((v) => [v.postId, v.commentId, v.messageId].filter(Boolean).length === 1, 'Exactly one of postId / commentId / messageId')
+  .refine((v) => [v.postId, v.commentId, v.messageId, v.userId].filter(Boolean).length === 1, 'Exactly one of postId / commentId / messageId / userId')
+  // A category is enough on its own; "Something else" (or no category) needs words.
+  .refine((v) => (v.category && v.category !== 'OTHER') || v.reason.length >= 3, 'Please say briefly what is wrong.')
 
 /**
  * POST /api/vip/reports — flag a post, comment or direct message for the
@@ -32,7 +40,8 @@ export async function POST(req: NextRequest) {
 
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return vipJson({ error: 'Please say briefly what is wrong.' }, { status: 400 })
-  const { postId, commentId, messageId, reason } = parsed.data
+  const { postId, commentId, messageId, userId, category } = parsed.data
+  const reason = parsed.data.reason || '(no details given)'
 
   let conversationId: string | null = null
   if (messageId) {
@@ -49,17 +58,26 @@ export async function POST(req: NextRequest) {
     if (!msg || !member) return vipJson({ error: 'Not found' }, { status: 404 })
     if (msg.senderId === viewer.userId) return vipJson({ error: 'You can’t report your own message.' }, { status: 400 })
     conversationId = msg.conversationId
-  } else {
-    const exists = postId
-      ? await prisma.vipPost.findUnique({ where: { id: postId }, select: { id: true } })
-      : await prisma.vipComment.findUnique({ where: { id: commentId! }, select: { id: true } })
+  } else if (userId) {
+    if (userId === viewer.userId) return vipJson({ error: 'You can’t report yourself.' }, { status: 400 })
+    const exists = await prisma.user.count({ where: { AND: [memberWhere, { id: userId }] } })
     if (!exists) return vipJson({ error: 'Not found' }, { status: 404 })
+  } else {
+    // Only content the viewer can see: not hidden, not by someone blocked either way, not their own.
+    const item = postId
+      ? await prisma.vipPost.findUnique({ where: { id: postId }, select: { authorId: true, hiddenAt: true } })
+      : await prisma.vipComment.findUnique({ where: { id: commentId! }, select: { authorId: true, hiddenAt: true } })
+    if (!item || item.hiddenAt || (await isBlockedBetween(viewer.userId, item.authorId))) {
+      return vipJson({ error: 'Not found' }, { status: 404 })
+    }
+    if (item.authorId === viewer.userId) return vipJson({ error: 'You can’t report your own post or comment.' }, { status: 400 })
   }
 
   const already = await prisma.vipReport.findFirst({
     where: {
       reporterId: viewer.userId,
-      ...(postId ? { postId } : commentId ? { commentId } : { messageId }),
+      status: userId ? 'OPEN' : undefined,
+      ...(postId ? { postId } : commentId ? { commentId } : messageId ? { messageId } : { reportedUserId: userId }),
     },
     select: { id: true },
   })
@@ -71,12 +89,15 @@ export async function POST(req: NextRequest) {
       postId: postId ?? null,
       commentId: commentId ?? null,
       messageId: messageId ?? null,
+      reportedUserId: userId ?? null,
       conversationId,
       reason,
+      category: category ?? null,
+      source: 'MEMBER',
     },
     select: { id: true },
   })
-  const kind = postId ? 'post' : commentId ? 'comment' : 'direct message'
+  const kind = postId ? 'post' : commentId ? 'comment' : messageId ? 'direct message' : 'member'
   await createAdminNotification({
     type: 'SYSTEM',
     title: 'Clubhouse report',

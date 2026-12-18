@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { trackCronRun } from '@/lib/cron-tracker'
 import { runVipNotify } from '@/lib/vip/mailer'
+import { liftExpiredSuspensions } from '@/lib/vip/moderation'
 
 // Cron — clubhouse email + calendar upkeep. Run every 15 minutes:
 //   • publishes the next occurrence of each monthly event series
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   const dryRun = req.nextUrl.searchParams.get('dryRun') === '1'
+  // Timed community suspensions that ran out come back into the directory.
+  if (!dryRun) await liftExpiredSuspensions().catch((err) => console.error('[cron/vip-notify] lift', err))
   return trackCronRun(
     dryRun ? 'VIP notify (dry run)' : 'VIP notify',
     () => runVipNotify({ dryRun }),

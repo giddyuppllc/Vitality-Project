@@ -284,3 +284,6 @@ ${textFooter(a.userId, 'rewards')}`
 
 /** Building blocks for templates kept in other files (lib/vip/academy-emails.ts). */
 export const emailParts = { h1, p, small, button, panel, layout, textFooter, firstName }
+
+/** Shared building blocks for clubhouse emails built in other modules (lib/vip/social-emails.ts). */
+export const vipEmailParts = { layout, h1, p, small, button, panel, textFooter, firstName }

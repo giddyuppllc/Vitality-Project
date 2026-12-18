@@ -3,7 +3,9 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { listFeed } from '@/lib/vip/feed'
-import { memberRateLimit, spamCheck, MAX_POST_CHARS, MAX_POST_IMAGES } from '@/lib/vip/guard'
+import { complianceCheck, memberRateLimit, spamCheck, MAX_POST_CHARS, MAX_POST_IMAGES } from '@/lib/vip/guard'
+import { flagForReview } from '@/lib/vip/moderation'
+import { loadProfile } from '@/lib/vip/social'
 import { isVipMediaUrl } from '@/lib/vip/media'
 import { notifyForContent } from '@/lib/vip/notify'
 import { syncPostHashtags } from '@/lib/vip/hashtags'
@@ -22,6 +24,13 @@ export async function GET(req: NextRequest) {
   if (gate.response) return gate.response
   const sp = req.nextUrl.searchParams
   const tag = sp.get('tag')
+  const author = sp.get('author')
+  if (author) {
+    // One member's posts follow their profile's privacy (followers-only
+    // profiles show the grid to followers and the team), and blocks.
+    const profile = await loadProfile(gate.viewer, author)
+    if (!profile || profile.blockedByMe || !profile.full) return vipJson({ pinned: [], posts: [], nextCursor: null })
+  }
   const feed = await listFeed({
     viewer: gate.viewer,
     space: sp.get('space'),
@@ -76,6 +85,9 @@ export async function POST(req: NextRequest) {
   }
   const spam = await spamCheck({ kind: 'post', userId: viewer.userId, body })
   if (spam) return vipJson({ error: spam }, { status: 422 })
+  // Team posts are written by the team; member posts go through the filter.
+  const compliance = viewer.isAdmin ? { action: 'allow' as const } : complianceCheck(body, parsed.data.videoUrl)
+  if (compliance.action === 'block') return vipJson({ error: compliance.message, code: 'compliance' }, { status: 422 })
 
   const post = await prisma.$transaction(async (tx) => {
     const created = await tx.vipPost.create({
@@ -95,6 +107,9 @@ export async function POST(req: NextRequest) {
     await syncPostHashtags(created.id, body, created.createdAt, tx)
     return created
   })
+  if (compliance.action === 'review' && compliance.category) {
+    await flagForReview({ authorId: viewer.userId, postId: post.id, category: compliance.category, matched: compliance.matched })
+  }
   await notifyForContent({ actorId: viewer.userId, body, postId: post.id })
   const points = await awardPostPoints(viewer.userId, post.createdAt)
   return vipJson({ ok: true, id: post.id, points }, { status: 201 })

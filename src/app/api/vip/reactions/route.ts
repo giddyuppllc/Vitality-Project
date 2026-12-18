@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { memberRateLimit } from '@/lib/vip/guard'
+import { isBlockedBetween } from '@/lib/vip/blocks'
+import { notifyLike } from '@/lib/vip/notify'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,13 +31,26 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return vipJson({ error: 'Invalid reaction' }, { status: 400 })
   const { postId, commentId } = parsed.data
 
+  // The item must be visible to the viewer: not hidden or deleted, its post
+  // not hidden, and nobody involved blocked either way with the viewer.
+  let ownerId: string
+  let threadPostId: string
   if (postId) {
-    const post = await prisma.vipPost.findUnique({ where: { id: postId }, select: { hiddenAt: true } })
+    const post = await prisma.vipPost.findUnique({ where: { id: postId }, select: { hiddenAt: true, authorId: true } })
     if (!post || post.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
+    ownerId = post.authorId
+    threadPostId = postId
   } else {
-    const c = await prisma.vipComment.findUnique({ where: { id: commentId! }, select: { hiddenAt: true } })
-    if (!c || c.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
+    const c = await prisma.vipComment.findUnique({
+      where: { id: commentId! },
+      select: { hiddenAt: true, deletedAt: true, authorId: true, postId: true, post: { select: { hiddenAt: true, authorId: true } } },
+    })
+    if (!c || c.hiddenAt || c.deletedAt || c.post.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
+    if (await isBlockedBetween(viewer.userId, c.post.authorId)) return vipJson({ error: 'Not found' }, { status: 404 })
+    ownerId = c.authorId
+    threadPostId = c.postId
   }
+  if (await isBlockedBetween(viewer.userId, ownerId)) return vipJson({ error: 'Not found' }, { status: 404 })
 
   const where = postId
     ? { userId: viewer.userId, postId, kind: 'LIKE' }
@@ -46,12 +61,15 @@ export async function POST(req: NextRequest) {
     await prisma.vipReaction.delete({ where: { id: existing.id } })
     liked = false
   } else {
+    let created = false
     try {
       await prisma.vipReaction.create({ data: where })
+      created = true
     } catch {
       // double-tap race: the unique key already holds the like
     }
     liked = true
+    if (created) await notifyLike({ actorId: viewer.userId, recipientId: ownerId, postId: threadPostId, commentId: commentId ?? null })
   }
   const count = await prisma.vipReaction.count({
     where: postId ? { postId, kind: 'LIKE' } : { commentId: commentId!, kind: 'LIKE' },

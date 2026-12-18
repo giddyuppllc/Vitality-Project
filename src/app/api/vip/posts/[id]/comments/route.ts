@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
-import { MAX_COMMENT_CHARS, memberRateLimit, spamCheck } from '@/lib/vip/guard'
+import { complianceCheck, MAX_COMMENT_CHARS, memberRateLimit, spamCheck } from '@/lib/vip/guard'
+import { flagForReview } from '@/lib/vip/moderation'
 import { notifyForContent } from '@/lib/vip/notify'
 import { isBlockedBetween } from '@/lib/vip/blocks'
 
@@ -48,17 +49,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!parent || parent.postId !== postId || parent.hiddenAt) {
       return vipJson({ error: 'That comment is not available.' }, { status: 400 })
     }
+    // Blocked either way with the comment's author: it doesn't exist for the viewer.
+    if (await isBlockedBetween(viewer.userId, parent.authorId)) {
+      return vipJson({ error: 'That comment is not available.' }, { status: 400 })
+    }
     parentId = parent.parentId ?? parent.id // flatten to one level
     parentAuthorId = parent.authorId
   }
 
   const spam = await spamCheck({ kind: 'comment', userId: viewer.userId, body })
   if (spam) return vipJson({ error: spam }, { status: 422 })
+  const compliance = viewer.isAdmin ? { action: 'allow' as const } : complianceCheck(body)
+  if (compliance.action === 'block') return vipJson({ error: compliance.message, code: 'compliance' }, { status: 422 })
 
   const comment = await prisma.vipComment.create({
     data: { postId, authorId: viewer.userId, parentId, body },
     select: { id: true },
   })
+  if (compliance.action === 'review' && compliance.category) {
+    await flagForReview({ authorId: viewer.userId, commentId: comment.id, category: compliance.category, matched: compliance.matched })
+  }
   await notifyForContent({
     actorId: viewer.userId,
     body,

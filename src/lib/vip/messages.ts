@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import type { VipViewer } from './access'
 import { blockedIdSet, isBlockedBetween } from './blocks'
 import { authorSelect, getPostView, toAuthor, type AuthorView, type PostView } from './feed'
-import { MAX_LINKS, MAX_MESSAGE_CHARS } from './guard'
+import { complianceCheck, MAX_LINKS, MAX_MESSAGE_CHARS } from './guard'
 import { isVipMediaUrl } from './media'
 import { memberWhere } from './members'
 import { notifyMessage } from './notify'
@@ -97,6 +97,8 @@ export async function createGroup(
 ): Promise<{ ok: true; id: string } | Fail> {
   const others = [...new Set(memberIds.filter((id) => id !== viewer.userId))]
   if (others.length < 2) return { ok: false, error: 'A group needs at least two other members.', status: 400 }
+  const named = complianceCheck(title)
+  if (named.action === 'block') return { ok: false, error: named.message!, status: 422 }
   if (others.length + 1 > MAX_GROUP_MEMBERS) {
     return { ok: false, error: `Groups hold up to ${MAX_GROUP_MEMBERS} people.`, status: 400 }
   }
@@ -428,6 +430,13 @@ export async function sendMessage(
   if (!body && !imageUrl && !sharedPostId) return { ok: false, error: 'Write something first.', status: 400 }
   if (body.length > MAX_MESSAGE_CHARS) return { ok: false, error: `Keep it under ${MAX_MESSAGE_CHARS} characters.`, status: 400 }
   if (countLinks(body) > MAX_LINKS) return { ok: false, error: `Please include at most ${MAX_LINKS} links.`, status: 422 }
+  // Private messages get the same marketplace / use-instructions block as
+  // posts. They are never auto-flagged: the team opens a conversation only
+  // after a participant reports it.
+  if (!viewer.isAdmin) {
+    const c = complianceCheck(body)
+    if (c.action === 'block') return { ok: false, error: c.message!, status: 422 }
+  }
   if (imageUrl && !isVipMediaUrl(imageUrl)) {
     return { ok: false, error: 'Images must be uploaded through the clubhouse.', status: 400 }
   }
@@ -504,6 +513,8 @@ export async function renameGroup(viewer: VipViewer, conversationId: string, tit
   if (!me) return { ok: false, error: 'Not found', status: 404 }
   const conv = await prisma.vipConversation.findUnique({ where: { id: conversationId }, select: { isGroup: true } })
   if (!conv?.isGroup) return { ok: false, error: 'Only group conversations have a name.', status: 400 }
+  const named = complianceCheck(title)
+  if (named.action === 'block') return { ok: false, error: named.message!, status: 422 }
   await prisma.vipConversation.update({ where: { id: conversationId }, data: { title: title?.trim().slice(0, 80) || null } })
   return { ok: true }
 }

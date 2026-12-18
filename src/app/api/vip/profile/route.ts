@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
-import { memberRateLimit } from '@/lib/vip/guard'
+import { complianceCheck, memberRateLimit } from '@/lib/vip/guard'
+import { SOCIAL_NOTIFY_TYPES } from '@/lib/vip/notify'
 import { isVipMediaUrl } from '@/lib/vip/media'
 import { DM_POLICIES, PROFILE_VISIBILITY, readDmPolicy, readVisibility } from '@/lib/vip/social'
 import { normaliseTag } from '@/lib/vip/text'
@@ -26,6 +27,7 @@ export async function GET() {
         location: true,
         profileVisibility: true,
         dmPolicy: true,
+        notifyOff: true,
       },
     }),
     prisma.vipInterest.findMany({ where: { userId: gate.viewer.userId }, orderBy: { tag: 'asc' }, select: { tag: true } }),
@@ -40,6 +42,7 @@ export async function GET() {
       interests: interests.map((i) => i.tag),
       profileVisibility: readVisibility(profile?.profileVisibility),
       dmPolicy: readDmPolicy(profile?.dmPolicy),
+      notifyOff: profile?.notifyOff ?? [],
     },
   })
 }
@@ -53,6 +56,8 @@ const schema = z.object({
   interests: z.array(z.string().max(41)).max(MAX_INTERESTS).optional(),
   profileVisibility: z.enum(PROFILE_VISIBILITY as [string, ...string[]]).optional(),
   dmPolicy: z.enum(DM_POLICIES as [string, ...string[]]).optional(),
+  /** Social notification types switched off in the app (Settings). */
+  notifyOff: z.array(z.enum(SOCIAL_NOTIFY_TYPES)).max(SOCIAL_NOTIFY_TYPES.length).optional(),
 })
 
 /** PATCH /api/vip/profile — edit profile, interests and privacy settings. */
@@ -68,7 +73,10 @@ export async function PATCH(req: NextRequest) {
     const many = parsed.error.issues.some((i) => i.path[0] === 'interests')
     return vipJson({ error: many ? `Add up to ${MAX_INTERESTS} interests.` : 'Invalid profile' }, { status: 400 })
   }
-  const { displayName, bio, avatarUrl, coverUrl, location, interests, profileVisibility, dmPolicy } = parsed.data
+  const { displayName, bio, avatarUrl, coverUrl, location, interests, profileVisibility, dmPolicy, notifyOff } = parsed.data
+  // A profile is not an ad: the same marketplace / use-instructions / outside-chat filter as posts.
+  const compliance = viewer.isAdmin ? { action: 'allow' as const } : complianceCheck(displayName, bio, location, interests?.join(' '))
+  if (compliance.action === 'block') return vipJson({ error: compliance.message, code: 'compliance' }, { status: 422 })
   if (avatarUrl && !isVipMediaUrl(avatarUrl)) {
     return vipJson({ error: 'Avatars must be uploaded through the clubhouse.' }, { status: 400 })
   }
@@ -92,6 +100,7 @@ export async function PATCH(req: NextRequest) {
     ...(location !== undefined ? { location: location || null } : {}),
     ...(profileVisibility !== undefined ? { profileVisibility } : {}),
     ...(dmPolicy !== undefined ? { dmPolicy } : {}),
+    ...(notifyOff !== undefined ? { notifyOff: [...new Set(notifyOff)] } : {}),
   }
   await prisma.$transaction(async (tx) => {
     await tx.vipProfile.upsert({
