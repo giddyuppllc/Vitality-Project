@@ -54,7 +54,12 @@ export interface LibraryItem {
   fromEvent: boolean
 }
 
-export async function searchLibrary(args: { accessTier: MembershipTier; q?: string | null; category?: string | null; take?: number }) {
+/**
+ * The published resources matching a search, BEFORE any per-member gating —
+ * so a page can run it alongside the member lookup. Turn it into what a
+ * member sees with libraryFor(); never render it as is.
+ */
+export async function queryLibrary(args: { q?: string | null; category?: string | null; take?: number }) {
   const q = (args.q || '').trim().slice(0, 100)
   const where: Prisma.VipResourceWhereInput = {
     published: true,
@@ -78,8 +83,13 @@ export async function searchLibrary(args: { accessTier: MembershipTier; q?: stri
     }),
     prisma.vipResource.groupBy({ by: ['category'], where: { published: true }, _count: { _all: true } }),
   ])
+  return { rows, counts }
+}
+
+/** What a member on `accessTier` sees of a queryLibrary() result: locked items carry no link. */
+export function libraryFor({ rows, counts }: Awaited<ReturnType<typeof queryLibrary>>, accessTier: MembershipTier) {
   const items: LibraryItem[] = rows.map((r) => {
-    const allowed = tierAllows(args.accessTier, r.minTier)
+    const allowed = tierAllows(accessTier, r.minTier)
     const href = !allowed ? null : r.file ? `/api/vip/files/${r.file.id}` : r.url
     return {
       id: r.id,
@@ -98,4 +108,8 @@ export async function searchLibrary(args: { accessTier: MembershipTier; q?: stri
     }
   })
   return { items, counts: Object.fromEntries(counts.map((c) => [c.category, c._count._all])) as Record<string, number> }
+}
+
+export async function searchLibrary(args: { accessTier: MembershipTier; q?: string | null; category?: string | null; take?: number }) {
+  return libraryFor(await queryLibrary(args), args.accessTier)
 }

@@ -58,22 +58,21 @@ export interface VipViewer {
 }
 
 export async function loadVipViewer(userId: string): Promise<VipViewer | null> {
-  // Independent reads, run together (they ran one after the other).
-  const [user, { tier, membership }] = await Promise.all([
+  // Independent reads, run together: they ran one after the other (user, then
+  // its profile as a nested select, then the membership) on every page.
+  const [userRow, vipProfile, { tier, membership }] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        username: true,
-        role: true,
-        vipProfile: { select: { displayName: true, avatarUrl: true, suspendedAt: true, welcomeEmailAt: true, onboardedAt: true } },
-      },
+      select: { id: true, email: true, name: true, username: true, role: true },
+    }),
+    prisma.vipProfile.findUnique({
+      where: { userId },
+      select: { displayName: true, avatarUrl: true, suspendedAt: true, welcomeEmailAt: true, onboardedAt: true },
     }),
     getUserMembership(userId),
   ])
-  if (!user) return null
+  if (!userRow) return null
+  const user = { ...userRow, vipProfile }
   const isAdmin = user.role === 'ADMIN'
   return {
     userId: user.id,

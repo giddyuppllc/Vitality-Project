@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Download, ExternalLink, FileText, Library as LibraryIcon, Lock, PlayCircle, Search, BookOpen, Link2 } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
-import { LIBRARY_CATEGORIES, categoryLabel, kindLabel, searchLibrary } from '@/lib/vip/library'
+import { LIBRARY_CATEGORIES, categoryLabel, kindLabel, libraryFor, queryLibrary } from '@/lib/vip/library'
 import { formatBytes } from '@/lib/vip/files'
 import { EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
 import { Pill } from '@/components/vip/academy-ui'
@@ -13,11 +13,14 @@ export const metadata = { title: 'Library' }
 const KIND_ICON = { GUIDE: BookOpen, PDF: FileText, RECORDING: PlayCircle, LINK: Link2 } as const
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
-  const viewer = await requireVipPage('member')
   const { q, c } = await searchParams
   const query = typeof q === 'string' ? q.slice(0, 100) : ''
   const category = typeof c === 'string' ? c : ''
-  const { items, counts } = await searchLibrary({ accessTier: viewer.accessTier, q: query, category })
+  // The member check and the library query run together (they ran one after
+  // the other); nothing is shown unless the check passes, and what is shown
+  // is gated to this member's tier.
+  const [viewer, found] = await Promise.all([requireVipPage('member'), queryLibrary({ q: query, category })])
+  const { items, counts } = libraryFor(found, viewer.accessTier)
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const chips = [{ key: '', label: 'All', n: total }, ...LIBRARY_CATEGORIES.filter((x) => counts[x.key]).map((x) => ({ key: x.key, label: x.label, n: counts[x.key] }))]
   const href = (k: string) => {
