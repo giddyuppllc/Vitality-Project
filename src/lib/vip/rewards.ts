@@ -3,8 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { TIER_BENEFITS } from '@/lib/membership'
 import { getVipSettings } from './settings'
 import { addUtcMonths } from './time'
-import { rewardIssuedEmail } from './emails'
+import { money, rewardIssuedEmail } from './emails'
 import { sendVipEmail } from './mailer'
+import { emailEnabled, notify } from './notification-center'
 import { GLOBAL_LINKS } from './links'
 
 /**
@@ -230,6 +231,8 @@ async function sendPendingRewardNotices(period: string): Promise<number> {
   })
   if (!pending.length) return 0
   const { 'vip.rewardExpiryMonths': months } = await getVipSettings()
+  // Switchable at /admin/vip/notifications (membership.monthly_credit).
+  const emailOn = await emailEnabled('membership.monthly_credit')
   let sent = 0
   for (const g of pending) {
     const claimedAt = new Date()
@@ -241,8 +244,17 @@ async function sendPendingRewardNotices(period: string): Promise<number> {
         where: { id: g.userId },
         select: { email: true, name: true, storeCredit: { select: { balance: true } }, vipProfile: { select: { emailRewards: true } } },
       })
+      if (u) {
+        // In-app line, once per member per month (the email stays below).
+        await notify({
+          type: 'membership.monthly_credit',
+          userId: g.userId,
+          scope: period,
+          inApp: { title: `${money(g.amountCents)} store credit landed`, body: `Your ${monthLabel(period)} reward is ready at vitalityproject.global.`, href: '/rewards' },
+        })
+      }
       // Turned off (or gone): handled, nothing to send.
-      if (!u || u.vipProfile?.emailRewards === false) continue
+      if (!u || u.vipProfile?.emailRewards === false || !emailOn) continue
       const [y, m] = period.split('-').map(Number)
       const expires = months > 0 ? addUtcMonths(new Date(Date.UTC(y, m - 1, 1)), months) : null
       ok = await sendVipEmail(

@@ -24,6 +24,7 @@ import FitChallenge from '@/app/admin/vip/fitness/challenges/[id]/page'
 import FitExercises from '@/app/admin/vip/fitness/exercises/page'
 import FitPrograms from '@/app/admin/vip/fitness/programs/page'
 import FitProgram from '@/app/admin/vip/fitness/programs/[id]/page'
+import NotificationsAdmin from '@/app/admin/vip/notifications/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -60,6 +61,7 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/fitness/exercises', () => FitExercises({ searchParams: Promise.resolve({}) })],
   ['/admin/vip/fitness/programs', () => FitPrograms()],
   ['/admin/vip/fitness/programs/[id]', () => FitProgram({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/notifications', () => NotificationsAdmin()],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {

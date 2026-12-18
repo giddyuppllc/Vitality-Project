@@ -15,7 +15,16 @@ export default async function SettingsPage() {
   const viewer = await requireVipPage('member')
   const profile = await prisma.vipProfile.findUnique({
     where: { userId: viewer.userId },
-    select: { emailDigest: true, emailEvents: true, emailRewards: true },
+    select: {
+      emailDigest: true,
+      emailEvents: true,
+      emailRewards: true,
+      emailLearning: true,
+      emailFitness: true,
+      emailWeekly: true,
+      emailTips: true,
+      emailStaff: true,
+    },
   })
 
   return (
@@ -27,7 +36,13 @@ export default async function SettingsPage() {
           emailDigest: profile?.emailDigest ?? true,
           emailEvents: profile?.emailEvents ?? true,
           emailRewards: profile?.emailRewards ?? true,
+          emailLearning: profile?.emailLearning ?? true,
+          emailFitness: profile?.emailFitness ?? true,
+          emailWeekly: profile?.emailWeekly ?? true,
+          emailTips: profile?.emailTips ?? true,
+          emailStaff: profile?.emailStaff ?? true,
         }}
+        isAdmin={viewer.isAdmin}
       />
 
       <section className="vip-surface mt-5 p-5" aria-labelledby="app-h">

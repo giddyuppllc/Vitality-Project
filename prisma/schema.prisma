@@ -1556,6 +1556,12 @@ model VipProfile {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Notification email groups (docs/NOTIFICATIONS_VIP.md). Additive; default on.
+  emailLearning        Boolean   @default(true) // Academy + Library: new courses/lessons, weekly what's new
+  emailFitness         Boolean   @default(true) // challenge start / ending soon / results
+  emailWeekly          Boolean   @default(true) // the weekly Clubhouse digest
+  emailTips            Boolean   @default(true) // first-week onboarding nudges, follow-ups
+  emailStaff           Boolean   @default(true) // team alerts (admins only)
   // Social profile (all optional; null = default behaviour).
   coverUrl             String?
   location             String?
@@ -1702,6 +1708,12 @@ model VipNotification {
   user           User      @relation("VipNotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   // MESSAGE notifications: the conversation (one unread notification per conversation).
   conversationId String?
+  // System notifications (lib/vip/notification-center.ts): the type is the
+  // registry key (e.g. "event.cancelled"); text and target are stored so the
+  // row renders without joins. Null on social rows.
+  title          String?
+  body           String?   @db.Text
+  href           String?
 
   @@index([userId, readAt, createdAt])
   @@map("vip_notifications")
@@ -1828,6 +1840,48 @@ model VipEvent {
   @@index([startsAt])
   @@index([seriesId, startsAt])
   @@map("vip_events")
+}
+
+// Exactly-once guard + audit trail for every automated clubhouse notification
+// (lib/vip/notification-center.ts). `key` = "<channel>:<type>:<userId>:<scope>"
+// is claimed (INSERT … ON CONFLICT DO NOTHING) before anything is sent, so a
+// cron re-run or two overlapping triggers never send twice. Rows with channel
+// SEEN are watermarks for "new content" sweeps (no recipient).
+model VipNotificationDelivery {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  type      String
+  // EMAIL | INAPP | SEEN
+  channel   String
+  userId    String?
+  // SENT | FAILED | SKIPPED | SEEN
+  status    String
+  detail    String?
+  subject   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type, createdAt])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("vip_notification_deliveries")
+}
+
+// Last-seen account state per member, for lifecycle notifications that no
+// single code path announces (tier up/down, lapse, cancel, reactivate, a new
+// billing cycle, password or sign-in email changed). Fingerprints only — no
+// password material is stored.
+model VipMemberState {
+  userId          String    @id
+  tier            String
+  status          String
+  renewsAt        DateTime?
+  email           String?
+  passwordPrint   String?
+  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime  @default(now())
+
+  @@map("vip_member_states")
 }
 
 model VipEventRsvp {

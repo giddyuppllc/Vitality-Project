@@ -95,3 +95,13 @@ export const storeImage = (url: string | null) =>
 
 /** Signed-in hand-off to the store page (same account, member prices). */
 export const shopHref = (slug: string) => `/api/vip/shop?to=${encodeURIComponent(`/products/${slug}`)}`
+
+/**
+ * The research library as plain entries for notifications (the weekly
+ * "what's new" email links each new entry). Names and one-liners only.
+ */
+export function researchLibraryIndex(): Array<{ slug: string; name: string; summary: string; href: string }> {
+  return PEPTIDES.map((p) => ({ slug: p.slug, name: p.name, summary: p.oneLiner, href: `/peptides/${p.slug}` }))
+}
+
+export const RESEARCH_LIBRARY_HREF = '/peptides'

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { redeemReward } from '@/lib/vip/catalog'
 import { rewardsErrorResponse, userRateLimit } from '@/lib/vip/rewards-api'
+import { notifyRewardsActivity } from '@/lib/vip/notification-hooks'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
       memberNote: parsed.data.memberNote ?? null,
       shipping: parsed.data.shipping ?? null,
     })
+    if (!duplicate) void notifyRewardsActivity(gate.viewer.userId)
     return vipJson(
       { ok: true, duplicate, redemption: { id: redemption.id, status: redemption.status, kind: redemption.kind, pointsSpent: redemption.pointsSpent } },
       { status: duplicate ? 200 : 201 },

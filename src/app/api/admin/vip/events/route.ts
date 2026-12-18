@@ -5,6 +5,7 @@ import { requireAdminApi } from '@/lib/vip/access'
 import { logAudit } from '@/lib/audit'
 import { EVENT_KINDS } from '@/lib/vip/classroom'
 import { reseatWaitlist, syncRecordingToLibrary } from '@/lib/vip/events'
+import { notifyEventActivity, notifyEventUpdated, notifyRsvpActivity } from '@/lib/vip/notification-hooks'
 
 export const dynamic = 'force-dynamic'
 
@@ -74,8 +75,10 @@ export async function POST(req: NextRequest) {
         recording = { recordingUrl: url, ...(url !== (prior?.recordingUrl ?? null) ? { recordingAddedAt: url ? new Date() : null } : {}) }
       }
       let row
+      let snapshot: Awaited<ReturnType<typeof prisma.vipEvent.findUnique>> = null
       if (d.id) {
         const before = await prisma.vipEvent.findUnique({ where: { id: d.id }, select: { startsAt: true } })
+        snapshot = await prisma.vipEvent.findUnique({ where: { id: d.id } })
         row = await prisma.vipEvent.update({ where: { id: d.id }, data: { ...data, ...recording } })
         // Moved to a new time: the reminders already sent were for the old
         // time, so re-arm them for the new one.
@@ -93,6 +96,11 @@ export async function POST(req: NextRequest) {
       // archived into (or withdrawn from) the Library.
       await reseatWaitlist(id)
       await syncRecordingToLibrary(id)
+      // Members going/waitlisted hear about a new time or join link; a new
+      // replay link and any waitlist promotions go out too.
+      if (snapshot) await notifyEventUpdated(snapshot, row).catch((err) => console.error('[admin/vip/events] update notice failed:', err))
+      void notifyEventActivity(id)
+      void notifyRsvpActivity(id)
     } else if (d.op === 'delete') {
       await prisma.vipEvent.delete({ where: { id: d.id } })
       id = d.id
@@ -103,6 +111,8 @@ export async function POST(req: NextRequest) {
       })
       id = d.id
       await syncRecordingToLibrary(id)
+      // Cancelled: everyone going or waitlisted is told (once).
+      if (d.op === 'cancel') await notifyEventActivity(id)
     }
   } catch (err) {
     console.error('[admin/vip/events]', err)

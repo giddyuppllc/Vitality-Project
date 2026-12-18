@@ -4,6 +4,7 @@ import { setProductStatus } from '@/lib/products'
 import { getZelleIdentity } from '@/lib/zelle'
 import { grantTrainingAccess, hasCourseGrant } from './course-grants'
 import { sendVipEmail } from './mailer'
+import { emailEnabled, notify } from './notification-center'
 import { trainingInvoiceEmail, trainingUnlockedEmail } from './academy-emails'
 
 /**
@@ -126,7 +127,8 @@ export async function createTrainingInvoice(
     },
   })
 
-  void sendVipEmail(
+  // Switchable at /admin/vip/notifications (academy.training_invoice).
+  void emailEnabled('academy.training_invoice').then((on) => on && sendVipEmail(
     user.email,
     trainingInvoiceEmail({
       userId: user.id,
@@ -138,7 +140,7 @@ export async function createTrainingInvoice(
       zelleAlt: zelle.altHandle,
       zelleName: zelle.displayName,
     }),
-  ).catch((err) => console.error('[vip/training] invoice email failed:', err))
+  )).catch((err) => console.error('[vip/training] invoice email failed:', err))
 
   return {
     already: false,
@@ -164,10 +166,13 @@ export async function grantTrainingFromOrder(order: {
   if (!created) return 'already'
   const user = await prisma.user.findUnique({ where: { id: order.userId }, select: { email: true, name: true } })
   if (user) {
-    void sendVipEmail(
+    const userId = order.userId
+    void emailEnabled('academy.training_unlocked').then((on) => on && sendVipEmail(
       user.email,
-      trainingUnlockedEmail({ userId: order.userId, name: user.name, courseTitle: course.title, courseSlug: course.slug }),
-    ).catch((err) => console.error('[vip/training] unlocked email failed:', err))
+      trainingUnlockedEmail({ userId, name: user.name, courseTitle: course.title, courseSlug: course.slug }),
+    )).catch((err) => console.error('[vip/training] unlocked email failed:', err))
+    // In-app line (the email above stays the existing template).
+    void notify({ type: 'academy.training_unlocked', userId, scope: course.id, inApp: { title: `${course.title} is open`, body: 'Your payment is confirmed.', href: `/classroom/${course.slug}` } })
   }
   return 'granted'
 }

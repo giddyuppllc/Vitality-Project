@@ -187,6 +187,15 @@ export const VIP_COPY = {
     emailDigest: ['Daily digest', 'One email a day when members reply to you or mention you.'],
     emailEvents: ['Event reminders', 'A day before and an hour before sessions you RSVP to.'],
     emailRewards: ['Monthly reward notice', 'A short note when your credit lands on the 1st.'],
+    // Notification groups added with the notification centre (docs/NOTIFICATIONS_VIP.md).
+    emailRewardsMore: 'Also points summaries, badges, referrals and expiring credit or points.',
+    emailEventsMore: 'Also new sessions, "live now", replays and follow-ups.',
+    emailLearning: ['Academy and Library', 'New courses and lessons, and a weekly note when the Library adds something.'],
+    emailFitness: ['Fitness challenges', 'When a challenge you joined starts, is nearly over, and the results.'],
+    emailWeekly: ['Weekly digest', 'Monday: your sessions, points and anything you missed.'],
+    emailTips: ['Tips for your first week', 'A few short nudges while you settle in.'],
+    emailStaff: ['Team alerts', 'New members, full sessions, reward requests and failed sends (team only).'],
+    emailAlways: 'Account, security, RSVP and reward-order emails always send.',
   },
 
   emailPage: {

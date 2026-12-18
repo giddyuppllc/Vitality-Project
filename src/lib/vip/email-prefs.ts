@@ -10,19 +10,42 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
  *
  * Signed with NEXTAUTH_SECRET (already on the box); no new secret.
  */
-export const EMAIL_KINDS = ['digest', 'events', 'rewards', 'all'] as const
+export const EMAIL_KINDS = ['digest', 'events', 'rewards', 'learning', 'fitness', 'weekly', 'tips', 'staff', 'all'] as const
 export type EmailKind = (typeof EMAIL_KINDS)[number]
 
-export const KIND_FIELDS: Record<Exclude<EmailKind, 'all'>, 'emailDigest' | 'emailEvents' | 'emailRewards'> = {
+export type EmailPrefField =
+  | 'emailDigest'
+  | 'emailEvents'
+  | 'emailRewards'
+  | 'emailLearning'
+  | 'emailFitness'
+  | 'emailWeekly'
+  | 'emailTips'
+  | 'emailStaff'
+
+export const KIND_FIELDS: Record<Exclude<EmailKind, 'all'>, EmailPrefField> = {
   digest: 'emailDigest',
   events: 'emailEvents',
   rewards: 'emailRewards',
+  learning: 'emailLearning',
+  fitness: 'emailFitness',
+  weekly: 'emailWeekly',
+  tips: 'emailTips',
+  staff: 'emailStaff',
 }
+
+/** Every per-member email switch (VipProfile columns, all default on). */
+export const EMAIL_PREF_FIELDS = Object.values(KIND_FIELDS)
 
 export const KIND_LABELS: Record<EmailKind, string> = {
   digest: 'the daily reply & mention digest',
   events: 'event reminders',
   rewards: 'monthly reward notices',
+  learning: 'Academy and Library updates',
+  fitness: 'fitness challenge updates',
+  weekly: 'the weekly Clubhouse digest',
+  tips: 'first-week tips and follow-ups',
+  staff: 'team alerts',
   all: 'all Clubhouse emails',
 }
 
@@ -50,4 +73,14 @@ export function vipBaseUrl(): string {
 export function prefLink(userId: string, kind: EmailKind): string {
   const q = new URLSearchParams({ u: userId, k: kind, t: signPrefToken(userId, kind) })
   return `${vipBaseUrl()}/email?${q.toString()}`
+}
+
+/**
+ * RFC 8058 one-click unsubscribe target for the List-Unsubscribe header: the
+ * existing POST /api/vip/email-prefs, with the signed token in the query
+ * (mail providers POST `List-Unsubscribe=One-Click` to it).
+ */
+export function oneClickLink(userId: string, kind: EmailKind): string {
+  const q = new URLSearchParams({ u: userId, k: kind, t: signPrefToken(userId, kind) })
+  return `${vipBaseUrl()}/api/vip/email-prefs?${q.toString()}`
 }

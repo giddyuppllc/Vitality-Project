@@ -7,11 +7,13 @@ import {
   clubhouseDigestEmail,
   clubhouseWelcomeEmail,
   eventReminderEmail,
+  formatEventTime,
   type DigestItem,
   type Rendered,
 } from './emails'
 import { nextMonthlyOccurrence } from './time'
 import { vipDomainLive } from './live'
+import { emailEnabled, notify } from './notification-center'
 
 /**
  * Clubhouse email flows. Everything sends through .global's sendEmail()
@@ -25,7 +27,12 @@ import { vipDomainLive } from './live'
  * not community-suspended for community mail (digest).
  */
 
-export async function sendVipEmail(to: string, r: Rendered): Promise<boolean> {
+export interface VipSendOptions {
+  headers?: Record<string, string>
+  attachments?: Array<{ filename: string; content: string; contentType?: string }>
+}
+
+export async function sendVipEmail(to: string, r: Rendered, opts: VipSendOptions = {}): Promise<boolean> {
   // Held (reported as not sent) until vitalityproject.vip resolves: every
   // clubhouse email links there. The welcome and the monthly reward notice
   // are retried once it does; digests and reminders need clubhouse activity,
@@ -35,7 +42,7 @@ export async function sendVipEmail(to: string, r: Rendered): Promise<boolean> {
     return false
   }
   const { 'vip.emailReplyTo': replyTo } = await getVipSettings()
-  const res = await sendEmail({ to, subject: r.subject, html: r.html, text: r.text, replyTo })
+  const res = await sendEmail({ to, subject: r.subject, html: r.html, text: r.text, replyTo, ...opts })
   return res.success
 }
 
@@ -49,7 +56,7 @@ async function ensureProfile(userId: string) {
  * when a membership is first activated (mark-paid) and on a member's first
  * clubhouse visit (covers members who were active before launch).
  */
-export async function sendClubhouseWelcome(userId: string): Promise<'sent' | 'already' | 'not_member' | 'failed'> {
+export async function sendClubhouseWelcome(userId: string): Promise<'sent' | 'already' | 'not_member' | 'failed' | 'disabled'> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { email: true, name: true, role: true, membership: { select: { tier: true, status: true } } },
@@ -57,6 +64,9 @@ export async function sendClubhouseWelcome(userId: string): Promise<'sent' | 'al
   if (!user) return 'not_member'
   const tier = user.membership?.status === 'ACTIVE' ? user.membership.tier : 'NONE'
   if (tier === 'NONE' && user.role !== 'ADMIN') return 'not_member'
+  // Switched off at /admin/vip/notifications: nothing claimed, so switching
+  // it back on sends it on the member's next trigger.
+  if (!(await emailEnabled('membership.welcome'))) return 'disabled'
   await ensureProfile(userId)
   const now = new Date()
   const { count } = await prisma.vipProfile.updateMany({ where: { userId, welcomeEmailAt: null }, data: { welcomeEmailAt: now } })
@@ -70,12 +80,13 @@ export async function sendClubhouseWelcome(userId: string): Promise<'sent' | 'al
     await prisma.vipProfile.updateMany({ where: { userId, welcomeEmailAt: now }, data: { welcomeEmailAt: null } })
     return 'failed'
   }
+  await notify({ type: 'membership.welcome', userId, scope: 'once', inApp: { title: 'Welcome to the Clubhouse', body: 'Start here: four quick steps for your first week.', href: '/dashboard' } })
   return 'sent'
 }
 
 // ─── Daily digest ───────────────────────────────────────────────────────────
 export interface DigestRun {
-  skipped?: 'before_digest_hour'
+  skipped?: 'before_digest_hour' | 'disabled'
   candidates: number
   sent: number
   failed: number
@@ -94,12 +105,14 @@ export async function runDigest(now: Date, dryRun: boolean): Promise<DigestRun> 
   const hour = Math.min(23, settings['vip.digestHourUtc'])
   const out: DigestRun = { candidates: 0, sent: 0, failed: 0, wouldSend: [] }
   if (now.getUTCHours() < hour) return { ...out, skipped: 'before_digest_hour' }
+  if (!(await emailEnabled('digest.daily'))) return { ...out, skipped: 'disabled' }
   const windowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour))
   const lookback = new Date(now.getTime() - 24 * 3600e3)
 
   const pending = await prisma.vipNotification.groupBy({
     by: ['userId'],
-    where: { readAt: null, createdAt: { gt: lookback } },
+    // System notifications (title set — lib/vip/notification-center.ts) have their own emails.
+    where: { readAt: null, createdAt: { gt: lookback }, title: null },
   })
   out.candidates = pending.length
 
@@ -124,7 +137,7 @@ export async function runDigest(now: Date, dryRun: boolean): Promise<DigestRun> 
 
     const since = user.vipProfile?.digestSentAt && user.vipProfile.digestSentAt > lookback ? user.vipProfile.digestSentAt : lookback
     const notes = await prisma.vipNotification.findMany({
-      where: { userId, readAt: null, createdAt: { gt: since } },
+      where: { userId, readAt: null, createdAt: { gt: since }, title: null },
       orderBy: { createdAt: 'desc' },
     })
     if (!notes.length) continue
@@ -189,6 +202,8 @@ export interface ReminderRun {
 export async function runEventReminders(now: Date, dryRun: boolean): Promise<ReminderRun> {
   const { 'vip.timeZone': timeZone } = await getVipSettings()
   const out: ReminderRun = { sent24h: 0, sent1h: 0, failed: 0, would: [] }
+  // Switchable per reminder at /admin/vip/notifications.
+  const on = { '24h': await emailEnabled('event.reminder_24h'), '1h': await emailEnabled('event.reminder_1h') }
   const horizon = new Date(now.getTime() + 24 * 3600e3)
   const rsvps = await prisma.vipEventRsvp.findMany({
     where: {
@@ -220,7 +235,21 @@ export async function runEventReminders(now: Date, dryRun: boolean): Promise<Rem
 
     const u = r.user
     const tier = u.role === 'ADMIN' ? 'PREMIUM' : u.membership?.status === 'ACTIVE' ? u.membership.tier : 'NONE'
-    if (!tierAllows(tier, r.event.minTier) || u.vipProfile?.emailEvents === false) continue
+    if (!tierAllows(tier, r.event.minTier)) continue
+    if (!dryRun) {
+      // In-app line (no opt-out needed: it is the member's own RSVP).
+      await notify({
+        type: when === '1h' ? 'event.reminder_1h' : 'event.reminder_24h',
+        userId: r.userId,
+        scope: `${r.id}:${r.event.startsAt.getTime()}`,
+        inApp: {
+          title: when === '1h' ? `Starting in an hour: ${r.event.title}` : `Tomorrow: ${r.event.title}`,
+          body: formatEventTime(r.event.startsAt, timeZone),
+          href: `/events?event=${r.event.id}#event-${r.event.id}`,
+        },
+      })
+    }
+    if (u.vipProfile?.emailEvents === false || !on[when]) continue
     if (dryRun) {
       out.would.push({ rsvpId: r.id, when })
       continue
