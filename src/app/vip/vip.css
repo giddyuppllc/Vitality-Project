@@ -180,3 +180,18 @@ body.vip-theme::after {
 
 /* Light certificate paper: no store text-shadow on dark ink. */
 .vip-cert, .vip-cert * { text-shadow: none !important; }
+
+/* Landing hero: a slow Ken Burns drift on the photograph. Off for anyone who
+   asks the system for reduced motion. */
+@keyframes vip-kenburns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.1) translate3d(-1.5%, -1%, 0); }
+}
+.vip-kenburns {
+  animation: vip-kenburns 32s ease-in-out infinite alternate;
+  transform-origin: 65% 40%;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vip-kenburns { animation: none; transform: none; }
+}
