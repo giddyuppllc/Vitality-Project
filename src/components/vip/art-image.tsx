@@ -46,22 +46,27 @@ export function ArtHeader({
       className={cn('relative isolate mb-5 overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#0b1220]', className)}
       data-testid={testId}
     >
-      <div className={cn('absolute inset-x-0 top-0 -z-10 sm:inset-y-0 sm:h-auto', hero ? 'h-[200px]' : 'h-[160px]')}>
-        <Image
-          src={art.src}
-          alt={describe ? art.alt : ''}
-          fill
-          preload={preload}
-          sizes={sizes}
-          placeholder="blur"
-          className="object-cover object-[70%_35%]"
-        />
+      <div className={cn('absolute inset-x-0 top-0 -z-10 overflow-hidden sm:inset-y-0 sm:h-auto', hero ? 'h-[200px]' : 'h-[160px]')}>
+        {/* Motion (vip.css): the picture drifts slowly (Ken Burns) and, on
+            scroll, falls behind the title (parallax). Static when reduced. */}
+        <div className="vip-parallax-img absolute inset-0">
+          <Image
+            src={art.src}
+            alt={describe ? art.alt : ''}
+            fill
+            preload={preload}
+            sizes={sizes}
+            placeholder="blur"
+            className="vip-kenburns-slow object-cover object-[70%_35%]"
+          />
+        </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/60 to-[#0b1220]/10 sm:bg-gradient-to-r sm:from-[#070b14]/95 sm:via-[#070b14]/70 sm:to-[#070b14]/5" />
         <div className="absolute inset-x-0 bottom-0 hidden h-3/4 bg-gradient-to-t from-[#070b14]/85 to-transparent sm:block" />
       </div>
+      <span className="vip-aurora -z-10" aria-hidden="true" />
       <div
         className={cn(
-          'relative px-5 pb-5 sm:flex sm:flex-col sm:justify-end sm:px-8 sm:pb-7',
+          'vip-parallax-text relative px-5 pb-5 sm:flex sm:flex-col sm:justify-end sm:px-8 sm:pb-7',
           hero ? 'pt-[148px] sm:min-h-[300px] sm:pt-20' : 'pt-[108px] sm:min-h-[220px] sm:pt-14 lg:min-h-[240px]',
         )}
       >

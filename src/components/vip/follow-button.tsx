@@ -23,6 +23,7 @@ export function FollowButton({
   const [following, setFollowing] = useState(initialFollowing)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [changed, setChanged] = useState(false)
 
   async function toggle() {
     setBusy(true)
@@ -35,6 +36,7 @@ export function FollowButton({
       return
     }
     setFollowing(data.following)
+    setChanged(true)
     if (refresh) router.refresh()
   }
 
@@ -48,6 +50,7 @@ export function FollowButton({
         aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
         className={cn(
           'vip-focus inline-flex items-center gap-1.5 rounded-xl font-semibold transition-colors disabled:opacity-60',
+          following && changed && 'shadow-[0_0_0_3px_rgba(110,231,183,0.18)]',
           size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm',
           following
             ? 'border border-white/20 text-white/85 hover:bg-white/[0.06]'
@@ -56,12 +59,13 @@ export function FollowButton({
       >
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        ) : following ? (
-          <UserCheck className="h-4 w-4" aria-hidden="true" />
         ) : (
-          <UserPlus className="h-4 w-4" aria-hidden="true" />
+          // Re-keyed on change: the new state springs in (vip.css .vip-swap).
+          <span key={following ? 'on' : 'off'} className={changed ? 'vip-swap' : 'inline-flex items-center gap-[inherit]'}>
+            {following ? <UserCheck className="h-4 w-4" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
+            {following ? 'Following' : 'Follow'}
+          </span>
         )}
-        {following ? 'Following' : 'Follow'}
       </button>
       {error && <span role="alert" className="mt-1 text-xs text-red-300">{error}</span>}
     </span>

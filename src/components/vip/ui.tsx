@@ -102,7 +102,12 @@ export function PageHeader({ title, intro, children, art }: { title: string; int
     </>
   )
   if (art) return <ArtHeader art={art} data-testid="page-banner">{inner}</ArtHeader>
-  return <div className="mb-5">{inner}</div>
+  return (
+    <div className="relative mb-5">
+      <span className="vip-aurora vip-aurora-soft -z-10" aria-hidden="true" />
+      {inner}
+    </div>
+  )
 }
 
 export function timeAgo(iso: string | Date, now = Date.now()): string {

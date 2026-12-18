@@ -62,12 +62,9 @@ export function JoinNow({
         target="_blank"
         rel="noopener noreferrer"
         data-testid="join-now"
-        className="vip-focus inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-white shadow-[0_0_0_3px_rgba(16,185,129,0.25)] hover:bg-emerald-600"
+        className="vip-focus vip-live-glow inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-white shadow-[0_0_0_3px_rgba(16,185,129,0.25)] hover:bg-emerald-600"
       >
-        <span className="relative flex h-2 w-2" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/80" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-        </span>
+        <span className="vip-pulse-dot text-white" aria-hidden="true" />
         <Video className="h-4 w-4" aria-hidden="true" /> Join now
       </a>
     )

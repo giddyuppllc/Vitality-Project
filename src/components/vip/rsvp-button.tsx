@@ -28,6 +28,7 @@ export function RsvpButton({
   const [count, setCount] = useState(initialCount)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [changed, setChanged] = useState(false)
   const full = !!capacity && count >= capacity
   const joined = going || waitlisted
 
@@ -47,6 +48,7 @@ export function RsvpButton({
             setWaitlisted(!!d.waitlisted)
             setPosition(d.position ?? null)
             setCount(d.count)
+            setChanged(true)
           } else {
             setError(d.error || 'That didn’t go through. Try again.')
           }
@@ -60,15 +62,18 @@ export function RsvpButton({
               : 'vip-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 text-sm font-semibold text-white hover:bg-brand-600'
         }
       >
-        {going && <Check className="h-4 w-4" aria-hidden="true" />}
-        {waitlisted && <Clock3 className="h-4 w-4" aria-hidden="true" />}
-        {going ? 'Going' : waitlisted ? `On the waitlist${position ? ` · #${position}` : ''}` : full ? 'Join the waitlist' : 'RSVP'}
-        {!waitlisted && (
-          <span className="font-normal opacity-80">
-            · {count}
-            {capacity ? `/${capacity}` : ''}
-          </span>
-        )}
+        {/* Re-keyed on change: the new state springs in (vip.css .vip-swap). */}
+        <span key={going ? 'going' : waitlisted ? 'wait' : 'open'} className={changed ? 'vip-swap' : 'inline-flex items-center gap-[inherit]'}>
+          {going && <Check className="h-4 w-4" aria-hidden="true" />}
+          {waitlisted && <Clock3 className="h-4 w-4" aria-hidden="true" />}
+          {going ? 'Going' : waitlisted ? `On the waitlist${position ? ` · #${position}` : ''}` : full ? 'Join the waitlist' : 'RSVP'}
+          {!waitlisted && (
+            <span className="font-normal opacity-80">
+              · {count}
+              {capacity ? `/${capacity}` : ''}
+            </span>
+          )}
+        </span>
       </button>
       {joined && (
         <span className="sr-only" role="status">
