@@ -8,6 +8,12 @@ export function globalUrl(path = '/'): string {
   return `${base}${path}`
 }
 
+/** Absolute link to a clubhouse page on vitalityproject.vip (for .global pages, sitemaps and canonicals). */
+export function vipUrl(path = '/'): string {
+  const base = (process.env.NEXT_PUBLIC_VIP_URL || 'https://vitalityproject.vip').replace(/\/+$/, '')
+  return `${base}${path}`
+}
+
 export const GLOBAL_LINKS = {
   /** Existing membership signup (Zelle invoice flow, api/membership/subscribe). */
   join: () => globalUrl('/membership?from=vip'),

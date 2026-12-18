@@ -2431,6 +2431,28 @@ model VipResource {
   @@map("vip_resources")
 }
 
+// Supplies (vip/supplies): lab-hygiene and sharps-disposal supplies listed in
+// the clubhouse with the owner's Amazon affiliate links. Admin-managed
+// (/admin/vip/supplies). Nothing is sold here; affiliateUrl is null until the
+// admin pastes a link ("Link coming soon" on the card).
+model VipSupply {
+  id           String   @id @default(cuid())
+  name         String
+  // DISPENSING | SURFACE_PREP | SHARPS | DILUENTS | STORAGE (lib/vip/supplies.ts)
+  category     String
+  description  String   @default("") @db.Text
+  affiliateUrl String?
+  // An upload from /api/admin/vip/images (/api/vip/media/...). Never a store's product photo.
+  imageUrl     String?
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([active, category, sortOrder])
+  @@map("vip_supplies")
+}
+
 // First-run onboarding answers.
 model VipOnboarding {
   id          String    @id @default(cuid())

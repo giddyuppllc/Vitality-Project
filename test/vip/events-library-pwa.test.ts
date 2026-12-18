@@ -16,7 +16,7 @@ import { canReadFile, saveAdminFile, sniffKind } from '@/lib/vip/files'
 import { eventIcs } from '@/lib/vip/events'
 import { loadDashboard } from '@/lib/vip/dashboard'
 import { loadVipViewer } from '@/lib/vip/access'
-import { VIP_NAV, isActive, visibleNav } from '@/lib/vip/nav'
+import { VIP_NAV, isActive, navSections, visibleNav } from '@/lib/vip/nav'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
@@ -215,9 +215,11 @@ describe('dashboard + nav', () => {
     for (const href of ['/messages', '/discover', '/saved', '/events', '/library', '/rewards/partners', '/members', '/profile', '/settings']) {
       expect(VIP_NAV.some((n) => n.href === href), href).toBe(true)
     }
-    // Every nav href has a page under src/app/vip/(club) — no links to routes that don't exist.
+    // Every nav href has a page under src/app/vip/(club) — or, for a public
+    // item, under src/app/vip — no links to routes that don't exist.
     const club = path.resolve(__dirname, '../../src/app/vip/(club)')
-    for (const n of VIP_NAV) expect(existsSync(path.join(club, n.href, 'page.tsx')), n.href).toBe(true)
+    const vipRoot = path.resolve(__dirname, '../../src/app/vip')
+    for (const n of VIP_NAV) expect(existsSync(path.join(n.public ? vipRoot : club, n.href, 'page.tsx')), n.href).toBe(true)
     // Mobile labels fit a 390px bar (6 columns ≈ 65px; 10.5px type ≈ 6px/char).
     for (const n of VIP_NAV.filter((x) => x.tab)) expect(n.label.length, n.label).toBeLessThanOrEqual(9)
     const s = visibleNav({ suspended: true }).map((n) => n.href)
@@ -229,6 +231,30 @@ describe('dashboard + nav', () => {
     expect(isActive(rewards, '/rewards/partners')).toBe(false)
     expect(isActive(partners, '/rewards/partners')).toBe(true)
     expect(isActive(rewards, '/rewards/catalog')).toBe(true)
+  })
+
+  it('nav: grouped by section (community, learn, explore health, rewards, supplies, account); Supplies + Research hygiene reachable', () => {
+    const sec = (key: string) => VIP_NAV.find((n) => n.key === key)!.section
+    for (const k of ['community', 'messages', 'members', 'events', 'discover', 'saved']) expect(sec(k), k).toBe('community')
+    for (const k of ['learn', 'library', 'peptides', 'hygiene']) expect(sec(k), k).toBe('learn')
+    for (const k of ['fitness', 'health', 'lifestyle']) expect(sec(k), k).toBe('explore')
+    for (const k of ['rewards', 'partners']) expect(sec(k), k).toBe('rewards')
+    expect(sec('supplies')).toBe('supplies')
+    for (const k of ['profile', 'settings']) expect(sec(k), k).toBe('account')
+    // every item sits in a known section, and the sections render in order with headings
+    const groups = navSections(VIP_NAV)
+    expect(groups.map((g) => g.label)).toEqual([null, 'Community', 'Learn', 'Explore health', 'Rewards', 'Supplies', 'Account'])
+    expect(groups.flatMap((g) => g.items).length).toBe(VIP_NAV.length)
+    // the new routes
+    expect(VIP_NAV.find((n) => n.key === 'supplies')).toMatchObject({ href: '/supplies', label: 'Supplies' })
+    expect(VIP_NAV.find((n) => n.key === 'hygiene')).toMatchObject({ href: '/research-hygiene', public: true })
+    // Supplies is not community content: a suspended member keeps it
+    expect(visibleNav({ suspended: true }).some((n) => n.href === '/supplies')).toBe(true)
+    // Health and Lifestyle light their own items, not the Fitness tab
+    const fitness = VIP_NAV.find((n) => n.key === 'fitness')!
+    expect(isActive(fitness, '/fitness/health')).toBe(false)
+    expect(isActive(VIP_NAV.find((n) => n.key === 'health')!, '/fitness/health')).toBe(true)
+    expect(isActive(fitness, '/fitness/programs')).toBe(true)
   })
 })
 

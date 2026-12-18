@@ -7,6 +7,7 @@ import {
   DEV_SITE_COOKIE,
   SITE_HEADER,
   VIP_PREFIX,
+  isVipIndexable,
   resolveSite,
   routeFor,
 } from '@/lib/vip/host'
@@ -106,7 +107,9 @@ function route(request: NextRequest): NextResponse {
     response = forward ? NextResponse.rewrite(url, forward) : NextResponse.rewrite(url)
   }
 
-  if (site === 'vip') {
+  // The clubhouse is private, except its public research-hygiene guides and
+  // the sitemap listing them (lib/vip/host.ts isVipIndexable).
+  if (site === 'vip' && !(decision.kind === 'rewrite' && isVipIndexable(pathname))) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
   }
 

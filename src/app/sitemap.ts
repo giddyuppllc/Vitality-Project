@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { prisma } from '@/lib/prisma'
 import { getPublishedPosts } from '@/lib/posts'
 import { availableStacks } from '@/lib/stack-availability'
+import { HYGIENE_ARTICLES, HYGIENE_HUB } from '@/lib/research-hygiene'
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
 
@@ -32,6 +33,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/synthetic-vs-natural-peptides', changeFrequency: 'monthly', priority: 0.5 },
     { path: '/bioactive-peptides', changeFrequency: 'monthly', priority: 0.5 },
     { path: '/peptide-signaling-explained', changeFrequency: 'monthly', priority: 0.5 },
+    { path: HYGIENE_HUB.globalPath, changeFrequency: 'monthly', priority: 0.6 },
+    ...HYGIENE_ARTICLES.map((a) => ({ path: `${HYGIENE_HUB.globalPath}/${a.slug}`, changeFrequency: 'monthly' as const, priority: 0.5 })),
     { path: '/shipping', changeFrequency: 'monthly', priority: 0.4 },
     { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
     { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },

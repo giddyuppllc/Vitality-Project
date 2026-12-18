@@ -23,6 +23,7 @@ const learnLinks = [
   { href: '/how-peptides-work', label: 'How Peptides Work' },
   { href: '/peptides-benefits', label: 'Research Applications' },
   { href: '/peptides-safety', label: 'Safety & Quality' },
+  { href: '/learn/research-hygiene', label: 'Research Hygiene' },
   { href: '/peptides-legality', label: 'Legality' },
 ]
 

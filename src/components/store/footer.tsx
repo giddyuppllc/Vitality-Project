@@ -43,6 +43,7 @@ export function Footer() {
               <li><Link href="/what-are-peptides" className="hover:text-white transition-colors">What Are Peptides</Link></li>
               <li><Link href="/how-peptides-work" className="hover:text-white transition-colors">How They Work</Link></li>
               <li><Link href="/peptides-safety" className="hover:text-white transition-colors">Safety & Quality</Link></li>
+              <li><Link href="/learn/research-hygiene" className="hover:text-white transition-colors">Research Hygiene</Link></li>
               <li><Link href="/blog" className="hover:text-white transition-colors">Blog</Link></li>
             </ul>
           </div>

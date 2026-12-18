@@ -185,8 +185,21 @@ describe('host routing — .vip serves the clubhouse', () => {
   })
 
   it("never serves the store's PWA files on .vip", () => {
-    for (const p of ['/service-worker.js', '/manifest.json', '/sitemap.xml']) {
+    for (const p of ['/service-worker.js', '/manifest.json']) {
       expect(rewriteTarget(call('vitalityproject.vip', p)), p).toBe('/vip/__not-found')
+    }
+    // /sitemap.xml is the clubhouse's OWN sitemap (vip/sitemap.ts), never the store's
+    expect(rewriteTarget(call('vitalityproject.vip', '/sitemap.xml'))).toBe('/vip/sitemap.xml')
+  })
+
+  it('only the public research-hygiene guides and their sitemap are indexable on .vip', () => {
+    for (const p of ['/research-hygiene', '/research-hygiene/sharps-disposal', '/sitemap.xml']) {
+      const res = call('vitalityproject.vip', p)
+      expect(res.headers.get('x-robots-tag'), p).toBeNull()
+    }
+    expect(rewriteTarget(call('vitalityproject.vip', '/research-hygiene/aseptic-technique'))).toBe('/vip/research-hygiene/aseptic-technique')
+    for (const p of ['/', '/supplies', '/feed', '/research-hygiene-x', '/research', '/api/vip/posts', '/robots.txt']) {
+      expect(call('vitalityproject.vip', p).headers.get('x-robots-tag'), p).toContain('noindex')
     }
   })
 

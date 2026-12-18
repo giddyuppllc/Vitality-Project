@@ -66,6 +66,7 @@ import * as eventIcs from '@/app/api/vip/events/[id]/ics/route'
 import * as eventJoin from '@/app/api/vip/events/[id]/join/route'
 import * as adminFiles from '@/app/api/admin/vip/files/route'
 import * as adminLibrary from '@/app/api/admin/vip/library/route'
+import * as adminSupplies from '@/app/api/admin/vip/supplies/route'
 import * as fitPrefs from '@/app/api/vip/fitness/prefs/route'
 import * as fitProgram from '@/app/api/vip/fitness/programs/[id]/route'
 import * as fitWorkouts from '@/app/api/vip/fitness/workouts/route'
@@ -216,6 +217,7 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'POST statements', run: () => h(adminStatements.POST)(req('/api/admin/vip/partners/statements', { body: { op: 'issue', id: 'x' } }), ctx({})) },
   { name: 'POST files', run: () => h(adminFiles.POST)(req('/api/admin/vip/files', { body: {} }), ctx({})) },
   { name: 'POST library', run: () => h(adminLibrary.POST)(req('/api/admin/vip/library', { body: { op: 'delete', id: 'x' } }), ctx({})) },
+  { name: 'POST supplies', run: () => h(adminSupplies.POST)(req('/api/admin/vip/supplies', { body: { op: 'delete', id: 'x' } }), ctx({})) },
   { name: 'GET media (reported DM photo)', run: () => h(adminMedia.GET)(req('/api/admin/vip/media/2026-01/x.jpg?c=x'), ctx({ path: ['2026-01', 'x.jpg'] })) },
   { name: 'POST fitness exercises', run: () => h(adminFitExercises.POST)(req('/api/admin/vip/fitness/exercises', { body: { op: 'exercise.delete', id: 'x' } }), ctx({})) },
   { name: 'POST fitness programs', run: () => h(adminFitPrograms.POST)(req('/api/admin/vip/fitness/programs', { body: { op: 'program.delete', id: 'x' } }), ctx({})) },
