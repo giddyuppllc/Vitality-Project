@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { consumeSsoToken, safeCallbackPath } from '@/lib/vip/sso-consume'
 import { setSessionCookie } from '@/lib/vip/session'
+import { notifyNewDevice } from '@/lib/vip/notification-hooks'
 import { logAudit } from '@/lib/audit'
 
 // jsonwebtoken + prisma need node.
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
 
   const res = redirectTo(safeCallbackPath(req.nextUrl.searchParams.get('callbackUrl')))
   await setSessionCookie(res, result.user)
+  void notifyNewDevice(result.user.id, req.headers.get('user-agent'))
   await logAudit({
     userId: result.user.id,
     userEmail: result.user.email,

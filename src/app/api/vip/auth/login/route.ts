@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { authorizeCredentials } from '@/lib/auth'
 import { setSessionCookie } from '@/lib/vip/session'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { notifyNewDevice } from '@/lib/vip/notification-hooks'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -43,5 +44,7 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.json({ ok: true })
   res.headers.set('Cache-Control', 'no-store')
   await setSessionCookie(res, { id: user.id, email: user.email, name: user.name, role: user.role })
+  // "New sign-in" notice when this browser/device is new for the member.
+  void notifyNewDevice(user.id, req.headers.get('user-agent'))
   return res
 }

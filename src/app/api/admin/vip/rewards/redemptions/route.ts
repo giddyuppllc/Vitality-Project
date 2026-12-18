@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdminApi } from '@/lib/vip/access'
 import { approveRedemption, cancelRedemption, fulfilRedemption } from '@/lib/vip/catalog'
+import { notifyRewardsActivity } from '@/lib/vip/notification-hooks'
 import { rewardsErrorResponse } from '@/lib/vip/rewards-api'
 
 export const dynamic = 'force-dynamic'
@@ -41,8 +42,11 @@ export async function POST(req: NextRequest) {
     else if (d.op === 'fulfil') await fulfilRedemption(d.id, gate.userId, { trackingNumber: d.trackingNumber, note: d.note })
     else {
       const r = await cancelRedemption({ id: d.id, by: 'admin', actorUserId: gate.userId, reason: d.reason })
+      void notifyRewardsActivity(r.redemption.userId)
       return NextResponse.json({ ok: true, refunded: r.refunded, alreadyCancelled: r.alreadyCancelled })
     }
+    // The member hears about it (approved / fulfilled) right away.
+    void notifyRewardsActivity()
     return NextResponse.json({ ok: true })
   } catch (e) {
     return rewardsErrorResponse(e, true)
