@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './vip.css'
 import { ClubhouseServiceWorker } from '@/components/vip/sw-register'
+import { MotionRuntime } from '@/components/vip/motion/motion-runtime'
 import { VIP_THEME } from '@/lib/vip/pwa'
 
 /**
@@ -70,6 +71,7 @@ export default function VipLayout({ children }: { children: React.ReactNode }) {
       </a>
       <div className="relative z-[2] min-h-screen">{children}</div>
       <ClubhouseServiceWorker />
+      <MotionRuntime />
     </>
   )
 }
