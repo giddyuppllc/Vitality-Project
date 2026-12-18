@@ -29,7 +29,7 @@ import path from 'node:path'
 import { startThrowawayDb, pushSchema, run } from './throwaway-db.mjs'
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..')
-const sqlFiles = ['001_vip_clubhouse.sql', '002_vip_platform.sql'].map((f) => path.join(root, 'prisma', 'migrations-manual', f))
+const sqlFiles = ['001_vip_clubhouse.sql', '002_vip_platform.sql', '004_pricing_wholesale.sql'].map((f) => path.join(root, 'prisma', 'migrations-manual', f))
 const schemaPath = path.join(root, 'prisma', 'schema.prisma')
 const baseRef = process.env.VIP_MIGRATION_BASE_REF || 'origin/master'
 
