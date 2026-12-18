@@ -8,7 +8,7 @@ import {
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getVipViewer, PAID_TIERS, TIER_RANK } from '@/lib/vip/access'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { GLOBAL_LINKS, globalUrl } from '@/lib/vip/links'
 import { VIP_COPY, faq, tierBullets } from '@/lib/vip/copy'
 import { LANDING, LANDING_FAQ_EXTRA } from '@/lib/vip/landing-copy'
@@ -36,6 +36,7 @@ export default async function VipLanding() {
   const viewer = await getVipViewer()
   if (viewer?.isMember) redirect('/dashboard')
 
+  const TIER_BENEFITS = await getTierBenefits()
   const [credits, settings, rules, courses, tracks, upcoming] = await Promise.all([
     getTierRewardSettings(),
     getVipSettings(),

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdminApi } from '@/lib/vip/access'
 import { getTierRewardSettings } from '@/lib/vip/rewards'
+import { invalidateTierBenefits } from '@/lib/tier-benefits'
 import { logAudit } from '@/lib/audit'
 
 export const dynamic = 'force-dynamic'
@@ -31,6 +32,7 @@ export async function PUT(req: NextRequest) {
       create: { tier, monthlyCreditCents: parsed.data[tier], updatedById: gate.userId },
     })
   }
+  invalidateTierBenefits()
   await logAudit({
     userId: gate.userId,
     action: 'vip.rewards.settings',

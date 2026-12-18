@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { commissionEarned, membershipActivated, membershipCycleCredits, membershipTierChanged, zellePaymentConfirmed } from '@/lib/email-templates'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { routeOrderToFacilities } from '@/lib/fulfillment'
 import { awardPointsForOrder } from '@/lib/loyalty'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
@@ -51,7 +51,7 @@ async function activateMembershipFromOrder(order: {
   const isFirstActivation = !membership.paymentConfirmedAt
   const tierKey =
     tier === 'CLUB' || tier === 'PLUS' || tier === 'PREMIUM' ? tier : null
-  const benefits = tierKey ? TIER_BENEFITS[tierKey] : TIER_BENEFITS.NONE
+  const benefits = (await getTierBenefits())[tierKey ?? 'NONE']
 
   await prisma.membership.update({
     where: { id: membershipId },

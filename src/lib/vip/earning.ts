@@ -1,5 +1,6 @@
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { invalidateTags } from '@/lib/data-cache'
 
 /**
  * THE earning-rules registry for the shared points ledger (100 points = $1).
@@ -121,6 +122,8 @@ export async function setEarningRules(values: Partial<EarningRules>): Promise<vo
     if (v === undefined || !Number.isInteger(v) || v < 0 || v > EARNING_MAX[k]) continue
     await prisma.siteSetting.upsert({ where: { key: k }, update: { value: String(v) }, create: { key: k, value: String(v) } })
   }
+  // The tier multipliers are part of the live tier benefits (lib/tier-benefits).
+  invalidateTags('tier-benefits')
 }
 
 /** Tier multiplier in percent (100 = 1×). NONE = not a member → 0 (store rule applies). */

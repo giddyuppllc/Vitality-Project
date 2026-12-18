@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { membershipRenewalOverdue, membershipSuspended } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { trackCronRun } from '@/lib/cron-tracker'
 import { assessMembership, GRACE_DAYS } from '@/lib/membershipLapse'
 
@@ -120,7 +120,7 @@ async function doRun(dryRun: boolean) {
 
     const planLabel = TIER_LABELS[m.tier] ?? 'Membership'
     if (amountCents <= 0) {
-      amountCents = TIER_BENEFITS[m.tier as keyof typeof TIER_BENEFITS]?.monthlyPriceCents ?? 0
+      amountCents = (await getTierBenefits())[m.tier]?.monthlyPriceCents ?? 0
     }
     const email = m.user?.email
     if (!email) {

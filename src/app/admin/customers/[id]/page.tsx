@@ -18,6 +18,8 @@ import { CustomerNotesPanel } from '@/components/admin/customer-profile/customer
 import { CustomerActivityTimeline } from '@/components/admin/customer-profile/customer-activity-timeline'
 import { SendMessageModal } from '@/components/admin/customer-profile/send-message-modal'
 import { CustomerCommPrefs } from '@/components/admin/customer-profile/customer-comm-prefs'
+import { AccountAdjustPanel } from '@/components/admin/customer-profile/account-adjust-panel'
+import { PAID_TIERS } from '@/lib/membership-tiers'
 import { CustomerQuickActions } from '@/components/admin/customer-profile/customer-quick-actions'
 import {
   ShoppingBag,
@@ -700,6 +702,11 @@ export default async function AdminCustomerProfilePage({
 
         {/* Right sidebar */}
         <aside className="space-y-4">
+          <AccountAdjustPanel
+            userId={id}
+            currentTier={user.membership && user.membership.tier !== 'NONE' ? `${membershipTierLabel(user.membership.tier)} · ${user.membership.status.toLowerCase()}` : null}
+            tiers={PAID_TIERS.map((t) => ({ tier: t, label: TIER_BENEFITS[t].label }))}
+          />
           <CustomerTagsPanel
             userId={id}
             assignedTags={assignedTags.map((t) => ({

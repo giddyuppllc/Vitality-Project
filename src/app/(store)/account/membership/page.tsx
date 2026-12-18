@@ -5,7 +5,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { formatDate, formatPrice } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { vipDomainLive } from '@/lib/vip/live'
 import {
   Sparkles,
@@ -85,7 +85,7 @@ export default async function AccountMembershipPage() {
   }
 
   const tierKey = membership.tier as 'CLUB' | 'PLUS' | 'PREMIUM'
-  const benefits = TIER_BENEFITS[tierKey]
+  const benefits = (await getTierBenefits())[tierKey]
   const planLabel = TIER_LABELS[tierKey] ?? membership.tier
 
   const statusTone =

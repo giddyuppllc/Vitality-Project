@@ -7,6 +7,7 @@
 import { prisma } from '@/lib/prisma'
 import { Prisma, type LoyaltyTier } from '@prisma/client'
 import { getUserMembership } from '@/lib/membership'
+import { getPromoPricing } from '@/lib/promotions'
 import { getEarningRule, getEarningRules, purchasePoints } from '@/lib/vip/earning'
 import { findKeyedTransaction, keyLedgerLine } from '@/lib/vip/points'
 
@@ -65,7 +66,9 @@ export async function awardPointsForOrder(args: {
   if (already) return alreadyAwarded(userId, already.points)
 
   const [{ tier: membershipTier }, rules] = await Promise.all([getUserMembership(userId), getEarningRules()])
-  const pointsEarned = purchasePoints(orderTotal, membershipTier, rules)
+  // A live bonus-points promotion (lib/promotions) multiplies the award.
+  const { pointsMultiplierPct } = await getPromoPricing(membershipTier)
+  const pointsEarned = Math.floor((purchasePoints(orderTotal, membershipTier, rules) * pointsMultiplierPct) / 100)
 
   const existing = await prisma.loyaltyAccount.findUnique({ where: { userId } })
   const newTier = tierForLifetimeSpend((existing?.lifetimeSpend ?? 0) + orderTotal)

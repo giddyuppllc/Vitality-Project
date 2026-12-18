@@ -15,7 +15,8 @@ import { calculateShipping } from '@/lib/shipping'
 import { calculateTaxAsync } from '@/lib/tax'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { computeCartTotal, UnorderableLineError } from '@/lib/pricing'
-import { consumePeptideCredits, PeptideCreditsChangedError, TIER_BENEFITS } from '@/lib/membership'
+import { consumePeptideCredits, PeptideCreditsChangedError } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import {
   InsufficientCreditError,
   plannedCreditUse,
@@ -234,7 +235,8 @@ export async function POST(req: NextRequest) {
     const membershipDiscount = priced
       ? priced.member.discountCents +
         priced.bundle.discountCents +
-        priced.member.creditDiscountCents
+        priced.member.creditDiscountCents +
+        priced.promo.discountCents
       : 0
     const peptideCreditsApplied = priced?.member.peptideCreditsApplied ?? 0
 
@@ -290,11 +292,9 @@ export async function POST(req: NextRequest) {
       loyaltyDiscount = loyaltyPointsToUse // 1pt = 1c
     }
 
-    const memberFreeShipping =
-      !!membership &&
-      membership.status === 'ACTIVE' &&
-      (membership.tier === 'PLUS' || membership.tier === 'PREMIUM') &&
-      TIER_BENEFITS[membership.tier].freeShipping
+    // The tier's LIVE free shipping (lib/tier-benefits) or a live
+    // free-shipping promo — resolved by the pricing engine, as the cart shows.
+    const memberFreeShipping = priced?.freeShipping ?? false
     const shippingCost = memberFreeShipping || codeFreeShipping
       ? 0
       : (
@@ -325,11 +325,12 @@ export async function POST(req: NextRequest) {
 
     // Free BAC + syringes — auto-added as $0 line items on EVERY order for
     // active Plus/Premium members (no per-cycle limit; members only).
+    // The tier's LIVE benefit (lib/tier-benefits; Plus and Premium by default).
     const suppliesEligible =
       !!membership &&
       membership.status === 'ACTIVE' &&
-      (membership.tier === 'PLUS' || membership.tier === 'PREMIUM') &&
-      TIER_BENEFITS[membership.tier].freeBacAndSyringes
+      membership.tier !== 'NONE' &&
+      (await getTierBenefits())[membership.tier].freeBacAndSyringes
     if (suppliesEligible) {
       const freebies = await prisma.product.findMany({
         where: {

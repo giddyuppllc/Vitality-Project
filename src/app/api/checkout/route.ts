@@ -14,7 +14,7 @@ import {
 import { calculateShipping } from '@/lib/shipping'
 import { calculateTaxAsync } from '@/lib/tax'
 import { computeCartTotal, UnorderableLineError } from '@/lib/pricing'
-import { consumePeptideCredits, PeptideCreditsChangedError, TIER_BENEFITS } from '@/lib/membership'
+import { consumePeptideCredits, PeptideCreditsChangedError } from '@/lib/membership'
 import { InsufficientCreditError } from '@/lib/order-credit'
 import { resolveOrderAffiliate } from '@/lib/affiliate-tracking'
 import {
@@ -221,7 +221,8 @@ export async function POST(req: NextRequest) {
     const membershipDiscount = priced
       ? priced.member.discountCents +
         priced.bundle.discountCents +
-        priced.member.creditDiscountCents
+        priced.member.creditDiscountCents +
+        priced.promo.discountCents
       : 0
     const peptideCreditsApplied = priced?.member.peptideCreditsApplied ?? 0
 
@@ -247,11 +248,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Member free shipping (active Plus/Premium).
-    const memberFreeShipping =
-      !!membership &&
-      membership.status === 'ACTIVE' &&
-      (membership.tier === 'PLUS' || membership.tier === 'PREMIUM') &&
-      TIER_BENEFITS[membership.tier].freeShipping
+    // The tier's LIVE free shipping (lib/tier-benefits) or a live
+    // free-shipping promo — resolved by the pricing engine, as the cart shows.
+    const memberFreeShipping = priced?.freeShipping ?? false
     const { rate: shippingCost } = memberFreeShipping || codeFreeShipping
       ? { rate: 0 }
       : await calculateShipping(

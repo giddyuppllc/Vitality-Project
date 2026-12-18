@@ -17,6 +17,7 @@ export interface PricingRow {
   size: string | null;
   sku: string | null;
   status: string;
+  category: string | null;
   image: string | null;
   price: number;
   memberPrice: number | null;
@@ -37,6 +38,7 @@ export async function loadPricingRows(): Promise<PricingRow[]> {
       status: true,
       price: true,
       memberPrice: true,
+      category: { select: { name: true } },
       images: { take: 1, orderBy: { position: "asc" }, select: { url: true } },
       variants: {
         orderBy: { price: "asc" },
@@ -82,6 +84,7 @@ export async function loadPricingRows(): Promise<PricingRow[]> {
         size: u.size,
         sku: u.sku,
         status: p.status,
+        category: p.category?.name ?? null,
         image: p.images[0]?.url ?? null,
         price: u.price,
         memberPrice: u.memberPrice,
@@ -112,6 +115,8 @@ export const pricingPatchSchema = z.object({
     )
     .min(1)
     .max(1000),
+  /** Preview only: run the same writes, roll them back, return what would change. */
+  dryRun: z.boolean().optional(),
 });
 export type PricingPatch = z.infer<typeof pricingPatchSchema>["rows"][number];
 

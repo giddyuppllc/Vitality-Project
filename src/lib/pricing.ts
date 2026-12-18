@@ -16,7 +16,8 @@
 import { prisma } from '@/lib/prisma'
 import { calculateBundleDiscount } from '@/lib/bundle-discount'
 import { getUserMembership, calculateMemberDiscount } from '@/lib/membership'
-import { memberUnitPrice } from '@/lib/member-price'
+import { memberUnitPrice, promoUnitPrice } from '@/lib/member-price'
+import { getPromoPricing } from '@/lib/promotions'
 import type { MembershipTier } from '@prisma/client'
 
 /**
@@ -84,6 +85,16 @@ export interface PricedCart {
     /** Value of the credited (now-free) peptide units, in cents. */
     creditDiscountCents: number
   }
+  /** Live promotions (lib/promotions): the extra % / fixed promo prices, per unit. */
+  promo: {
+    discountCents: number
+    /** Names of the promotions in effect. */
+    labels: string[]
+    /** Purchase points multiplier from promos, 100 = none. */
+    pointsMultiplierPct: number
+  }
+  /** Shipping is free: the member's tier ships free, or a free-shipping promo is live for them. */
+  freeShipping: boolean
   totalDiscount: number
   /** Final cart total after both discounts (shipping/tax are applied later
    *  at checkout because they need address + zip). */
@@ -282,26 +293,36 @@ export async function computeCartTotal(
   // Member pricing on what they actually pay (the non-credited units):
   //  - a size with a member price set in admin → (regular − member) per unit;
   //  - every other unit → the tier's % on their total, exactly as before.
-  const pricingCtx = { isMember: isSubscriber, discountPct: 'benefits' in membership ? membership.benefits.permanentDiscountPct : 0 }
+  const discountPct = 'benefits' in membership ? membership.benefits.permanentDiscountPct : 0
+  const pricingCtx = { isMember: isSubscriber, discountPct }
+  // Promotions for this shopper (same resolution as the price tags:
+  // getMemberPricing → /api/membership/pricing).
+  const promo = await getPromoPricing(membership.tier)
   let fixedMemberCents = 0
   let percentBase = 0
+  let promoDiscountCents = 0
   availableLines.forEach((l, idx) => {
     const paidUnits = l.quantity - (creditedPerLine.get(idx) ?? 0)
     if (paidUnits <= 0) return
     const explicit = isSubscriber && l.memberPrice != null && l.memberPrice > 0 && l.memberPrice < l.unitPrice
     if (explicit) fixedMemberCents += (l.unitPrice - memberUnitPrice(l.unitPrice, l.memberPrice, pricingCtx)) * paidUnits
     else percentBase += l.unitPrice * paidUnits
+    // Promo part, per unit, on top of the member unit price: exactly the
+    // difference between the member tag and the promo tag the shopper saw.
+    const memberUnit = memberUnitPrice(l.unitPrice, l.memberPrice, pricingCtx)
+    const promoUnit = promoUnitPrice(memberUnit, { productId: l.productId, variantId: l.variantId }, promo)
+    promoDiscountCents += (memberUnit - promoUnit) * paidUnits
   })
-  const memberDiscountCents = fixedMemberCents + calculateMemberDiscount(percentBase, membership.tier)
+  const memberDiscountCents = fixedMemberCents + calculateMemberDiscount(percentBase, discountPct)
   // The bundle % is computed on every qualifying unit, including units a
   // peptide credit has already made free, so credits + bundle could add up to
   // MORE than the merchandise (a Premium member with 2 credited peptides got
   // $189 off $180). Trim the bundle discount so the cart never discounts past
   // zero; the customer pays exactly what they did (nothing), but the order's
   // discount and the cart's bundle line are no longer larger than the goods.
-  const overshoot = Math.max(0, bundle.discountCents + memberDiscountCents + creditDiscountCents - subtotal)
+  const overshoot = Math.max(0, bundle.discountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents - subtotal)
   if (overshoot > 0) bundle.discountCents = Math.max(0, bundle.discountCents - overshoot)
-  const totalDiscount = bundle.discountCents + memberDiscountCents + creditDiscountCents
+  const totalDiscount = bundle.discountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents
   const total = Math.max(0, subtotal - totalDiscount)
 
   const unavailableCount = lines.filter((l) => !l.available).length
@@ -323,6 +344,8 @@ export async function computeCartTotal(
       peptideCreditsApplied,
       creditDiscountCents,
     },
+    promo: { discountCents: promoDiscountCents, labels: promo.labels, pointsMultiplierPct: promo.pointsMultiplierPct },
+    freeShipping: (isSubscriber && 'benefits' in membership && membership.benefits.freeShipping) || promo.freeShipping,
     totalDiscount,
     total,
     unavailableCount,
@@ -347,6 +370,8 @@ function emptyCart(): PricedCart {
       peptideCreditsApplied: 0,
       creditDiscountCents: 0,
     },
+    promo: { discountCents: 0, labels: [], pointsMultiplierPct: 100 },
+    freeShipping: false,
     totalDiscount: 0,
     total: 0,
     unavailableCount: 0,
