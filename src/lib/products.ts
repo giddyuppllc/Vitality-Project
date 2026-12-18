@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 import { logAudit } from '@/lib/audit'
 import { createAdminNotification } from '@/lib/notifications'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
@@ -49,6 +50,7 @@ export async function setProductStatus(
     data: { status: newStatus },
     select: { id: true, status: true },
   })
+  revalidateCatalog()
 
   // Audit log — non-null userId means a human admin; source covers programmatic
   // callers (seed scripts, cron jobs, the membership-product upsert).

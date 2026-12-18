@@ -6,6 +6,7 @@ import { logAudit } from '@/lib/audit'
 import { resyncProductImages } from '@/lib/product-images'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const patchSchema = z.object({
   // Move this image to the front so it becomes the product-card image.
@@ -56,8 +57,10 @@ export async function PATCH(
       metadata: { imageId, makePrimary: data.makePrimary ?? false },
     })
 
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json({ ok: true })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)
       return NextResponse.json({ error: zodMessage(error), issues: error.issues }, { status: 400 })
     console.error('Product image update error:', error)
@@ -86,8 +89,10 @@ export async function DELETE(
       metadata: { imageId },
     })
 
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json({ ok: true })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     console.error('Product image delete error:', error)
     return NextResponse.json({ error: 'Delete failed' }, { status: 500 })
   }

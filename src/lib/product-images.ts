@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
 
 /**
@@ -23,6 +24,7 @@ export async function resyncProductImages(productId: string): Promise<void> {
       prisma.productImage.update({ where: { id: img.id }, data: { position: i } }),
     ),
   )
+  revalidateCatalog()
 
   const product = await prisma.product.findUnique({
     where: { id: productId },

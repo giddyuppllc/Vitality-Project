@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma'
+import { getCoaList } from '@/lib/catalog'
 import { formatDate } from '@/lib/utils'
 import { FileText, ShieldCheck, Beaker, ExternalLink } from 'lucide-react'
 import { CoaPublicSearchBar } from '@/components/store/coa-public-search-bar'
@@ -19,51 +19,8 @@ export default async function PublicCoaPage({ searchParams }: Props) {
   const { q = '' } = await searchParams
   const trimmed = q.trim()
 
-  const where = trimmed
-    ? {
-        OR: [
-          { productName: { contains: trimmed, mode: 'insensitive' as const } },
-          { productSlug: { contains: trimmed, mode: 'insensitive' as const } },
-          { lotNumber: { contains: trimmed, mode: 'insensitive' as const } },
-          { variant: { contains: trimmed, mode: 'insensitive' as const } },
-        ],
-      }
-    : {}
-
-  const records = await prisma.certificateOfAnalysis.findMany({
-    where,
-    select: {
-      id: true,
-      productName: true,
-      productSlug: true,
-      variant: true,
-      lotNumber: true,
-      documentUrl: true,
-      fileName: true,
-      testDate: true,
-      expiryDate: true,
-      purity: true,
-      testingLab: true,
-      createdAt: true,
-    },
-    orderBy: [{ productName: 'asc' }, { createdAt: 'desc' }],
-    take: 200,
-  })
-
-  // "View product" only for products actually on sale. CoAs are kept for
-  // compounds no longer stocked; on live, 10 of these links (GHRP-2,
-  // Melanotan-2, Sermorelin, L-Carnitine ...) went to 404 pages.
-  const linkedSlugs = [...new Set(records.map((r) => r.productSlug).filter((s): s is string => !!s))]
-  const activeSlugs = new Set(
-    linkedSlugs.length
-      ? (
-          await prisma.product.findMany({
-            where: { slug: { in: linkedSlugs }, status: 'ACTIVE' },
-            select: { slug: true },
-          })
-        ).map((p) => p.slug)
-      : [],
-  )
+  const { records, activeSlugs: active } = await getCoaList(trimmed)
+  const activeSlugs = new Set(active)
 
   // Group by productName for clean per-compound history
   const groups = new Map<string, typeof records>()

@@ -1,3 +1,4 @@
+import { revalidateCatalog } from "@/lib/catalog-cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -265,6 +266,8 @@ export async function applyPricing(
   } catch (e) {
     if (!(e instanceof DryRunRollback)) throw e;
   }
+  // Committed (not a dry run): the store must show the new prices at once.
+  if (!opts.dryRun && changes.length) revalidateCatalog();
   return { changed: changes.length, changes };
 }
 

@@ -1,34 +1,27 @@
 import { prisma } from '@/lib/prisma'
-import type { Prisma } from '@prisma/client'
+import { catalogCached } from '@/lib/catalog-cache'
+import { TILE_SELECT, type TileProduct } from '@/lib/catalog'
 
-export type RecommendedProduct = Prisma.ProductGetPayload<{
-  include: {
-    images: { orderBy: { position: 'asc' } }
-    category: { select: { name: true; slug: true } }
-    variants: { select: { id: true; name: true; price: true; inventory: true; memberPrice: true } }
-  }
-}>
+/** Public fields only (lib/catalog TILE_SELECT) — results are cached and shown to shoppers. */
+export type RecommendedProduct = TileProduct
 
 /**
  * Returns ACTIVE products in the same category as the given product,
  * excluding the product itself. Falls back to featured/recent products
  * if the target has no category or no siblings are found.
  */
-export async function getRelatedProducts(
-  productId: string,
-  limit = 4
-): Promise<RecommendedProduct[]> {
+export function getRelatedProducts(productId: string, limit = 4): Promise<RecommendedProduct[]> {
+  return catalogCached(`related:${productId}:${limit}`, () => queryRelatedProducts(productId, limit))
+}
+
+async function queryRelatedProducts(productId: string, limit: number): Promise<RecommendedProduct[]> {
   const target = await prisma.product.findUnique({
     where: { id: productId },
     select: { id: true, categoryId: true },
   })
   if (!target) return []
 
-  const include = {
-    images: { orderBy: { position: 'asc' as const } },
-    category: { select: { name: true, slug: true } },
-    variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
-  }
+  const select = TILE_SELECT
 
   let related: RecommendedProduct[] = []
   if (target.categoryId) {
@@ -38,7 +31,7 @@ export async function getRelatedProducts(
         categoryId: target.categoryId,
         NOT: { id: productId },
       },
-      include,
+      select,
       orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
       take: limit,
     })
@@ -52,7 +45,7 @@ export async function getRelatedProducts(
           id: { in: [productId, ...related.map((p) => p.id)] },
         },
       },
-      include,
+      select,
       orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
       take: limit - related.length,
     })
@@ -67,11 +60,7 @@ export async function getRelatedProducts(
  * ordered units. Used for homepage "Bestsellers" or empty-cart upsells.
  */
 export async function getPopularProducts(limit = 4): Promise<RecommendedProduct[]> {
-  const include = {
-    images: { orderBy: { position: 'asc' as const } },
-    category: { select: { name: true, slug: true } },
-    variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
-  }
+  const select = TILE_SELECT
 
   // Top by order volume
   const topSales = await prisma.orderItem.groupBy({
@@ -85,7 +74,7 @@ export async function getPopularProducts(limit = 4): Promise<RecommendedProduct[
   // Featured + top selling, de-duplicated
   const featured = await prisma.product.findMany({
     where: { status: 'ACTIVE', featured: true },
-    include,
+    select,
     orderBy: { createdAt: 'desc' },
     take: limit,
   })
@@ -99,7 +88,7 @@ export async function getPopularProducts(limit = 4): Promise<RecommendedProduct[
         id: { in: topIds.filter((id) => !seen.has(id)) },
         status: 'ACTIVE',
       },
-      include,
+      select,
     })
     // Preserve topSales order
     const byId = new Map(topProducts.map((p) => [p.id, p]))
@@ -119,7 +108,7 @@ export async function getPopularProducts(limit = 4): Promise<RecommendedProduct[
         status: 'ACTIVE',
         NOT: { id: { in: Array.from(seen) } },
       },
-      include,
+      select,
       orderBy: { createdAt: 'desc' },
       take: limit - results.length,
     })

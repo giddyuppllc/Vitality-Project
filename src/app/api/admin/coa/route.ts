@@ -12,6 +12,7 @@ import {
   textFields,
   uploadedFile,
 } from '@/lib/coa-files'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 // ── GET /api/admin/coa?q=... — list / search ─────────────────────────────────
 export const dynamic = 'force-dynamic'
@@ -128,5 +129,6 @@ export async function POST(req: NextRequest) {
     metadata: JSON.stringify({ productName: created.productName, lotNumber: created.lotNumber }),
   }).catch(() => {})
 
+  revalidateCatalog() // store pages read cached catalogue data
   return NextResponse.json({ record: created }, { status: 201 })
 }

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 /**
  * When a product has variants, the VARIANTS hold the stock and
@@ -46,5 +47,6 @@ export async function syncProductInventory(productId: string): Promise<number | 
   // total below zero, even though decrementStock now prevents new negatives.
   const total = rows.reduce((sum, r) => sum + Math.max(0, r.inventory), 0)
   await prisma.product.update({ where: { id: productId }, data: { inventory: total } })
+  revalidateCatalog()
   return total
 }

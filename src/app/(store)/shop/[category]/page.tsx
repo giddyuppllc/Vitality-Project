@@ -5,9 +5,8 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { getCategoryWithProducts } from "@/lib/catalog";
 import { ProductCard } from "@/components/store/product-card";
-import type { ProductWithImages } from "@/types";
 
 interface Props {
   params: Promise<{ category: string }>;
@@ -15,7 +14,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props) {
   const { category: slug } = await params;
-  const cat = await prisma.category.findUnique({ where: { slug } });
+  const cat = await getCategoryWithProducts(slug);
   if (!cat) return { title: "Category not found" };
   return {
     title: `${cat.name}`,
@@ -23,26 +22,9 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 
-async function getCategoryAndProducts(slug: string) {
-  const category = await prisma.category.findUnique({
-    where: { slug },
-    include: {
-      products: {
-        where: { status: "ACTIVE" },
-        include: {
-          images: { orderBy: { position: "asc" } },
-          variants: { orderBy: { price: "asc" } },
-        },
-        orderBy: { name: "asc" },
-      },
-    },
-  });
-  return category;
-}
-
 export default async function CategoryPage({ params }: Props) {
   const { category: slug } = await params;
-  const category = await getCategoryAndProducts(slug);
+  const category = await getCategoryWithProducts(slug);
   if (!category) notFound();
 
   return (
@@ -77,7 +59,7 @@ export default async function CategoryPage({ params }: Props) {
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {(category.products as unknown as ProductWithImages[]).map((p) => (
+            {category.products.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>

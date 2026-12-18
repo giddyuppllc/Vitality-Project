@@ -62,10 +62,8 @@ export function AddToCartButton({ product }: Props) {
     if (unsellable) return
     // Cart only stores REFS — productId, variantId, quantity + display
     // fields. Price is intentionally NOT passed; the cart and checkout
-    // pages always derive prices from /api/cart on the server. The
-    // `unitPrice` shown on this button is still server-rendered HTML
-    // from the product detail page (force-dynamic), so the customer
-    // adds at the price they see.
+    // pages always derive prices from /api/cart on the server, with the
+    // same member rule (lib/pricing) as the `unitPrice` on this button.
     addItem({
       productId: product.id,
       variantId: selectedVariant?.id,

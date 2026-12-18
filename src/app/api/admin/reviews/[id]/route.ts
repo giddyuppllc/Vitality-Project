@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const patchSchema = z.object({
   approved: z.boolean().optional(),
@@ -37,8 +38,10 @@ export async function PATCH(
       entityId: id,
     })
 
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(review)
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)
       return NextResponse.json({ error: zodMessage(error), issues: error.issues }, { status: 400 })
     console.error('Review update error:', error)
@@ -64,8 +67,10 @@ export async function DELETE(
       entityType: 'Review',
       entityId: id,
     })
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json({ ok: true })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     console.error('Review delete error:', error)
     return NextResponse.json({ error: 'Delete failed' }, { status: 500 })
   }

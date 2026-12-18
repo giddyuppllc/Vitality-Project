@@ -7,6 +7,7 @@ import { setProductStatus } from '@/lib/products'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { z } from 'zod'
 import { hasVariants } from '@/lib/product-stock'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const updateSchema = z.object({
   name: z.string().min(1).max(255).optional(),
@@ -120,8 +121,10 @@ export async function PATCH(
       console.error('[admin/products PATCH] cloudflare purge failed:', err),
     )
 
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(product)
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError) {
       const msg = error.issues.map((i) => `${i.path.join('.') || 'value'}: ${i.message}`).join('; ')
       return NextResponse.json({ error: msg, issues: error.issues }, { status: 400 })
@@ -153,5 +156,6 @@ export async function DELETE(
     entityType: 'Product',
     entityId: id,
   })
+  revalidateCatalog() // store pages read cached catalogue data
   return NextResponse.json({ ok: true })
 }
