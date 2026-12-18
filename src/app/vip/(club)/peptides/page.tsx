@@ -9,6 +9,7 @@ import { OfferPrice } from '@/components/vip/peptides/offer'
 import { cn } from '@/lib/utils'
 import { art, artForCategory, artForPeptide } from '@/lib/vip/art'
 import { ArtCover } from '@/components/vip/art-image'
+import { accentAt, accentStyle } from '@/lib/vip/motion'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Peptide library' }
@@ -60,16 +61,18 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
         className="-mx-4 mb-6 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 md:grid-cols-5"
         aria-label="Research areas"
       >
-        {['', ...PEPTIDE_CATEGORIES].map((cat) => {
+        {['', ...PEPTIDE_CATEGORIES].map((cat, i) => {
           const on = cat === category
           return (
             <Link
               key={cat || 'all'}
               href={href(cat)}
               aria-current={on ? 'page' : undefined}
+              // Each research area glows in its own accent (vip.css .vip-hue).
+              style={accentStyle(accentAt(i))}
               className={cn(
-                'vip-focus group relative isolate flex h-[92px] w-[136px] shrink-0 snap-start items-end overflow-hidden rounded-2xl border p-2.5 sm:h-[104px] sm:w-auto',
-                on ? 'border-brand-300/70 ring-2 ring-brand-400/50' : 'border-white/10 hover:border-white/25',
+                'vip-focus vip-hue group relative isolate flex h-[92px] w-[136px] shrink-0 snap-start items-end overflow-hidden rounded-2xl border p-2.5 sm:h-[104px] sm:w-auto',
+                on ? 'border-brand-300/70' : 'border-white/10',
               )}
             >
               <Image
@@ -84,7 +87,7 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
                 )}
               />
               <span className="absolute inset-0 -z-10 bg-gradient-to-t from-[#070b14]/95 via-[#070b14]/45 to-[#070b14]/5" aria-hidden="true" />
-              <span className={cn('text-[13px] font-semibold leading-tight', on ? 'text-white' : 'text-white/90')}>{cat || 'All'}</span>
+              <span className={cn('vip-hue-label text-[13px] font-semibold leading-tight', on ? 'text-white' : 'text-white/90')}>{cat || 'All'}</span>
             </Link>
           )
         })}
@@ -97,8 +100,8 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
           {list.map((p) => {
             const offer = offers.get(p.slug)
             return (
-              <li key={p.slug}>
-                <Link href={`/peptides/${p.slug}`} className="vip-surface vip-focus group flex h-full flex-col overflow-hidden hover:border-white/20">
+              <li key={p.slug} style={accentStyle(accentAt(PEPTIDE_CATEGORIES.indexOf(p.category) + 1))}>
+                <Link href={`/peptides/${p.slug}`} className="vip-surface vip-focus group flex h-full flex-col overflow-hidden">
                   <span className="relative block">
                     <ArtCover art={artForPeptide(p.slug, p.category)} className="h-32 sm:h-36" sizes="(min-width: 1024px) 500px, (min-width: 640px) 50vw, 100vw" />
                     {offer && (
@@ -106,13 +109,13 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
                       <img
                         src={storeImage(offer.image)}
                         alt=""
-                        className="absolute bottom-3 right-3 h-16 w-16 rounded-xl border border-white/15 bg-[#070b14]/70 object-contain p-1 backdrop-blur-md"
+                        className="absolute bottom-3 right-3 h-16 w-16 rounded-xl border border-white/15 bg-[#070b14]/70 object-contain p-1 backdrop-blur-md transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:-translate-y-1 group-hover:rotate-[-4deg] motion-reduce:transition-none"
                         loading="lazy"
                       />
                     )}
                   </span>
                   <span className="-mt-2 flex min-w-0 flex-1 flex-col p-4 pt-0">
-                    <span className="relative block text-[11px] font-semibold uppercase tracking-wider text-brand-300/80">{p.category}</span>
+                    <span className="vip-accent-ink relative block text-[11px] font-semibold uppercase tracking-wider opacity-90">{p.category}</span>
                     <span className="block font-bold">{p.name}</span>
                     <span className="mt-1 block text-sm leading-snug text-white/65">{p.oneLiner}</span>
                     {offer && <span className="mt-auto block pt-2"><OfferPrice offer={offer} /></span>}

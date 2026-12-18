@@ -14,6 +14,8 @@ import { Greeting } from '@/components/vip/greeting'
 import { LocalDateBadge, LocalTime } from '@/components/vip/local-time'
 import { ArtHeader } from '@/components/vip/art-image'
 import { art } from '@/lib/vip/art'
+import { CountUp } from '@/components/vip/motion/count-up'
+import { accentStyle } from '@/lib/vip/motion'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Home' }
@@ -48,14 +50,15 @@ export default async function DashboardPage() {
           </div>
           <Link
             href="/rewards"
-            className="vip-focus vip-surface flex min-h-[44px] items-center gap-3 px-4 py-2.5 hover:bg-white/[0.05]"
+            className="vip-focus vip-surface vip-shimmer flex min-h-[44px] items-center gap-3 px-4 py-2.5 hover:bg-white/[0.05]"
+            style={accentStyle('gold')}
             aria-label={`${formatPoints(d.points)} points — open Rewards`}
           >
             <span className="grid h-9 w-9 place-items-center rounded-xl border border-[#d4b26a]/40 bg-[#d4b26a]/10" aria-hidden="true">
               <Gift className="vip-gold h-[18px] w-[18px]" />
             </span>
             <span className="leading-tight" aria-hidden="true">
-              <span className="block text-lg font-bold tabular-nums">{formatPoints(d.points)}</span>
+              <span className="block text-lg font-bold tabular-nums"><CountUp value={d.points} /></span>
               <span className="block text-xs text-white/60">points</span>
             </span>
           </Link>
@@ -82,7 +85,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-6">
           {/* Continue learning */}
-          <section aria-labelledby="learn-h">
+          <section aria-labelledby="learn-h" style={accentStyle('gold')}>
             <SectionHead id="learn-h" title="Continue learning" href="/classroom" linkLabel="Academy" />
             {d.learning.length > 0 ? (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -91,7 +94,7 @@ export default async function DashboardPage() {
                   return (
                     <li key={c.courseSlug} className={i === 0 ? 'sm:col-span-2' : ''}>
                       <Link href={`/classroom/lessons/${c.lessonId}`} className="vip-focus vip-surface group flex h-full items-center gap-4 p-4 hover:bg-white/[0.04] sm:p-5">
-                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25" aria-hidden="true">
+                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25 transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:scale-110 motion-reduce:transition-none" aria-hidden="true">
                           <PlayCircle className="h-6 w-6 text-brand-300" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -102,7 +105,7 @@ export default async function DashboardPage() {
                             {c.done} of {c.total} lessons
                           </span>
                         </span>
-                        <span className="hidden shrink-0 rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white group-hover:bg-brand-600 sm:inline" aria-hidden="true">
+                        <span className="hidden shrink-0 rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white shadow-[0_8px_24px_-10px_rgba(74,163,247,0.8)] transition-transform duration-300 group-hover:scale-105 group-hover:bg-brand-600 motion-reduce:transition-none sm:inline" aria-hidden="true">
                           Resume
                         </span>
                       </Link>
@@ -135,7 +138,7 @@ export default async function DashboardPage() {
           </section>
 
           {/* Today — fitness data (lib/vip/fitness via lib/vip/dashboard.ts) */}
-          <section aria-labelledby="today-h">
+          <section aria-labelledby="today-h" style={accentStyle('mint')}>
             <SectionHead id="today-h" title="Today" href="/fitness" linkLabel="Fitness" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Link
@@ -144,7 +147,7 @@ export default async function DashboardPage() {
                 data-testid="card-training"
               >
                 <span className="flex items-center justify-between">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-300/10 ring-1 ring-inset ring-emerald-300/25" aria-hidden="true">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-300/10 ring-1 ring-inset ring-emerald-300/25 transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:-rotate-6 group-hover:scale-110 motion-reduce:transition-none" aria-hidden="true">
                     <Dumbbell className="h-5 w-5 text-emerald-200" />
                   </span>
                   {d.fitness.trainedToday && !d.fitness.openWorkout ? (
@@ -183,7 +186,7 @@ export default async function DashboardPage() {
               </Link>
               <Link href="/fitness/health" className="vip-focus vip-surface group flex flex-col gap-3 p-5 hover:bg-white/[0.04]" data-testid="card-checkin">
                 <span className="flex items-center justify-between">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25" aria-hidden="true">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25 transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:rotate-6 group-hover:scale-110 motion-reduce:transition-none" aria-hidden="true">
                     <ClipboardCheck className="h-5 w-5 text-brand-200" />
                   </span>
                   {d.fitness.checkedInToday ? <Pill tone="green">Done today</Pill> : <ArrowRight className="h-4 w-4 text-white/50 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
@@ -200,11 +203,15 @@ export default async function DashboardPage() {
               </Link>
             </div>
             {d.fitness.challenges.length > 0 && (
-              <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Active challenges" data-testid="card-challenges">
+              <ul
+                className="vip-swipe -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0"
+                aria-label="Active challenges"
+                data-testid="card-challenges"
+              >
                 {d.fitness.challenges.map((c) => (
-                  <li key={c.slug}>
-                    <Link href={`/fitness/challenges/${c.slug}`} className="vip-focus vip-surface flex h-full items-center gap-3 p-3.5 hover:bg-white/[0.04]">
-                      <Trophy className="h-5 w-5 shrink-0 text-[#ead7a8]" aria-hidden="true" />
+                  <li key={c.slug} className="w-[78%] shrink-0 snap-start sm:w-auto">
+                    <Link href={`/fitness/challenges/${c.slug}`} className="vip-focus vip-surface group flex h-full items-center gap-3 p-3.5 hover:bg-white/[0.04]">
+                      <Trophy className="h-5 w-5 shrink-0 text-[#ead7a8] transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:-rotate-12 group-hover:scale-125 motion-reduce:transition-none" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{c.title}</span>
                         <span className="block text-xs text-white/60">
@@ -220,7 +227,7 @@ export default async function DashboardPage() {
 
           {/* Community */}
           {!viewer.suspended && (
-            <section aria-labelledby="community-h">
+            <section aria-labelledby="community-h" style={accentStyle('blue')}>
               <SectionHead
                 id="community-h"
                 title={d.postsSource === 'following' ? 'From people you follow' : 'Latest in the community'}
@@ -265,7 +272,7 @@ export default async function DashboardPage() {
 
         {/* Side column */}
         <div className="min-w-0 space-y-6">
-          <section aria-labelledby="events-h">
+          <section aria-labelledby="events-h" style={accentStyle('lavender')}>
             <SectionHead id="events-h" title="Upcoming sessions" href="/events" linkLabel="Events" />
             {d.events.length === 0 ? (
               <p className="vip-surface p-4 text-sm text-white/65">New sessions post on the Events page first.</p>
@@ -294,12 +301,12 @@ export default async function DashboardPage() {
             )}
           </section>
 
-          <section aria-labelledby="rewards-h" className="vip-surface-strong vip-premium p-5">
+          <section aria-labelledby="rewards-h" className="vip-surface-strong vip-premium vip-shimmer p-5" style={accentStyle('gold')}>
             <div className="flex items-center gap-2">
               <Gift className="vip-gold h-5 w-5" aria-hidden="true" />
               <h2 id="rewards-h" className="font-semibold">Rewards</h2>
             </div>
-            <p className="mt-3 text-3xl font-extrabold tabular-nums">{formatPoints(d.points)}</p>
+            <p className="mt-3 text-3xl font-extrabold tabular-nums"><CountUp value={d.points} /></p>
             <p className="text-sm text-white/65">points · 100 points = $1</p>
             {d.rewards.length > 0 ? (
               <div className="mt-4" data-testid="card-rewards-catalog">
@@ -346,11 +353,11 @@ export default async function DashboardPage() {
             <dl className="mt-3 grid grid-cols-2 gap-3 text-center">
               <div className="rounded-xl bg-white/[0.04] p-3">
                 <dt className="text-xs text-white/60">In progress</dt>
-                <dd className="text-xl font-bold tabular-nums">{d.coursesInProgress}</dd>
+                <dd className="text-xl font-bold tabular-nums"><CountUp value={d.coursesInProgress} /></dd>
               </div>
               <div className="rounded-xl bg-white/[0.04] p-3">
                 <dt className="text-xs text-white/60">Certificates</dt>
-                <dd className="text-xl font-bold tabular-nums">{d.certificates}</dd>
+                <dd className="text-xl font-bold tabular-nums"><CountUp value={d.certificates} /></dd>
               </div>
             </dl>
             <Link href="/classroom#certificates" className="vip-focus mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl text-sm font-medium text-brand-300 hover:text-brand-200">

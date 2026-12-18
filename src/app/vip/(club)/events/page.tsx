@@ -13,16 +13,23 @@ import { LocalDateBadge, LocalTime } from '@/components/vip/local-time'
 import { VIP_COPY } from '@/lib/vip/copy'
 import { cn } from '@/lib/utils'
 import { art, artForEvent } from '@/lib/vip/art'
+import { accentStyle } from '@/lib/vip/motion'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Events' }
 
 const KIND_TONE = { AMA: 'blue', WORKSHOP: 'gold', CLASS: 'green', OFFICE_HOURS: 'default' } as const
+/** Each kind of session glows in its own accent (lib/vip/motion.ts). */
+const KIND_ACCENT = { AMA: 'blue', WORKSHOP: 'gold', CLASS: 'mint', OFFICE_HOURS: 'lavender' } as const
 
 function EventCard({ e, highlight }: { e: EventView; highlight?: boolean }) {
   const pic = artForEvent(e)
   return (
-    <li id={`event-${e.id}`} className={cn('vip-surface group flex scroll-mt-24 flex-col overflow-hidden sm:flex-row', highlight && 'ring-2 ring-brand-400/60')}>
+    <li
+      id={`event-${e.id}`}
+      style={accentStyle(KIND_ACCENT[e.kind])}
+      className={cn('vip-surface group flex scroll-mt-24 flex-col overflow-hidden sm:flex-row', highlight && 'ring-2 ring-brand-400/60')}
+    >
       <div className="relative h-36 w-full shrink-0 overflow-hidden bg-[#0b1220] sm:h-auto sm:min-h-[184px] sm:w-52">
         <Image
           src={pic.src}
@@ -33,7 +40,7 @@ function EventCard({ e, highlight }: { e: EventView; highlight?: boolean }) {
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729]/80 via-transparent to-transparent sm:bg-gradient-to-r sm:from-transparent sm:via-transparent sm:to-[#0f1729]/70" aria-hidden="true" />
-        <div className="absolute left-3 top-3 grid h-14 w-14 place-items-center rounded-xl border border-white/15 bg-[#070b14]/75 text-center leading-none backdrop-blur-md" aria-hidden="true">
+        <div className="absolute left-3 top-3 grid h-14 w-14 place-items-center rounded-xl border border-white/15 bg-[#070b14]/75 text-center leading-none backdrop-blur-md transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:-rotate-3 group-hover:scale-110 motion-reduce:transition-none" aria-hidden="true">
           <LocalDateBadge iso={e.startsAt} />
         </div>
       </div>
