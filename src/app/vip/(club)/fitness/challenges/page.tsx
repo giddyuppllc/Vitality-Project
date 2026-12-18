@@ -12,6 +12,8 @@ import { FitnessTabs } from '@/components/vip/fitness/tabs'
 import { LeaderboardToggle } from '@/components/vip/rewards/leaderboard-toggle'
 import { REWARDS_COPY } from '@/lib/vip/rewards-copy'
 import { SectionTitle, Tag } from '@/components/vip/fitness/bits'
+import { art, artForChallenge } from '@/lib/vip/art'
+import { ArtCover } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Challenges' }
@@ -29,20 +31,22 @@ export default async function ChallengesPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={FIT_COPY.challenges.title} intro={FIT_COPY.challenges.intro} />
+      <PageHeader art={art('hdr-challenges')} title={FIT_COPY.challenges.title} intro={FIT_COPY.challenges.intro} />
       <FitnessTabs />
       {visible.length === 0 ? (
-        <EmptyState title={FIT_COPY.challenges.empty.title}>{FIT_COPY.challenges.empty.body}</EmptyState>
+        <EmptyState art={art('hdr-challenges')} title={FIT_COPY.challenges.empty.title}>{FIT_COPY.challenges.empty.body}</EmptyState>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {visible.map((c) => {
             const pct = c.score != null ? Math.min(100, Math.round((c.score / c.target) * 100)) : 0
             return (
               <li key={c.id}>
-                <Link href={`/fitness/challenges/${c.slug}`} className="vip-surface vip-focus block h-full overflow-hidden hover:bg-white/[0.04]">
-                  {c.coverImage && (
+                <Link href={`/fitness/challenges/${c.slug}`} className="vip-surface vip-focus group block h-full overflow-hidden hover:bg-white/[0.04]">
+                  {c.coverImage ? (
                     // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
                     <img src={c.coverImage} alt="" className="h-32 w-full object-cover" />
+                  ) : (
+                    <ArtCover art={artForChallenge(c)} className="h-32" />
                   )}
                   <div className="p-5">
                     <div className="flex flex-wrap items-center gap-1.5">
