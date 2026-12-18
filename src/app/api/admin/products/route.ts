@@ -7,12 +7,16 @@ import { slugify } from '@/lib/utils'
 import { logAudit } from '@/lib/audit'
 import { findSimilarProduct } from '@/lib/similar-product'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { DEFAULT_SIZE_NAME, recordPriceChanges, syncProductPrice } from '@/lib/product-price'
 
 const productSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string(),
   shortDesc: z.string().optional(),
-  price: z.number().int().min(0),
+  /** Price of the first size — every product is sold in at least one size. */
+  price: z.number().int().min(1, 'The price must be above $0'),
+  /** Name of the first size ("10 mg"); "Standard" when left blank. */
+  sizeName: z.string().trim().max(200).optional(),
   comparePrice: z.number().int().optional(),
   sku: z.string().optional(),
   categoryId: z.string().optional(),
@@ -68,9 +72,24 @@ export async function POST(req: NextRequest) {
       slug = `${base}-${n}`
     }
 
-    const product = await prisma.product.create({
-      data: { ...data, slug, images: { create: images } },
-      include: { images: true, category: true },
+    // The product and its first size in one go. The size price is the only
+    // price (lib/product-price); Product.price starts equal to it and is
+    // re-derived from the sizes by syncProductPrice from then on.
+    const { sizeName, ...fields } = data
+    const actor = { userId: session.user.id, userEmail: session.user.email }
+    const product = await prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({
+        data: {
+          ...fields,
+          slug,
+          images: { create: images },
+          variants: { create: [{ name: sizeName || DEFAULT_SIZE_NAME, sku: fields.sku, price: fields.price, inventory: fields.inventory }] },
+        },
+        include: { images: true, category: true, variants: true },
+      })
+      await recordPriceChanges(tx, [{ productId: created.id, variantId: created.variants[0].id, field: 'price', from: null, to: fields.price }], actor, 'admin/products created')
+      await syncProductPrice(created.id, tx, actor)
+      return created
     })
     await logAudit({
       userId: session.user.id,

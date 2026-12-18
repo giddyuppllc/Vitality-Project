@@ -8,6 +8,7 @@ import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { z } from 'zod'
 import { hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { recordPriceChanges, staleFields, staleMessage } from '@/lib/product-price'
 
 const updateSchema = z.object({
   name: z.string().min(1).max(255).optional(),
@@ -23,6 +24,12 @@ const updateSchema = z.object({
   featured: z.boolean().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).optional(),
   tags: z.array(z.string()).optional(),
+  /**
+   * The value of each changed field as the form showed it when opened. If the
+   * row holds something else now, the save is refused (409) rather than
+   * overwriting a newer edit with a stale form (lib/product-price staleFields).
+   */
+  expected: z.record(z.string(), z.unknown()).optional(),
 })
 
 async function guard() {
@@ -55,7 +62,14 @@ export async function PATCH(
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params
   try {
-    const data = updateSchema.parse(await req.json())
+    const { expected, ...data } = updateSchema.parse(await req.json())
+
+    const before = await prisma.product.findUnique({ where: { id }, include: { _count: { select: { variants: true } } } })
+    if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const stale = staleFields(before as unknown as Record<string, unknown>, expected)
+    if (stale.length) {
+      return NextResponse.json({ error: staleMessage(stale), stale }, { status: 409 })
+    }
 
     // A SKU is unique across products. Check it up front so a clash comes
     // back as a clear 409 naming the other product — and so nothing is
@@ -83,13 +97,35 @@ export async function PATCH(
     // how the two ledgers drifted apart (22 of 24 active products disagreed,
     // five variants negative). Drop it rather than fail the whole save: the
     // rest of the edit is legitimate, and the UI marks the field read-only.
-    if (rest.inventory !== undefined && (await hasVariants(id))) {
+    const sized = before._count.variants > 0
+    const ignored: string[] = []
+    if (rest.inventory !== undefined && sized) {
       delete (rest as { inventory?: number }).inventory
     }
-    let product = await prisma.product.update({
-      where: { id },
-      data: rest,
-      include: { images: true, category: true },
+    // Product.price is DERIVED from the sizes (lib/product-price
+    // syncProductPrice) — the size price is the only price checkout charges.
+    // A product-level price write "saved" a number nobody was charged, so it
+    // is never written here; it is reported back as ignored.
+    if (rest.price !== undefined) {
+      if (rest.price !== before.price) ignored.push('price')
+      delete (rest as { price?: number }).price
+    }
+    void hasVariants
+    let product = await prisma.$transaction(async (tx) => {
+      const updated = await tx.product.update({
+        where: { id },
+        data: rest,
+        include: { images: true, category: true },
+      })
+      await recordPriceChanges(
+        tx,
+        (['comparePrice', 'salePrice'] as const)
+          .filter((f) => rest[f] !== undefined)
+          .map((f) => ({ productId: id, variantId: null, field: f, from: before[f], to: updated[f] })),
+        { userId: session.user.id, userEmail: session.user.email },
+        'admin/products edit',
+      )
+      return updated
     })
 
     // Status changes go through the central helper so they get an
@@ -122,7 +158,7 @@ export async function PATCH(
     )
 
     revalidateCatalog() // store pages read cached catalogue data
-    return NextResponse.json(product)
+    return NextResponse.json({ ...product, ignored })
   } catch (error) {
     revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError) {

@@ -11,7 +11,8 @@ import { PricingGrid } from './pricing-grid'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pricing & margins' }
 
-export default async function PricingPage() {
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams
   const session = await getServerSession(authOptions)
   if (!session || session.user.role !== 'ADMIN') redirect('/auth/login')
   const [rows, tiers] = await Promise.all([loadPricingRows(), getTierBenefits()])
@@ -27,7 +28,7 @@ export default async function PricingPage() {
         {PAID_TIERS.map((t) => `${tiers[t].label} ${tiers[t].permanentDiscountPct}%`).join(', ')} —{' '}
         <Link href="/admin/membership" className="underline hover:text-white/70">edit tiers</Link>).
       </p>
-      <PricingGrid initialRows={rows} />
+      <PricingGrid initialRows={rows} initialQuery={q ?? ''} />
     </div>
   )
 }

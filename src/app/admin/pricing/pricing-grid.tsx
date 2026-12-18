@@ -60,11 +60,11 @@ const BULK: Record<BulkAction, { label: string; needsPct: boolean }> = {
 
 type Change = { key: string; field: string; from: unknown; to: unknown }
 
-export function PricingGrid({ initialRows }: { initialRows: PricingRow[] }) {
+export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: PricingRow[]; initialQuery?: string }) {
   const [rows, setRows] = useState(initialRows)
   const [edits, setEdits] = useState<Edits>({})
   const [kitDraft, setKitDraft] = useState<Record<string, string>>({})
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'ACTIVE' | 'ALL'>('ACTIVE')
   const [category, setCategory] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())

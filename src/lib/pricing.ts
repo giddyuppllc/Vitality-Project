@@ -18,6 +18,7 @@ import { calculateBundleDiscount } from '@/lib/bundle-discount'
 import { getUserMembership, calculateMemberDiscount } from '@/lib/membership'
 import { memberUnitPrice, promoUnitPrice } from '@/lib/member-price'
 import { getPromoPricing } from '@/lib/promotions'
+import { lineName, resolveUnit } from '@/lib/product-price'
 import type { MembershipTier } from '@prisma/client'
 
 /**
@@ -153,17 +154,14 @@ export async function computeCartTotal(
         reason: 'product-not-found',
       }
     }
-    let variant: { id: string; name: string; price: number; memberPrice: number | null } | null = null
-    if (ref.variantId) {
-      variant = p.variants.find((v) => v.id === ref.variantId) ?? null
-    }
-    // A product sold in sizes must be bought in a size. Without one the line
-    // fell back to the product's own price, which can differ from every size
-    // (Selank: $45 product price vs $74 for the only size sold).
-    if (!ref.variantId && p.variants.length > 0) {
+    // Which size this line buys (lib/product-price resolveUnit — the same
+    // rule both checkouts use). A product sold in sizes must be bought in a
+    // size; a legacy line without one resolves when there is only one size.
+    const unit = resolveUnit(p, ref.variantId)
+    if (!unit.ok) {
       return {
         productId: p.id,
-        variantId: null,
+        variantId: unit.reason === 'variant-not-found' ? (ref.variantId ?? null) : null,
         name: p.name,
         slug: p.slug,
         image: p.images[0]?.url ?? null,
@@ -172,30 +170,16 @@ export async function computeCartTotal(
         lineTotal: 0,
         productStatus: p.status,
         available: false,
-        reason: 'variant-required',
+        reason: unit.reason,
       }
     }
-    if (ref.variantId && !variant) {
-      return {
-        productId: p.id,
-        variantId: ref.variantId,
-        name: p.name,
-        slug: p.slug,
-        image: p.images[0]?.url ?? null,
-        unitPrice: 0,
-        quantity: ref.quantity,
-        lineTotal: 0,
-        productStatus: p.status,
-        available: false,
-        reason: 'variant-not-found',
-      }
-    }
+    const variant = unit.variant
     if (p.status !== 'ACTIVE') {
-      const unitPrice = variant?.price ?? p.price
+      const unitPrice = unit.price
       return {
         productId: p.id,
         variantId: variant?.id ?? null,
-        name: variant ? `${p.name} — ${variant.name}` : p.name,
+        name: lineName(p.name, variant),
         slug: p.slug,
         image: p.images[0]?.url ?? null,
         unitPrice,
@@ -206,7 +190,7 @@ export async function computeCartTotal(
         reason: 'archived',
       }
     }
-    const unitPrice = variant?.price ?? p.price
+    const unitPrice = unit.price
     // `??` falls back on null/undefined but NOT on 0, so a variant saved with
     // no price resolves to 0 and the line sells for nothing. Two live variants
     // were in that state (Glutathione 1000mg with stock on hand). Falling back
@@ -220,7 +204,7 @@ export async function computeCartTotal(
       return {
         productId: p.id,
         variantId: variant?.id ?? null,
-        name: variant ? `${p.name} — ${variant.name}` : p.name,
+        name: lineName(p.name, variant),
         slug: p.slug,
         image: p.images[0]?.url ?? null,
         unitPrice: 0,
@@ -234,7 +218,7 @@ export async function computeCartTotal(
     return {
       productId: p.id,
       variantId: variant?.id ?? null,
-      name: variant ? `${p.name} — ${variant.name}` : p.name,
+      name: lineName(p.name, variant),
       slug: p.slug,
       image: p.images[0]?.url ?? null,
       unitPrice,

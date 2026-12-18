@@ -1,6 +1,7 @@
 import { revalidateCatalog } from "@/lib/catalog-cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { ensureDefaultVariant, recordPriceChanges, syncProductPrice, type Actor } from "@/lib/product-price";
 
 /**
  * Admin pricing grid: one row per sellable unit (each size, or the product
@@ -135,7 +136,7 @@ class DryRunRollback extends Error {}
  */
 export async function applyPricing(
   patches: PricingPatch[],
-  opts: { dryRun?: boolean } = {},
+  opts: { dryRun?: boolean; actor?: Actor; source?: string } = {},
 ): Promise<{
   changed: number;
   changes: Array<{
@@ -153,7 +154,8 @@ export async function applyPricing(
   }> = [];
   try {
     await prisma.$transaction(async (tx) => {
-      for (const r of patches) {
+      const sizeOf = new Map<string, string | null>();
+      for (let r of patches) {
         const product = await tx.product.findUnique({
           where: { id: r.productId },
           select: {
@@ -186,8 +188,18 @@ export async function applyPricing(
             throw new PricingError(
               `${label} is sold in sizes — price each size.`,
             );
-          cur = { price: product.price, memberPrice: product.memberPrice };
+          // A product with no size gets its "Standard" size first: the size
+          // price is the only price (lib/product-price). The row is then
+          // priced as that size.
+          const vid = await ensureDefaultVariant(r.productId, tx);
+          r = { ...r, variantId: vid };
+          const v = await tx.productVariant.findUniqueOrThrow({
+            where: { id: vid },
+            select: { price: true, memberPrice: true },
+          });
+          cur = v;
         }
+        sizeOf.set(key, r.variantId);
         const price = r.price ?? cur.price;
         const member =
           r.memberPrice === undefined ? cur.memberPrice : r.memberPrice;
@@ -215,16 +227,12 @@ export async function applyPricing(
           });
         }
         if (Object.keys(sizeData).length) {
-          if (r.variantId)
-            await tx.productVariant.update({
-              where: { id: r.variantId },
-              data: sizeData,
-            });
-          else
-            await tx.product.update({
-              where: { id: r.productId },
-              data: sizeData,
-            });
+          // Always a size (every row resolved to one above); Product.price
+          // is derived by syncProductPrice below.
+          await tx.productVariant.update({
+            where: { id: r.variantId! },
+            data: sizeData,
+          });
         }
 
         const econFields = [
@@ -266,6 +274,23 @@ export async function applyPricing(
           }
         }
       }
+      // Product.price follows its sizes (one helper, same transaction), and
+      // every change lands in the price history.
+      const actor = opts.actor ?? {};
+      for (const id of new Set(patches.map((p) => p.productId)))
+        await syncProductPrice(id, tx, actor);
+      await recordPriceChanges(
+        tx,
+        changes.map((c) => ({
+          productId: c.key.split(":")[0],
+          variantId: sizeOf.get(c.key) ?? null,
+          field: c.field,
+          from: c.from,
+          to: c.to,
+        })),
+        actor,
+        opts.source ?? "pricing sheet",
+      );
       if (opts.dryRun) throw new DryRunRollback();
     });
   } catch (e) {

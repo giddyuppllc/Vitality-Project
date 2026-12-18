@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ShoppingCart, Check, Plus, Minus } from 'lucide-react'
 import { useCart } from '@/hooks/useCart'
 import { sellableVariants } from '@/lib/display-price'
-import { memberUnitPrice } from '@/lib/member-price'
+import { shopperUnitPrice } from '@/lib/member-price'
 import { useMemberPricing } from '@/components/store/member-pricing'
 import { formatPrice } from '@/lib/utils'
 
@@ -52,11 +52,15 @@ export function AddToCartButton({ product }: Props) {
     : null
 
   // The button shows what checkout will charge this shopper (lib/pricing).
-  const unitPrice = memberUnitPrice(
+  // (member price, then any live promotion — the same per-unit rule).
+  const unitPrice = shopperUnitPrice(
     selectedVariant?.price ?? product.price,
     selectedVariant ? selectedVariant.memberPrice : product.memberPrice,
     pricing,
+    { productId: product.id, variantId: selectedVariant?.id ?? null },
   )
+  // A product sold in one plain "Standard" size needs no size picker.
+  const showSizes = hasVariants && !(variants.length === 1 && variants[0].name === 'Standard')
 
   const handleAdd = () => {
     if (unsellable) return
@@ -78,7 +82,7 @@ export function AddToCartButton({ product }: Props) {
 
   return (
     <div className="space-y-4">
-      {hasVariants && (
+      {showSizes && (
         <div className="space-y-2">
           <p id="variant-label" className="text-xs uppercase tracking-[0.12em] text-white/60 font-semibold">
             Strength / size
@@ -116,7 +120,7 @@ export function AddToCartButton({ product }: Props) {
                     </span>
                   </div>
                   {(() => {
-                    const m = memberUnitPrice(v.price, v.memberPrice, pricing)
+                    const m = shopperUnitPrice(v.price, v.memberPrice, pricing, { productId: product.id, variantId: v.id })
                     return m < v.price ? (
                       <div className="text-xs mt-0.5">
                         <span className="text-white/45 line-through decoration-red-500 decoration-2">{formatPrice(v.price)}</span>{' '}

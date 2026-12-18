@@ -8,12 +8,16 @@ import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { recordPriceChanges, staleFields, staleMessage, syncProductPrice } from '@/lib/product-price'
 
 const patchSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   sku: z.string().optional().nullable(),
-  price: z.number().int().min(0).optional(),
+  // A size sells at its price; $0 would be refused at checkout, so refuse it here.
+  price: z.number().int().min(1, 'The price must be above $0').optional(),
   inventory: z.number().int().min(0).optional(),
+  /** Values the form showed for the fields it changed (stale-form guard). */
+  expected: z.record(z.string(), z.unknown()).optional(),
 })
 
 async function guard() {
@@ -33,17 +37,29 @@ export async function PATCH(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id, variantId } = await params
   try {
-    const data = patchSchema.parse(await req.json())
+    const { expected, ...data } = patchSchema.parse(await req.json())
     // The variant must belong to the product in the URL (the stock re-sync
     // below runs on that product).
     const before = await prisma.productVariant.findFirst({ where: { id: variantId, productId: id } })
     if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    const variant = await prisma.productVariant.update({
-      where: { id: variantId },
-      data: {
-        ...data,
-        sku: data.sku === null ? null : data.sku,
-      },
+    // Another save (a second tab, the pricing sheet, a checkout taking stock)
+    // since this form was opened: refuse rather than write stale values back.
+    const stale = staleFields(before as unknown as Record<string, unknown>, expected)
+    if (stale.length) return NextResponse.json({ error: staleMessage(stale), stale, current: before }, { status: 409 })
+    const actor = { userId: session.user.id, userEmail: session.user.email }
+    const variant = await prisma.$transaction(async (tx) => {
+      const v = await tx.productVariant.update({
+        where: { id: variantId },
+        data: {
+          ...data,
+          sku: data.sku === null ? null : data.sku,
+        },
+      })
+      if (data.price !== undefined) {
+        await recordPriceChanges(tx, [{ productId: id, variantId, field: 'price', from: before.price, to: v.price }], actor, 'admin/products size edit')
+      }
+      await syncProductPrice(id, tx, actor)
+      return v
     })
     await syncProductInventory(id)
     await logAudit({
@@ -84,7 +100,16 @@ export async function DELETE(
   try {
     const before = await prisma.productVariant.findFirst({ where: { id: variantId, productId: id } })
     if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    await prisma.productVariant.delete({ where: { id: variantId } })
+    const remaining = await prisma.productVariant.count({ where: { productId: id } })
+    // Every sellable product keeps at least one size — the size price is the
+    // only price (lib/product-price).
+    if (remaining <= 1) {
+      return NextResponse.json({ error: 'A product needs at least one size. Add another size first, or archive the product.' }, { status: 400 })
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.productVariant.delete({ where: { id: variantId } })
+      await syncProductPrice(id, tx, { userId: session.user.id, userEmail: session.user.email })
+    })
     await syncProductInventory(id)
     await logAudit({
       userId: session.user.id,

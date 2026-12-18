@@ -27,6 +27,7 @@ interface PricedCart {
   subtotal: number
   bundle: { qualifyingCount: number; discountCents: number; tierLabel: string | null; discountPct: number; nextTier: { remaining: number; pct: number } | null }
   member: { tier: string; discountCents: number; peptideCreditsApplied: number; creditDiscountCents: number }
+  promo?: { discountCents: number; labels: string[] }
   totalDiscount: number
   total: number
   unavailableCount: number
@@ -235,6 +236,13 @@ export default function CartPage() {
                   <div className="flex justify-between text-sm text-fuchsia-300/90">
                     <span>{cart.member.tier} member discount</span>
                     <span>−{formatPrice(cart.member.discountCents)}</span>
+                  </div>
+                )}
+
+                {(cart.promo?.discountCents ?? 0) > 0 && (
+                  <div className="flex justify-between text-sm text-amber-200/90" data-testid="promo-line">
+                    <span>{cart.promo!.labels.join(' + ') || 'Promotion'}</span>
+                    <span>−{formatPrice(cart.promo!.discountCents)}</span>
                   </div>
                 )}
 

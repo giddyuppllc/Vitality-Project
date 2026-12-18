@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest) {
       const preview = await applyPricing(parsed.data.rows, { dryRun: true })
       return NextResponse.json({ preview: true, ...preview })
     }
-    const result = await applyPricing(parsed.data.rows)
+    const result = await applyPricing(parsed.data.rows, { actor: { userId: session.user.id, userEmail: session.user.email }, source: 'pricing sheet' })
     if (result.changed) {
       await logAudit({
         userId: session.user.id ?? undefined,

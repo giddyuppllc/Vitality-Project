@@ -15,6 +15,7 @@ import { calculateShipping } from '@/lib/shipping'
 import { calculateTaxAsync } from '@/lib/tax'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { computeCartTotal, UnorderableLineError } from '@/lib/pricing'
+import { lineName, resolveUnit } from '@/lib/product-price'
 import { consumePeptideCredits, PeptideCreditsChangedError } from '@/lib/membership'
 import { getTierBenefits } from '@/lib/tier-benefits'
 import {
@@ -171,23 +172,21 @@ export async function POST(req: NextRequest) {
       if (!product) {
         throw new UnorderableLineError(`Product ${item.productId} not found or inactive`)
       }
-      const variant = item.variantId
-        ? product.variants.find((v) => v.id === item.variantId)
-        : null
-      // A variantId that isn't one of this product's variants used to fall
-      // back to the product's base price and store the foreign variantId on
-      // the line (wrong price, and mark-paid then took stock from that other
-      // variant). Refuse it.
-      if (item.variantId && !variant) {
-        throw new UnorderableLineError(`The selected option for ${product.name} is no longer available`)
+      // The size this line buys and its price: the same rule as the cart
+      // engine (lib/product-price resolveUnit). A variantId that isn't this
+      // product's is refused (it used to fall back to the product's price and
+      // store the foreign variantId); a product sold in sizes must be ordered
+      // in one (Selank: $45 product price vs $74 for the only size sold).
+      const unit = resolveUnit(product, item.variantId)
+      if (!unit.ok) {
+        throw new UnorderableLineError(
+          unit.reason === 'variant-not-found'
+            ? `The selected option for ${product.name} is no longer available`
+            : `Please choose a size for ${product.name}`,
+        )
       }
-      // A product sold in sizes must be ordered in a size; without one the
-      // line was charged the product's own price, which can differ from every
-      // size (Selank: $45 product price vs $74 for the only size sold).
-      if (!item.variantId && product.variants.length > 0) {
-        throw new UnorderableLineError(`Please choose a size for ${product.name}`)
-      }
-      const price = variant?.price ?? product.price
+      const variant = unit.variant
+      const price = unit.price
       // `??` falls back on null/undefined but NOT on 0, so a variant saved
       // without a price resolves to 0 and this line would be sold for nothing.
       // Refuse the order rather than charge $0 or silently substitute the
@@ -202,8 +201,8 @@ export async function POST(req: NextRequest) {
       subtotal += itemTotal
       return {
         productId: product.id,
-        variantId: item.variantId,
-        name: product.name + (variant ? ` — ${variant.name}` : ''),
+        variantId: variant?.id ?? undefined,
+        name: lineName(product.name, variant),
         sku: variant?.sku ?? product.sku ?? undefined,
         price,
         quantity: item.quantity,
