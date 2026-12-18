@@ -131,7 +131,7 @@ export default async function VipLanding() {
       <main id="main" className="pb-16">
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pt-6 sm:px-6 sm:pt-12 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="vip-parallax-text">
+          <div className="vip-parallax-hero">
             <span style={{ ['--i' as string]: 0 }} className="vip-rise inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-xs font-semibold text-white/80">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" /> {LANDING.eyebrow}
             </span>

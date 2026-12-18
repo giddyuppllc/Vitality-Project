@@ -263,6 +263,9 @@ body.vip-theme::after {
 .vip-page > * > :nth-child(4) { animation-delay: 180ms; }
 .vip-page > * > :nth-child(5) { animation-delay: 220ms; }
 .vip-page > * > :nth-child(n + 6) { animation-delay: 250ms; }
+/* A block that holds a fixed bar or sheet (the workout logger) never animates:
+   a transform on an ancestor would re-anchor the fixed element mid-entrance. */
+.vip-page > * > :has(.fixed) { animation: none; }
 
 /* Generic entrance helpers for the public pages (landing, sign-in). */
 .vip-rise { animation: vip-enter 720ms var(--vip-ease-out) backwards; animation-delay: calc(var(--i, 0) * 80ms + 60ms); }
@@ -444,7 +447,13 @@ a.vip-surface-strong:active,
     .vip-parallax-img { animation: vip-parallax-img linear both; animation-timeline: scroll(root); animation-range: 0 380px; }
     .vip-parallax-text { animation: vip-parallax-text linear both; animation-timeline: scroll(root); animation-range: 0 320px; }
   }
+  /* Landing hero copy: a gentler lift, desktop only (on phones the call to
+     action is still on screen while the page scrolls). */
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .vip-parallax-hero { animation: vip-parallax-hero linear both; animation-timeline: scroll(root); animation-range: 0 640px; }
+  }
 }
+@keyframes vip-parallax-hero { to { transform: translate3d(0, -48px, 0); opacity: 0.55; } }
 
 /* ── Living data ── */
 /* Progress bars and rings draw in. */
