@@ -80,11 +80,11 @@ const IMAGE_FIELDS = { id: true, productId: true, url: true, alt: true, position
 const REVIEW_FIELDS = {
   id: true,
   productId: true,
+  userId: true,
   rating: true,
   title: true,
   body: true,
   createdAt: true,
-  user: { select: { name: true } },
 } satisfies Prisma.ReviewSelect
 const PRODUCT_COA_FIELDS = {
   id: true,
@@ -101,7 +101,7 @@ const PRODUCT_COA_FIELDS = {
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof PUBLIC_PRODUCT_FIELDS }>
 type VariantRow = Prisma.ProductVariantGetPayload<{ select: typeof VARIANT_FIELDS }>
 type ImageRow = Prisma.ProductImageGetPayload<{ select: typeof IMAGE_FIELDS }>
-type ReviewRow = Prisma.ReviewGetPayload<{ select: typeof REVIEW_FIELDS }>
+type ReviewRow = Omit<Prisma.ReviewGetPayload<{ select: typeof REVIEW_FIELDS }>, 'userId'> & { user: { name: string | null } }
 type CoaRow = Prisma.CertificateOfAnalysisGetPayload<{ select: typeof PRODUCT_COA_FIELDS }>
 
 interface Snapshot {
@@ -129,14 +129,20 @@ function snapshot(): Promise<Snapshot> {
     'snapshot',
     async () => {
       const active = { product: { status: 'ACTIVE' as const } }
-      const [products, categories, variants, images, reviews, coas] = await Promise.all([
+      const shownReviews = { approved: true, ...active }
+      // Reviewer names in their own query, in parallel (a nested `user` select
+      // would be a second round trip after the reviews). Name only.
+      const [products, categories, variants, images, reviewRows, reviewers, coas] = await Promise.all([
         prisma.product.findMany({ where: { status: 'ACTIVE' }, select: PUBLIC_PRODUCT_FIELDS, orderBy: { name: 'asc' } }),
         prisma.category.findMany({ orderBy: { name: 'asc' } }),
         prisma.productVariant.findMany({ where: active, select: VARIANT_FIELDS, orderBy: [{ price: 'asc' }, { id: 'asc' }] }),
         prisma.productImage.findMany({ where: active, select: IMAGE_FIELDS, orderBy: [{ position: 'asc' }, { id: 'asc' }] }),
-        prisma.review.findMany({ where: { approved: true, ...active }, select: REVIEW_FIELDS, orderBy: { createdAt: 'desc' } }),
+        prisma.review.findMany({ where: shownReviews, select: REVIEW_FIELDS, orderBy: { createdAt: 'desc' } }),
+        prisma.user.findMany({ where: { reviews: { some: shownReviews } }, select: { id: true, name: true } }),
         prisma.certificateOfAnalysis.findMany({ select: PRODUCT_COA_FIELDS, orderBy: [{ testDate: 'desc' }, { createdAt: 'desc' }] }),
       ])
+      const nameOf = new Map(reviewers.map((u) => [u.id, u.name]))
+      const reviews = reviewRows.map(({ userId, ...r }) => ({ ...r, user: { name: nameOf.get(userId) ?? null } }))
       return {
         products,
         categories,

@@ -175,10 +175,15 @@ describe('catalogue cache — admin edits show at once; no cost ever cached', ()
     await setProductStatus(pid, 'ACTIVE', { source: 'test' })
     const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
     const active = { status: 'ACTIVE' as const }
-    expect(ids(await getProductList({ sort: 'name-asc' }))).toEqual(ids(await prisma.product.findMany({ where: active, orderBy: { name: 'asc' } })))
-    expect(ids(await getProductList({ sort: 'newest' }))).toEqual(
-      ids(await prisma.product.findMany({ where: active, orderBy: [{ createdAt: 'desc' }] })),
+    // Name order is the database's (its collation, not JavaScript's).
+    const nameOf = new Map((await prisma.product.findMany({ where: active, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
+    expect((await getProductList({ sort: 'name-asc' })).map((p) => nameOf.get(p.id))).toEqual(
+      (await prisma.product.findMany({ where: active, orderBy: { name: 'asc' }, select: { name: true } })).map((p) => p.name),
     )
+    // Newest first (products created in the same millisecond may come in either order).
+    const created = new Map((await prisma.product.findMany({ where: active, select: { id: true, createdAt: true } })).map((p) => [p.id, p.createdAt.getTime()]))
+    const newest = (await getProductList({ sort: 'newest' })).map((p) => created.get(p.id)!)
+    expect(newest).toEqual([...created.values()].sort((a, b) => b - a))
     const featured = await getProductList({})
     expect(new Set(ids(featured))).toEqual(new Set(ids(await prisma.product.findMany({ where: active }))))
     const isFeatured = new Set(ids(await prisma.product.findMany({ where: { ...active, featured: true } })))
@@ -195,6 +200,16 @@ describe('catalogue cache — admin edits show at once; no cost ever cached', ()
 
     const { queryRelatedProducts } = await import('@/lib/recommendations')
     expect(new Set(ids(await getRelatedProducts(pid, 4)))).toEqual(new Set(ids(await queryRelatedProducts(pid, 4))))
+  })
+
+  it('approved reviews show with the reviewer name; unapproved ones do not', async () => {
+    const u = await makeUser({ tag: 'catcache-reviewer' })
+    await prisma.review.create({ data: { productId: pid, userId: u.id, rating: 5, title: 'zz yes', approved: true } })
+    await prisma.review.create({ data: { productId: pid, userId: u.id, rating: 1, title: 'zz no', approved: false } })
+    clearDataCache() // written straight to the DB above, not through the app
+    const r = (await getProductDetail(slug))!.reviews
+    expect(r.map((x) => [x.title, x.user.name])).toEqual([['zz yes', u.name]])
+    expect(r[0]).not.toHaveProperty('userId')
   })
 
   it('a caller cannot change the shared snapshot', async () => {
