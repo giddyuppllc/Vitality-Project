@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import {
-  Ban, Bookmark, Flag, Heart, ImagePlus, Loader2, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Send, Trash2,
+  Ban, Bookmark, Flag, Heart, ImagePlus, Loader2, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Send, ShieldAlert, Trash2, VolumeX,
 } from 'lucide-react'
 import type { PostView } from '@/lib/vip/feed'
 import { renderPostBody } from '@/lib/vip/text'
@@ -16,6 +16,7 @@ import { PostImages, PostVideo } from './post-media'
 import { MentionTextarea } from './mention-textarea'
 import { ImageTray, MAX_POST_IMAGES } from './composer'
 import { uploadVipImage } from './upload'
+import { moderatorRemove } from './safety'
 
 export function LikeButton({
   target,
@@ -224,10 +225,13 @@ export function PostCard({
   post: initialPost,
   viewerId,
   linkToThread = true,
+  canModerate = false,
 }: {
   post: PostView
   viewerId: string
   linkToThread?: boolean
+  /** Team account: offers "Remove (team)" on other members' posts. */
+  canModerate?: boolean
 }) {
   const router = useRouter()
   const [post, setPost] = useState(initialPost)
@@ -256,6 +260,24 @@ export function PostCard({
       setDeleted(true)
       if (!linkToThread) router.replace('/feed')
       else router.refresh()
+    }
+  }
+
+  async function mute() {
+    setMenu(false)
+    if (!confirm(`Mute ${post.author.displayName}? Their posts leave your feeds and you stop getting notifications from them. They won’t be told.`)) return
+    const res = await fetch(`/api/vip/members/${post.author.id}/mute`, { method: 'POST' })
+    if (res.ok) {
+      setDeleted(true)
+      if (!linkToThread) router.replace('/feed')
+    }
+  }
+
+  async function teamRemove() {
+    setMenu(false)
+    if (await moderatorRemove({ postId: post.id })) {
+      setDeleted(true)
+      if (!linkToThread) router.replace('/feed')
     }
   }
 
@@ -350,8 +372,18 @@ export function PostCard({
                     <Flag className="h-4 w-4" aria-hidden="true" /> Report
                   </button>
                   {!post.author.isAdmin && (
-                    <button type="button" role="menuitem" onClick={block} className={cn(itemCls, 'text-red-200')}>
-                      <Ban className="h-4 w-4" aria-hidden="true" /> Block {post.author.displayName.split(/\s+/)[0]}
+                    <>
+                      <button type="button" role="menuitem" onClick={mute} className={itemCls}>
+                        <VolumeX className="h-4 w-4" aria-hidden="true" /> Mute {post.author.displayName.split(/\s+/)[0]}
+                      </button>
+                      <button type="button" role="menuitem" onClick={block} className={cn(itemCls, 'text-red-200')}>
+                        <Ban className="h-4 w-4" aria-hidden="true" /> Block {post.author.displayName.split(/\s+/)[0]}
+                      </button>
+                    </>
+                  )}
+                  {canModerate && (
+                    <button type="button" role="menuitem" onClick={teamRemove} className={cn(itemCls, 'text-amber-200')}>
+                      <ShieldAlert className="h-4 w-4" aria-hidden="true" /> Remove (team)
                     </button>
                   )}
                 </>

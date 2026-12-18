@@ -168,8 +168,8 @@ export const VIP_COPY = {
       { title: 'What we keep', body: 'Your display name, photo, bio, posts, comments, reactions, event RSVPs, lesson progress and email preferences. Your membership, orders and store credit live on your Vitality account at vitalityproject.global.' },
       { title: 'Photos', body: 'Every image you upload is re-encoded on our servers, which strips camera and GPS details, and is served only to signed-in members.' },
       { title: 'Email', body: 'We send a welcome email, a daily digest when members reply to or mention you, reminders for sessions you RSVP to and a note when your monthly reward lands. Turn any of them off from your profile or from the link in each email.' },
-      { title: 'Moderation', body: 'The Vitality team reviews reports and can hide content that falls outside the Guidelines. Hidden content stays on record for the team.' },
-      { title: 'Your choices', body: 'Edit or delete your posts and comments anytime. To close your Clubhouse profile, reply to any Clubhouse email or write to vital@vitalityproject.global.' },
+      { title: 'Moderation', body: 'The Vitality team reviews reports and can hide content that falls outside the Guidelines. Hidden content stays on record for the team. When the team removes something of yours or limits your account, you get a notice explaining why, and you can appeal it once.' },
+      { title: 'Your choices', body: 'Edit or delete your posts and comments anytime. Mute or block any member. Pause your community profile, or delete your community data for good, from Settings. You can also reply to any Clubhouse email or write to vital@vitalityproject.global.' },
     ],
   },
 

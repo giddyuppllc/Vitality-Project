@@ -96,6 +96,51 @@ export async function blockMember(viewer: VipViewer, targetId: string): Promise<
   return { ok: true }
 }
 
+/**
+ * Mute: the viewer stops seeing the member's posts in feeds, tag pages and
+ * search, and stops getting notifications from them. Silent and one-way: the
+ * muted member is not told and can still see the viewer. Follows stay.
+ */
+export async function muteMember(viewer: VipViewer, targetId: string): Promise<Ok | Fail> {
+  if (targetId === viewer.userId) return { ok: false, error: 'You can’t mute yourself.', status: 400 }
+  if (!(await isCommunityMember(targetId))) return { ok: false, error: 'Member not found.', status: 404 }
+  if (await isBlockedBetween(viewer.userId, targetId)) return { ok: false, error: 'Member not found.', status: 404 }
+  await prisma.vipMute.upsert({
+    where: { muterId_mutedId: { muterId: viewer.userId, mutedId: targetId } },
+    update: {},
+    create: { muterId: viewer.userId, mutedId: targetId },
+  })
+  return { ok: true }
+}
+
+export async function unmuteMember(viewer: VipViewer, targetId: string): Promise<Ok> {
+  await prisma.vipMute.deleteMany({ where: { muterId: viewer.userId, mutedId: targetId } })
+  return { ok: true }
+}
+
+export async function isMuted(muterId: string, mutedId: string): Promise<boolean> {
+  return (await prisma.vipMute.count({ where: { muterId, mutedId } })) > 0
+}
+
+/** Members the viewer muted (for the profile settings list). */
+export async function listMyMutes(
+  viewer: VipViewer,
+): Promise<{ id: string; displayName: string; avatarUrl: string | null }[]> {
+  const rows = await prisma.vipMute.findMany({ where: { muterId: viewer.userId }, orderBy: { createdAt: 'desc' }, take: 300 })
+  if (!rows.length) return []
+  const users = await prisma.user.findMany({
+    where: { id: { in: rows.map((r) => r.mutedId) } },
+    select: { id: true, name: true, username: true, vipProfile: { select: { displayName: true, avatarUrl: true } } },
+  })
+  const byId = new Map(users.map((u) => [u.id, u]))
+  return rows.flatMap((r) => {
+    const u = byId.get(r.mutedId)
+    return u
+      ? [{ id: u.id, displayName: u.vipProfile?.displayName || u.name || u.username || 'Member', avatarUrl: u.vipProfile?.avatarUrl ?? null }]
+      : []
+  })
+}
+
 export async function unblockMember(viewer: VipViewer, targetId: string): Promise<Ok> {
   await prisma.vipBlock.deleteMany({ where: { blockerId: viewer.userId, blockedId: targetId } })
   return { ok: true }
@@ -264,6 +309,8 @@ export interface ProfileView {
   followsMe: boolean
   /** The viewer blocked this member (the page offers Unblock and nothing else). */
   blockedByMe: boolean
+  /** The viewer muted this member. */
+  mutedByMe: boolean
 }
 
 /**
@@ -279,7 +326,7 @@ export async function loadProfile(viewer: VipViewer, idOrHandle: string): Promis
     : await Promise.all([hasBlocked(card.id, viewer.userId), hasBlocked(viewer.userId, card.id)])
   if (blockedMe) return null
 
-  const [profile, interests, badges, stats, followedByMe, followsMe] = await Promise.all([
+  const [profile, interests, badges, stats, followedByMe, followsMe, mutedByMe] = await Promise.all([
     prisma.vipProfile.findUnique({
       where: { userId: card.id },
       select: { coverUrl: true, location: true, profileVisibility: true },
@@ -293,6 +340,7 @@ export async function loadProfile(viewer: VipViewer, idOrHandle: string): Promis
     socialCounts(card.id),
     isSelf ? Promise.resolve(false) : isFollowing(viewer.userId, card.id),
     isSelf ? Promise.resolve(false) : isFollowing(card.id, viewer.userId),
+    isSelf ? Promise.resolve(false) : isMuted(viewer.userId, card.id),
   ])
   const visibility = readVisibility(profile?.profileVisibility)
   const full = !blockedByMe && (isSelf || viewer.isAdmin || visibility === 'MEMBERS' || followedByMe)
@@ -309,6 +357,7 @@ export async function loadProfile(viewer: VipViewer, idOrHandle: string): Promis
     followedByMe,
     followsMe,
     blockedByMe,
+    mutedByMe,
   }
 }
 

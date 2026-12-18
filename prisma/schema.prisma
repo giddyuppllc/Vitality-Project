@@ -1569,6 +1569,15 @@ model VipProfile {
   profileVisibility    String?
   // EVERYONE (default when null) | FOLLOWING | NOBODY
   dmPolicy             String?
+  // Safety (docs/VIP_SOCIAL.md). A suspension with suspendedUntil lifts itself
+  // at that moment; bannedAt = permanent removal from the community (content hidden).
+  suspendedUntil       DateTime?
+  bannedAt             DateTime?
+  // The member paused their own community profile (hidden from the feed,
+  // directory, profiles and messages until they switch it back on).
+  deactivatedAt        DateTime?
+  // In-app social notification types the member switched off (lib/vip/notify.ts SOCIAL_NOTIFY_TYPES).
+  notifyOff            String[]  @default([])
 
   @@map("vip_profiles")
 }
@@ -1633,6 +1642,9 @@ model VipComment {
   hiddenAt   DateTime?
   hiddenById String?
   editedAt   DateTime?
+  // The author deleted a comment that others had replied to: the replies stay,
+  // the comment shows as deleted (body kept for the team).
+  deletedAt  DateTime?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
   post       VipPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -1686,12 +1698,19 @@ model VipReport {
   conversationId String?
   message        VipMessage?      @relation(fields: [messageId], references: [id], onDelete: Cascade)
   conversation   VipConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // A reported member (profile report). Plain id, no relation (additive).
+  reportedUserId String?
+  // SPAM | SELLING | USE_ADVICE | MEDICAL_CLAIM | HARASSMENT | PRIVACY | OTHER (lib/vip/moderation.ts)
+  category       String?
+  // MEMBER (default when null) | AUTO (the compliance filter flagged it; reporterId = the author)
+  source         String?
 
   @@unique([reporterId, postId])
   @@unique([reporterId, commentId])
   @@index([status, createdAt])
   @@index([messageId]) // one report per member per message is enforced in the API (a unique here would block db push)
   @@index([conversationId])
+  @@index([reportedUserId])
   @@map("vip_reports")
 }
 
@@ -2446,6 +2465,51 @@ model VipBlock {
   @@unique([blockerId, blockedId])
   @@index([blockedId])
   @@map("vip_blocks")
+}
+
+// Mute: the muter stops seeing the muted member's posts in feeds and stops
+// getting notifications from them. One-way and silent (unlike a block).
+// Plain ids, no relations (additive; rows are removed with the clubhouse data).
+model VipMute {
+  id        String   @id @default(cuid())
+  muterId   String
+  mutedId   String
+  createdAt DateTime @default(now())
+
+  @@unique([muterId, mutedId])
+  @@index([mutedId])
+  @@map("vip_mutes")
+}
+
+// Every moderation decision that affects a member (warning, removal,
+// suspension, ban, lift) — the member's notice and its appeal. Internal notes
+// stay with the team; `reason` is what the member sees.
+model VipModerationAction {
+  id                 String    @id @default(cuid())
+  userId             String
+  actorId            String
+  // WARN | REMOVE_POST | REMOVE_COMMENT | SUSPEND | BAN | LIFT | UNBAN
+  action             String
+  reason             String?   @db.Text
+  note               String?   @db.Text
+  postId             String?
+  commentId          String?
+  reportId           String?
+  // What was removed, as it read at the time (the member's own content).
+  excerpt            String?   @db.Text
+  expiresAt          DateTime?
+  appealText         String?   @db.Text
+  appealedAt         DateTime?
+  // OPEN | UPHELD | REVERSED
+  appealStatus       String?
+  appealResponse     String?   @db.Text
+  appealResolvedAt   DateTime?
+  appealResolvedById String?
+  createdAt          DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([appealStatus, appealedAt])
+  @@map("vip_moderation_actions")
 }
 
 // Profile interests / tags (lower-case, max 10 per member).

@@ -22,11 +22,14 @@ export async function requireAdminPage(): Promise<string> {
  *   signed out            → /signin
  *   signed in, no access  → /  (public landing with the join hand-off)
  *   community-suspended   → /suspended (community pages only)
+ *   profile paused        → /settings (community pages only; switch it back on there)
  */
 export async function requireVipPage(gate: VipGate): Promise<VipViewer> {
   const viewer = await getVipViewer()
   if (!viewer) redirect('/signin')
   if (!viewer.isMember) redirect('/')
   if (gate === 'community' && viewer.suspended) redirect('/suspended')
+  // A paused profile (the member's own choice) comes back from Settings.
+  if (gate === 'community' && viewer.paused) redirect('/settings?paused=1#community-profile')
   return viewer
 }

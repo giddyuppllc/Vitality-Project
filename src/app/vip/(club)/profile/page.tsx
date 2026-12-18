@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { GLOBAL_LINKS } from '@/lib/vip/links'
-import { listMyBlocks, readDmPolicy, readVisibility } from '@/lib/vip/social'
+import { listMyBlocks, listMyMutes, readDmPolicy, readVisibility } from '@/lib/vip/social'
+import { SOCIAL_COPY } from '@/lib/vip/social-copy'
+import { UnmuteButton } from '@/components/vip/safety'
 import { Avatar, PageHeader, TierBadge } from '@/components/vip/ui'
 import { ProfileForm } from '@/components/vip/profile-form'
 import { SignOutButton } from '@/components/vip/sign-out-button'
@@ -14,7 +16,7 @@ export const metadata = { title: 'Your profile' }
 
 export default async function MyProfilePage() {
   const viewer = await requireVipPage('member')
-  const [profile, interests, blocks] = await Promise.all([
+  const [profile, interests, blocks, mutes] = await Promise.all([
     prisma.vipProfile.findUnique({
       where: { userId: viewer.userId },
       select: {
@@ -32,6 +34,7 @@ export default async function MyProfilePage() {
     }),
     prisma.vipInterest.findMany({ where: { userId: viewer.userId }, orderBy: { tag: 'asc' }, select: { tag: true } }),
     viewer.suspended ? Promise.resolve([]) : listMyBlocks(viewer),
+    viewer.suspended ? Promise.resolve([]) : listMyMutes(viewer),
   ])
 
   return (
@@ -76,6 +79,24 @@ export default async function MyProfilePage() {
                   <Avatar name={b.displayName} src={b.avatarUrl} size={34} />
                   <span className="min-w-0 flex-1 truncate font-medium">{b.displayName}</span>
                   <UnblockButton userId={b.id} name={b.displayName} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {!viewer.suspended && (
+        <section className="vip-surface mt-5 p-5 text-sm" aria-labelledby="muted-h">
+          <h2 id="muted-h" className="font-semibold">{SOCIAL_COPY.safety.mutedTitle}</h2>
+          {mutes.length === 0 ? (
+            <p className="mt-2 text-white/60">{SOCIAL_COPY.safety.mutedEmpty}</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-white/[0.06]">
+              {mutes.map((b) => (
+                <li key={b.id} className="flex items-center gap-3 py-2.5">
+                  <Avatar name={b.displayName} src={b.avatarUrl} size={34} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{b.displayName}</span>
+                  <UnmuteButton userId={b.id} name={b.displayName} />
                 </li>
               ))}
             </ul>

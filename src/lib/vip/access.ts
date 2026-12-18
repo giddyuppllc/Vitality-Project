@@ -54,6 +54,12 @@ export interface VipViewer {
   welcomed: boolean
   /** "Start here" checklist dismissed. */
   onboarded: boolean
+  /** Timed suspension end (null = open-ended or not suspended). */
+  suspendedUntil?: Date | null
+  /** Removed from the community for good (also `suspended`). */
+  banned?: boolean
+  /** The member paused their own community profile (Settings). */
+  paused?: boolean
 }
 
 export async function loadVipViewer(userId: string): Promise<VipViewer | null> {
@@ -65,10 +71,29 @@ export async function loadVipViewer(userId: string): Promise<VipViewer | null> {
       name: true,
       username: true,
       role: true,
-      vipProfile: { select: { displayName: true, avatarUrl: true, suspendedAt: true, welcomeEmailAt: true, onboardedAt: true } },
+      vipProfile: {
+        select: {
+          displayName: true,
+          avatarUrl: true,
+          suspendedAt: true,
+          welcomeEmailAt: true,
+          onboardedAt: true,
+          suspendedUntil: true,
+          bannedAt: true,
+          deactivatedAt: true,
+        },
+      },
     },
   })
   if (!user) return null
+  // A timed suspension lifts itself the first time the member comes back
+  // after it ends (lib/vip/moderation.ts liftExpiredSuspensions does the rest).
+  if (user.vipProfile?.suspendedAt && user.vipProfile.suspendedUntil && user.vipProfile.suspendedUntil <= new Date()) {
+    const { liftExpiredSuspensions } = await import('./moderation')
+    await liftExpiredSuspensions({ userId: user.id })
+    user.vipProfile.suspendedAt = null
+    user.vipProfile.suspendedUntil = null
+  }
   const { tier, membership } = await getUserMembership(user.id)
   const isAdmin = user.role === 'ADMIN'
   return {
@@ -88,6 +113,9 @@ export async function loadVipViewer(userId: string): Promise<VipViewer | null> {
     avatarUrl: user.vipProfile?.avatarUrl ?? null,
     welcomed: !!user.vipProfile?.welcomeEmailAt,
     onboarded: !!user.vipProfile?.onboardedAt,
+    suspendedUntil: user.vipProfile?.suspendedAt ? (user.vipProfile.suspendedUntil ?? null) : null,
+    banned: !!user.vipProfile?.bannedAt && !isAdmin,
+    paused: !!user.vipProfile?.deactivatedAt,
   }
 }
 
@@ -121,6 +149,9 @@ export async function requireVipApi(
   if (!viewer.isMember) return { response: vipJson({ error: 'membership_required' }, { status: 403 }) }
   if (gate === 'community' && viewer.suspended) {
     return { response: vipJson({ error: 'community_suspended' }, { status: 403 }) }
+  }
+  if (gate === 'community' && viewer.paused) {
+    return { response: vipJson({ error: 'profile_paused' }, { status: 403 }) }
   }
   return { viewer }
 }

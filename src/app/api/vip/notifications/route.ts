@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
+import { blockedIdSet } from '@/lib/vip/blocks'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,13 +10,15 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const gate = await requireVipApi('community')
   if (gate.response) return gate.response
+  // Nothing from anyone blocked either way (same rule as the page).
+  const hidden = await blockedIdSet(gate.viewer.userId)
+  const where = {
+    userId: gate.viewer.userId,
+    ...(hidden.size ? { OR: [{ actorId: null }, { actorId: { notIn: [...hidden] } }] } : {}),
+  }
   const [items, unread] = await Promise.all([
-    prisma.vipNotification.findMany({
-      where: { userId: gate.viewer.userId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    }),
-    prisma.vipNotification.count({ where: { userId: gate.viewer.userId, readAt: null } }),
+    prisma.vipNotification.findMany({ where, orderBy: { createdAt: 'desc' }, take: 50 }),
+    prisma.vipNotification.count({ where: { ...where, readAt: null } }),
   ])
   return vipJson({ items, unread })
 }

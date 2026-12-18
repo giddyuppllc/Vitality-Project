@@ -14,6 +14,15 @@ import { blockedIdSet } from './blocks'
 
 export const FEED_PAGE_SIZE = 20
 
+/** Authors who paused their community profile are out of every list (lib/vip/account.ts). */
+const activeAuthor: Prisma.UserWhereInput = { NOT: { vipProfile: { deactivatedAt: { not: null } } } }
+
+/** Members the viewer muted (one-way, silent): out of feeds, tag pages and search. */
+async function mutedIdSet(userId: string): Promise<Set<string>> {
+  const rows = await prisma.vipMute.findMany({ where: { muterId: userId }, select: { mutedId: true } })
+  return new Set(rows.map((r) => r.mutedId))
+}
+
 const authorSelect = {
   id: true,
   name: true,
@@ -74,7 +83,7 @@ const postInclude = (viewerId: string) =>
     reactions: { where: { userId: viewerId, kind: 'LIKE' }, select: { id: true } },
     images: { orderBy: { sortOrder: 'asc' }, select: { url: true } },
     bookmarks: { where: { userId: viewerId }, select: { id: true } },
-    _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
+    _count: { select: { reactions: true, comments: { where: { hiddenAt: null, deletedAt: null } } } },
   }) satisfies Prisma.VipPostInclude
 
 type PostRow = Prisma.VipPostGetPayload<{ include: ReturnType<typeof postInclude> }>
@@ -114,12 +123,17 @@ export async function listFeed(args: {
   authorId?: string | null
 }): Promise<{ pinned: PostView[]; posts: PostView[]; nextCursor: string | null }> {
   const q = args.q?.trim().slice(0, 100) || null
-  const where: Prisma.VipPostWhereInput = { hiddenAt: null }
+  const where: Prisma.VipPostWhereInput = { hiddenAt: null, author: activeAuthor }
   if (args.space) where.space = { slug: args.space, archived: false }
   if (q) where.body = { contains: q, mode: 'insensitive' }
   if (args.tag) where.hashtags = { some: { tag: args.tag } }
 
-  const hidden = await blockedIdSet(args.viewer.userId)
+  const [blocked, muted] = await Promise.all([
+    blockedIdSet(args.viewer.userId),
+    // A member's own profile grid still shows them; everywhere else a mute hides them.
+    args.authorId ? Promise.resolve(new Set<string>()) : mutedIdSet(args.viewer.userId),
+  ])
+  const hidden = new Set([...blocked, ...muted])
   const authorFilter: Prisma.StringFilter = {}
   if (hidden.size) authorFilter.notIn = [...hidden]
   if (args.following) {
@@ -169,7 +183,7 @@ export async function listBookmarks(args: {
   const rows = await prisma.vipBookmark.findMany({
     where: {
       userId: args.viewer.userId,
-      post: { hiddenAt: null, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}) },
+      post: { hiddenAt: null, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}) },
     },
     include: { post: { include: postInclude(args.viewer.userId) } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -183,7 +197,7 @@ export async function listBookmarks(args: {
 
 /** One post as a card, or null when the viewer may not see it (hidden or blocked). */
 export async function getPostView(viewer: VipViewer, postId: string): Promise<PostView | null> {
-  const p = await prisma.vipPost.findUnique({ where: { id: postId }, include: postInclude(viewer.userId) })
+  const p = await prisma.vipPost.findFirst({ where: { id: postId, author: activeAuthor }, include: postInclude(viewer.userId) })
   if (!p || p.hiddenAt) return null
   if ((await blockedIdSet(viewer.userId)).has(p.authorId)) return null
   return toPost(p)
@@ -194,6 +208,8 @@ export interface CommentView {
   body: string
   parentId: string | null
   hidden: boolean
+  /** The author deleted it after others replied: shown as a placeholder (body empty for members). */
+  deleted: boolean
   createdAt: string
   editedAt: string | null
   author: AuthorView
@@ -207,7 +223,7 @@ export async function getThread(
   postId: string,
 ): Promise<{ post: PostView; comments: CommentView[] } | null> {
   const include = postInclude(viewer.userId)
-  const post = await prisma.vipPost.findUnique({ where: { id: postId }, include })
+  const post = await prisma.vipPost.findFirst({ where: { id: postId, ...(viewer.isAdmin ? {} : { author: activeAuthor }) }, include })
   if (!post) return null
   if (post.hiddenAt && !viewer.isAdmin) return null
   const hidden = await blockedIdSet(viewer.userId)
@@ -216,7 +232,7 @@ export async function getThread(
   const rows = await prisma.vipComment.findMany({
     where: {
       postId,
-      ...(viewer.isAdmin ? {} : { hiddenAt: null }),
+      ...(viewer.isAdmin ? {} : { hiddenAt: null, author: activeAuthor }),
       ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}),
     },
     include: {
@@ -231,9 +247,10 @@ export async function getThread(
   for (const c of rows) {
     views.set(c.id, {
       id: c.id,
-      body: c.body,
+      body: c.deletedAt && !viewer.isAdmin ? '' : c.body,
       parentId: c.parentId,
       hidden: !!c.hiddenAt,
+      deleted: !!c.deletedAt,
       createdAt: c.createdAt.toISOString(),
       editedAt: c.editedAt?.toISOString() ?? null,
       author: toAuthor(c.author),
@@ -248,7 +265,8 @@ export async function getThread(
     if (parent) parent.replies.push(v)
     else if (!v.parentId) top.push(v)
   }
-  return { post: toPost(post), comments: top }
+  // A deleted comment whose replies are all gone has nothing left to hold up.
+  return { post: toPost(post), comments: top.filter((c) => !c.deleted || c.replies.length > 0 || viewer.isAdmin) }
 }
 
 export async function listSpaces() {

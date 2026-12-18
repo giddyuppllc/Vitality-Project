@@ -7,6 +7,7 @@ import { PageHeader, TierBadge } from '@/components/vip/ui'
 import { EmailPrefsForm } from '@/components/vip/email-prefs-form'
 import { SignOutButton } from '@/components/vip/sign-out-button'
 import { InstallApp } from '@/components/vip/install-app'
+import { CommunityProfileControls, NotifyPrefsForm } from '@/components/vip/safety'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Settings' }
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
       emailWeekly: true,
       emailTips: true,
       emailStaff: true,
+      notifyOff: true,
     },
   })
 
@@ -45,6 +47,8 @@ export default async function SettingsPage() {
         isAdmin={viewer.isAdmin}
       />
 
+      {!viewer.suspended && !viewer.paused && <NotifyPrefsForm initialOff={profile?.notifyOff ?? []} />}
+
       <section className="vip-surface mt-5 p-5" aria-labelledby="app-h">
         <h2 id="app-h" className="flex items-center gap-2 font-semibold">
           <Smartphone className="h-4 w-4 text-brand-300" aria-hidden="true" /> The Clubhouse on your phone
@@ -60,6 +64,16 @@ export default async function SettingsPage() {
         <p className="mt-1 text-sm text-white/65">Update your interests, goals and the learning path you’re following.</p>
         <Link href="/welcome" className="vip-focus mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm font-semibold hover:bg-white/[0.06]">
           Revisit your setup <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </section>
+
+      <CommunityProfileControls paused={!!viewer.paused} locked={viewer.suspended} />
+
+      <section className="vip-surface mt-5 p-5 text-sm" aria-labelledby="notices-h">
+        <h2 id="notices-h" className="font-semibold">Notices from the team</h2>
+        <p className="mt-1 text-white/65">Decisions about your posts or account, and appeals.</p>
+        <Link href="/notices" className="vip-focus mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 px-4 text-sm font-semibold hover:bg-white/[0.06]">
+          Open notices <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </section>
 

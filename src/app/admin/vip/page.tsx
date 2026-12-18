@@ -2,6 +2,7 @@ import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
+import { liftExpiredSuspensions, REPORT_CATEGORY_LABELS, type ReportCategory } from '@/lib/vip/moderation'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,9 +12,53 @@ function snippet(s: string, n = 220) {
   return s.length > n ? `${s.slice(0, n)}…` : s
 }
 
-/** Moderation queue: open reports first, then recent posts and hidden items. */
+const ACTION_LABEL: Record<string, string> = {
+  WARN: 'Warning',
+  REMOVE_POST: 'Post removed',
+  REMOVE_COMMENT: 'Comment removed',
+  SUSPEND: 'Suspended',
+  BAN: 'Banned',
+  LIFT: 'Suspension lifted',
+  UNBAN: 'Ban lifted',
+}
+
+/** Member-facing follow-ups offered on every report about a member's content. */
+function MemberActions({ userId, reportId }: { userId: string; reportId: string }) {
+  return (
+    <>
+      <AdminActionButton
+        endpoint={M}
+        label="Warn member"
+        body={{ action: 'warn_member', userId, reportId }}
+        prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+      />
+      <AdminActionButton
+        endpoint={M}
+        label="Suspend 7 days"
+        confirmText="Pause this member's community access for 7 days? They keep classroom, events and rewards."
+        body={{ action: 'suspend_member', userId, days: 7, reportId }}
+        prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+      />
+      <AdminActionButton
+        endpoint={M}
+        tone="danger"
+        label="Ban from community"
+        confirmText="Remove this member from the community for good? Their posts and comments are hidden (restored if you lift the ban). Membership is not affected."
+        body={{ action: 'ban_member', userId, reportId }}
+        prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+      />
+    </>
+  )
+}
+
+/** Moderation queue: appeals and open reports first, then recent posts, hidden items and the log. */
 export default async function AdminVipModerationPage() {
   await requireAdminPage()
+  await liftExpiredSuspensions()
+  const [appeals, log] = await Promise.all([
+    prisma.vipModerationAction.findMany({ where: { appealStatus: 'OPEN' }, orderBy: { appealedAt: 'asc' }, take: 100 }),
+    prisma.vipModerationAction.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
+  ])
   const [reports, posts, hiddenComments] = await Promise.all([
     prisma.vipReport.findMany({
       where: { status: 'OPEN' },
@@ -42,9 +87,61 @@ export default async function AdminVipModerationPage() {
       include: { author: { select: { email: true } } },
     }),
   ])
+  const userIds = [
+    ...new Set([
+      ...appeals.map((a) => a.userId),
+      ...log.flatMap((a) => [a.userId, a.actorId]),
+      ...(reports.map((r) => r.reportedUserId).filter(Boolean) as string[]),
+    ]),
+  ]
+  const emails = new Map(
+    (await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } })).map((u) => [u.id, u.email]),
+  )
+  const catLabel = (c: string | null) => (c ? REPORT_CATEGORY_LABELS[c as ReportCategory] ?? c : null)
 
   return (
     <div className="space-y-8">
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">
+          Open appeals <span className="text-white/40">({appeals.length})</span>
+        </h2>
+        {appeals.length === 0 ? (
+          <p className="glass rounded-2xl p-5 text-sm text-white/40">No open appeals.</p>
+        ) : (
+          <ul className="space-y-3">
+            {appeals.map((a) => (
+              <li key={a.id} className="glass rounded-2xl p-5">
+                <p className="text-xs text-white/40">
+                  {formatDate(a.appealedAt ?? a.createdAt)} · {emails.get(a.userId) ?? a.userId} appealed: {ACTION_LABEL[a.action] ?? a.action} ({formatDate(a.createdAt)})
+                </p>
+                {a.reason && <p className="mt-2 text-sm"><span className="text-white/50">They were told:</span> {a.reason}</p>}
+                {a.note && <p className="mt-1 text-sm text-white/60"><span className="text-white/40">Internal note:</span> {a.note}</p>}
+                {a.excerpt && (
+                  <blockquote className="mt-2 whitespace-pre-line rounded-xl bg-white/5 p-3 text-sm text-white/70">{snippet(a.excerpt)}</blockquote>
+                )}
+                <p className="mt-2 whitespace-pre-line text-sm"><span className="text-white/50">Appeal:</span> {a.appealText}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <AdminActionButton
+                    endpoint={M}
+                    tone="primary"
+                    label="Accept and reverse"
+                    confirmText="Reverse the decision? Removed content is restored; a suspension or ban is lifted."
+                    body={{ action: 'resolve_appeal', actionId: a.id, decision: 'REVERSED' }}
+                    prompt={{ field: 'response', question: 'Reply to the member (they see this)' }}
+                  />
+                  <AdminActionButton
+                    endpoint={M}
+                    label="Uphold"
+                    body={{ action: 'resolve_appeal', actionId: a.id, decision: 'UPHELD' }}
+                    prompt={{ field: 'response', question: 'Reply to the member (they see this)' }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section>
         <h2 className="mb-3 text-lg font-semibold">
           Open reports <span className="text-white/40">({reports.length})</span>
@@ -77,13 +174,23 @@ export default async function AdminVipModerationPage() {
                           Open reported conversation
                         </a>
                       )}
-                      <AdminActionButton
-                        endpoint={M}
-                        label="Suspend sender from community"
-                        confirmText="Suspend this member from the community? They lose posting and messages but keep classroom, events and rewards."
-                        body={{ action: 'suspend_member', userId: m.senderId }}
-                        prompt={{ field: 'reason', question: 'Internal reason (optional)' }}
-                      />
+                      <MemberActions userId={m.senderId} reportId={r.id} />
+                      <AdminActionButton endpoint={M} tone="primary" label="Resolve" body={{ action: 'resolve_report', reportId: r.id }} />
+                      <AdminActionButton endpoint={M} label="Dismiss" body={{ action: 'dismiss_report', reportId: r.id }} />
+                    </div>
+                  </li>
+                )
+              }
+              if (r.reportedUserId) {
+                return (
+                  <li key={r.id} className="glass rounded-2xl p-5">
+                    <p className="text-xs text-white/40">
+                      {formatDate(r.createdAt)} · reported by {r.reporter.email} · member {emails.get(r.reportedUserId) ?? r.reportedUserId}
+                      {r.category && <span className="ml-2 text-amber-300">{catLabel(r.category)}</span>}
+                    </p>
+                    <p className="mt-2 text-sm"><span className="text-white/50">Reason:</span> {r.reason}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <MemberActions userId={r.reportedUserId} reportId={r.id} />
                       <AdminActionButton endpoint={M} tone="primary" label="Resolve" body={{ action: 'resolve_report', reportId: r.id }} />
                       <AdminActionButton endpoint={M} label="Dismiss" body={{ action: 'dismiss_report', reportId: r.id }} />
                     </div>
@@ -92,10 +199,12 @@ export default async function AdminVipModerationPage() {
               }
               const item = r.post ?? r.comment
               const isPost = !!r.post
+              const auto = r.source === 'AUTO'
               return (
                 <li key={r.id} className="glass rounded-2xl p-5">
                   <p className="text-xs text-white/40">
-                    {formatDate(r.createdAt)} · reported by {r.reporter.email} · {isPost ? 'post' : 'comment'}
+                    {formatDate(r.createdAt)} · {auto ? 'automatic flag (content filter)' : `reported by ${r.reporter.email}`} · {isPost ? 'post' : 'comment'}
+                    {r.category && <span className="ml-2 text-amber-300">{catLabel(r.category)}</span>}
                     {item?.hiddenAt && <span className="ml-2 text-amber-300">already hidden</span>}
                   </p>
                   <p className="mt-2 text-sm">
@@ -112,20 +221,20 @@ export default async function AdminVipModerationPage() {
                       <AdminActionButton
                         endpoint={M}
                         tone="danger"
-                        label={isPost ? 'Hide post' : 'Hide comment'}
+                        label={isPost ? 'Remove post + tell author' : 'Remove comment + tell author'}
+                        body={isPost ? { action: 'remove_post', postId: item.id, reportId: r.id } : { action: 'remove_comment', commentId: item.id, reportId: r.id }}
+                        prompt={{ field: 'notice', question: 'What should the author be told? (they see this, with the removed text)' }}
+                      />
+                    )}
+                    {item && !item.hiddenAt && (
+                      <AdminActionButton
+                        endpoint={M}
+                        label={isPost ? 'Hide silently' : 'Hide comment silently'}
                         body={isPost ? { action: 'hide_post', postId: item.id } : { action: 'hide_comment', commentId: item.id }}
                         prompt={isPost ? { field: 'reason', question: 'Internal note for hiding (optional)' } : undefined}
                       />
                     )}
-                    {item && (
-                      <AdminActionButton
-                        endpoint={M}
-                        label="Suspend author from community"
-                        confirmText="Suspend this member from the community? They keep classroom, events and rewards."
-                        body={{ action: 'suspend_member', userId: item.authorId }}
-                        prompt={{ field: 'reason', question: 'Internal reason (optional)' }}
-                      />
-                    )}
+                    {item && <MemberActions userId={item.authorId} reportId={r.id} />}
                     <AdminActionButton endpoint={M} tone="primary" label="Resolve" body={{ action: 'resolve_report', reportId: r.id }} />
                     <AdminActionButton endpoint={M} label="Dismiss" body={{ action: 'dismiss_report', reportId: r.id }} />
                   </div>
@@ -220,6 +329,43 @@ export default async function AdminVipModerationPage() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">Moderation log</h2>
+        {log.length === 0 ? (
+          <p className="glass rounded-2xl p-5 text-sm text-white/40">No decisions yet.</p>
+        ) : (
+          <div className="glass overflow-x-auto rounded-2xl">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="border-b border-white/5 text-left text-xs uppercase tracking-wider text-white/40">
+                  <th className="px-4 py-3">When</th>
+                  <th className="px-4 py-3">Member</th>
+                  <th className="px-4 py-3">Decision</th>
+                  <th className="px-4 py-3">Told the member</th>
+                  <th className="px-4 py-3">By</th>
+                  <th className="px-4 py-3">Appeal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {log.map((a) => (
+                  <tr key={a.id}>
+                    <td className="px-4 py-3 align-top text-xs text-white/50">{formatDate(a.createdAt)}</td>
+                    <td className="px-4 py-3 align-top text-white/70">{emails.get(a.userId) ?? a.userId}</td>
+                    <td className="px-4 py-3 align-top">
+                      {ACTION_LABEL[a.action] ?? a.action}
+                      {a.expiresAt && <span className="block text-xs text-white/40">until {formatDate(a.expiresAt)}</span>}
+                    </td>
+                    <td className="max-w-xs px-4 py-3 align-top text-white/70">{a.reason ? snippet(a.reason, 140) : '—'}</td>
+                    <td className="px-4 py-3 align-top text-xs text-white/50">{a.actorId === a.userId ? 'automatic' : emails.get(a.actorId) ?? a.actorId}</td>
+                    <td className="px-4 py-3 align-top text-xs text-white/50">{a.appealStatus ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
@@ -83,5 +83,17 @@ export async function readMemberImage(segments: string[]): Promise<Buffer | null
     return await readFile(mediaPath(bucket, file))
   } catch {
     return null
+  }
+}
+
+/** Remove a member image file (account data deletion). Only well-formed member URLs; missing files are fine. */
+export async function deleteMemberImage(url: string): Promise<boolean> {
+  const m = MEDIA_URL_RE.exec(url)
+  if (!m) return false
+  try {
+    await unlink(mediaPath(m[1], `${m[2]}.jpg`))
+    return true
+  } catch {
+    return false
   }
 }

@@ -14,6 +14,7 @@ import {
 import { nextMonthlyOccurrence } from './time'
 import { vipDomainLive } from './live'
 import { emailEnabled, notify } from './notification-center'
+import { DIGEST_EXCLUDED_TYPES } from './notify'
 
 /**
  * Clubhouse email flows. Everything sends through .global's sendEmail()
@@ -112,7 +113,7 @@ export async function runDigest(now: Date, dryRun: boolean): Promise<DigestRun> 
   const pending = await prisma.vipNotification.groupBy({
     by: ['userId'],
     // System notifications (title set — lib/vip/notification-center.ts) have their own emails.
-    where: { readAt: null, createdAt: { gt: lookback }, title: null },
+    where: { readAt: null, createdAt: { gt: lookback }, title: null, type: { notIn: [...DIGEST_EXCLUDED_TYPES] } },
   })
   out.candidates = pending.length
 
@@ -137,7 +138,7 @@ export async function runDigest(now: Date, dryRun: boolean): Promise<DigestRun> 
 
     const since = user.vipProfile?.digestSentAt && user.vipProfile.digestSentAt > lookback ? user.vipProfile.digestSentAt : lookback
     const notes = await prisma.vipNotification.findMany({
-      where: { userId, readAt: null, createdAt: { gt: since }, title: null },
+      where: { userId, readAt: null, createdAt: { gt: since }, title: null, type: { notIn: [...DIGEST_EXCLUDED_TYPES] } },
       orderBy: { createdAt: 'desc' },
     })
     if (!notes.length) continue

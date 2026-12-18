@@ -11,7 +11,8 @@ import { authorSelect, toAuthor, type AuthorView } from './feed'
 
 export const memberWhere: Prisma.UserWhereInput = {
   OR: [{ role: 'ADMIN' }, { membership: { status: 'ACTIVE', tier: { not: 'NONE' } } }],
-  NOT: { vipProfile: { suspendedAt: { not: null } } },
+  // Suspended or banned (suspendedAt is set for both) or paused by the member.
+  NOT: { vipProfile: { OR: [{ suspendedAt: { not: null } }, { deactivatedAt: { not: null } }] } },
 }
 
 export interface MemberCard extends AuthorView {

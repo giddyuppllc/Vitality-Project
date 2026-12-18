@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { getThread } from '@/lib/vip/feed'
-import { MAX_POST_CHARS, MAX_POST_IMAGES, spamCheck } from '@/lib/vip/guard'
+import { complianceCheck, MAX_POST_CHARS, MAX_POST_IMAGES, memberRateLimit, spamCheck } from '@/lib/vip/guard'
+import { flagForReview } from '@/lib/vip/moderation'
 import { isVipMediaUrl } from '@/lib/vip/media'
 import { notifyForContent } from '@/lib/vip/notify'
 import { syncPostHashtags } from '@/lib/vip/hashtags'
@@ -46,6 +47,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   })
   if (!post || post.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
   if (post.authorId !== gate.viewer.userId) return vipJson({ error: 'Forbidden' }, { status: 403 })
+  const wait = memberRateLimit(req, 'edit', gate.viewer.userId)
+  if (wait) return vipJson({ error: 'Too many edits. Try again shortly.', retryAfter: wait }, { status: 429 })
 
   const parsed = editSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return vipJson({ error: 'Invalid post' }, { status: 400 })
@@ -62,6 +65,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
   const spam = await spamCheck({ kind: 'post', userId: gate.viewer.userId, body, excludeId: id })
   if (spam) return vipJson({ error: spam }, { status: 422 })
+  const compliance = gate.viewer.isAdmin ? { action: 'allow' as const } : complianceCheck(body, parsed.data.videoUrl)
+  if (compliance.action === 'block') return vipJson({ error: compliance.message, code: 'compliance' }, { status: 422 })
 
   await prisma.$transaction(async (tx) => {
     await tx.vipPost.update({
@@ -81,18 +86,35 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     }
     await syncPostHashtags(id, body, post.createdAt, tx)
   })
+  if (compliance.action === 'review' && compliance.category) {
+    await flagForReview({ authorId: gate.viewer.userId, postId: id, category: compliance.category, matched: compliance.matched })
+  }
   await notifyForContent({ actorId: gate.viewer.userId, body, postId: id, previousBody: post.body })
   return vipJson({ ok: true })
 }
 
-/** DELETE /api/vip/posts/:id — the author removes their own post. */
+/**
+ * DELETE /api/vip/posts/:id — the author removes their own post. A post with
+ * an open report is taken down but kept for the team (deleting it would
+ * erase the report with it); everything else is deleted outright.
+ */
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const gate = await requireVipApi('community')
   if (gate.response) return gate.response
   const { id } = await params
-  const post = await prisma.vipPost.findUnique({ where: { id }, select: { authorId: true } })
+  const post = await prisma.vipPost.findUnique({ where: { id }, select: { authorId: true, hiddenAt: true } })
   if (!post) return vipJson({ error: 'Not found' }, { status: 404 })
   if (post.authorId !== gate.viewer.userId) return vipJson({ error: 'Forbidden' }, { status: 403 })
-  await prisma.vipPost.delete({ where: { id } })
+  const underReview = await prisma.vipReport.count({ where: { postId: id, status: 'OPEN' } })
+  if (underReview) {
+    if (!post.hiddenAt) {
+      await prisma.vipPost.update({
+        where: { id },
+        data: { hiddenAt: new Date(), hiddenById: gate.viewer.userId, hiddenReason: 'Deleted by the author while under review', pinned: false },
+      })
+    }
+  } else {
+    await prisma.vipPost.delete({ where: { id } })
+  }
   return vipJson({ ok: true })
 }

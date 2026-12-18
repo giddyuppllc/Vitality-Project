@@ -105,7 +105,7 @@ export default async function FeedPage({
       {feed.pinned.length > 0 && (
         <section aria-label="Pinned" className="mb-3 space-y-3">
           {feed.pinned.map((p) => (
-            <PostCard key={p.id} post={p} viewerId={viewer.userId} />
+            <PostCard key={p.id} post={p} viewerId={viewer.userId} canModerate={viewer.isAdmin} />
           ))}
         </section>
       )}
@@ -130,6 +130,7 @@ export default async function FeedPage({
             initialCursor={feed.nextCursor}
             query={{ space: following ? undefined : space, q, tab: following ? 'following' : undefined }}
             viewerId={viewer.userId}
+            canModerate={viewer.isAdmin}
           />
         </>
       )}
