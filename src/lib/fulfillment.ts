@@ -19,7 +19,7 @@ import type { Fulfillment, FulfillmentStatus } from '@prisma/client'
 
 /** Where supplier fulfillment emails are sent. Override per-deploy via env. */
 const FULFILLMENT_EMAIL =
-  process.env.FULFILLMENT_EMAIL ?? 'orders@integrativepracticesolutions.com'
+  process.env.FULFILLMENT_EMAIL ?? 'vital@vitalityproject.global'
 
 /**
  * Splits an order across facilities based on each product's primary facility.
@@ -128,7 +128,7 @@ export async function routeOrderToFacilities(orderId: string): Promise<Fulfillme
 }
 
 /**
- * Emails the supplier (orders@integrativepracticesolutions.com by default,
+ * Emails the fulfilment team (vital@vitalityproject.global by default,
  * overridable via FULFILLMENT_EMAIL env var) with the items, drop-ship
  * rates, and ship-to address. This is the default fulfillment path until
  * we hit volume for direct NetSuite API access.

@@ -1130,7 +1130,7 @@ Review: ${APP_URL}/admin/organizations
 // ──────────────────────────────────────────────────────────────────────────
 // Template: Fulfillment Request → supplier (drop-ship workflow)
 //
-// Sent to orders@integrativepracticesolutions.com (or whatever
+// Sent to vital@vitalityproject.global (or whatever
 // FULFILLMENT_EMAIL is set to in env) for every Fulfillment we create.
 // Replaces the NetSuite API push until we hit the volume threshold that
 // unlocks API access. Pricing on the customer-facing site is unaffected
