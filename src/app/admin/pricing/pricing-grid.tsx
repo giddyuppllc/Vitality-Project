@@ -296,12 +296,12 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
             className="w-full pl-9 pr-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-base sm:text-sm" />
         </label>
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category"
-          className="px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-base sm:text-sm">
+          className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-base sm:text-sm">
           <option value="">All categories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'ALL')} aria-label="Which products"
-          className="px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-base sm:text-sm">
+          className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-base sm:text-sm">
           <option value="ACTIVE">Active products</option>
           <option value="ALL">All (incl. draft/archived)</option>
         </select>
@@ -394,17 +394,17 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
 
       {/* Sheet — table on wide screens */}
       <div className="glass rounded-2xl overflow-x-auto hidden md:block">
-        <table className="w-full text-sm min-w-[1180px]" data-testid="pricing-table">
+        <table className="w-full text-sm min-w-[1060px]" data-testid="pricing-table">
           <thead className="text-left text-xs uppercase tracking-wider text-white/45 border-b border-white/10">
             <tr>
-              <th className="p-3 w-8"><input type="checkbox" aria-label="Select all shown" checked={allShownSelected} onChange={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((r) => r.key)))} /></th>
-              <th className="p-3 sticky left-0 bg-dark-800/95 z-10">Product</th>
-              <th className="p-3 text-right">Cost / kit of {KIT_SIZE}</th>
-              <th className="p-3 text-right">Cost / vial</th>
-              <th className="p-3 text-right">Market</th>
-              <th className="p-3 text-right">Store price <span className="normal-case tracking-normal text-white/30">(live)</span></th>
-              <th className="p-3 text-right">Member</th>
-              <th className="p-3 text-right">Wholesale</th>
+              <th className="px-2 py-3 w-8"><input type="checkbox" aria-label="Select all shown" checked={allShownSelected} onChange={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((r) => r.key)))} /></th>
+              <th className="px-2 py-3 sticky left-0 bg-dark-800/95 z-10">Product</th>
+              <th className="px-2 py-3 text-right">Cost / kit of {KIT_SIZE}</th>
+              <th className="px-2 py-3 text-right">Cost / vial</th>
+              <th className="px-2 py-3 text-right">Market</th>
+              <th className="px-2 py-3 text-right">Store price <span className="normal-case tracking-normal text-white/30">(live)</span></th>
+              <th className="px-2 py-3 text-right">Member</th>
+              <th className="px-2 py-3 text-right">Wholesale</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -412,24 +412,24 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
               const err = edits[r.key] ? problems(r) : null
               return (
                 <tr key={r.key} className={edits[r.key] ? 'bg-brand-500/[0.06]' : ''} data-testid={`row-${r.slug}-${(r.size ?? '').replace(/\s/g, '')}`}>
-                  <td className="p-3 align-top"><input type="checkbox" aria-label={`Select ${rowLabel(r)}`} checked={selected.has(r.key)} onChange={() => toggle(r.key)} /></td>
-                  <td className="p-3 align-top sticky left-0 bg-dark-800/95 z-10 min-w-[12rem] max-w-[16rem]">
+                  <td className="px-2 py-3 align-top"><input type="checkbox" aria-label={`Select ${rowLabel(r)}`} checked={selected.has(r.key)} onChange={() => toggle(r.key)} /></td>
+                  <td className="px-2 py-3 align-top sticky left-0 bg-dark-800/95 z-10 min-w-[10rem] max-w-[13rem]">
                     <Link href={`/admin/products/${r.productId}/edit`} className="font-medium hover:text-brand-300">{r.productName}</Link>
                     <div className="text-xs text-white/45">{[r.size, r.sku, r.category, r.supplierRef && `supplier ${r.supplierRef}`, r.status !== 'ACTIVE' && r.status.toLowerCase()].filter(Boolean).join(' · ')}</div>
                     {err && <div className="text-xs text-red-400 mt-1">{err}</div>}
                   </td>
-                  <td className="p-3 align-top text-right">
+                  <td className="px-2 py-3 align-top text-right">
                     <MoneyInput value={kitValue(r)} onChange={(v) => setKit(r.key, v)} label={`Cost per kit for ${rowLabel(r)}`} />
                   </td>
-                  <td className="p-3 align-top text-right">
+                  <td className="px-2 py-3 align-top text-right">
                     <MoneyInput value={value(r, 'supplierCost')} onChange={(v) => setVial(r.key, v)} label={`Cost per vial for ${rowLabel(r)}`} />
                   </td>
-                  <td className="p-3 align-top text-right">
+                  <td className="px-2 py-3 align-top text-right">
                     <MoneyInput value={value(r, 'marketMedian')} onChange={(v) => setCell(r.key, 'marketMedian', v)} label={`Market median for ${rowLabel(r)}`} />
                     <MarketNote r={r} cents={cents} />
                   </td>
                   {PRICE_FIELDS.map((f) => (
-                    <td key={f} className="p-3 align-top text-right">
+                    <td key={f} className="px-2 py-3 align-top text-right">
                       <PriceCell r={r} field={f} {...cellProps} />
                     </td>
                   ))}
@@ -522,7 +522,7 @@ function MoneyInput({ value, onChange, label, wide, danger }: { value: string; o
     <span className={`relative inline-block ${wide ? 'w-full' : ''}`}>
       <span className="absolute left-2 top-1/2 -translate-y-1/2 text-white/35 text-xs" aria-hidden="true">$</span>
       <input
-        className={`${wide ? 'w-full' : 'w-[6.25rem]'} pl-5 pr-2 py-1.5 rounded-md bg-white/[0.04] border text-base sm:text-sm text-right tabular-nums focus:outline-none focus:border-brand-400 ${danger ? 'border-red-500/70 text-red-300' : 'border-white/10'}`}
+        className={`${wide ? 'w-full' : 'w-[5.75rem]'} pl-5 pr-2 py-1.5 rounded-md bg-white/[0.04] border text-base sm:text-sm text-right tabular-nums focus:outline-none focus:border-brand-400 ${danger ? 'border-red-500/70 text-red-300' : 'border-white/10'}`}
         inputMode="decimal" value={value} placeholder="—" aria-label={label}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -583,7 +583,7 @@ function PriceCell({
   const fixed = 'p-1.5 rounded-md bg-white/[0.05] hover:bg-white/15 disabled:opacity-30 disabled:hover:bg-white/[0.05]'
 
   return (
-    <div className="inline-flex flex-col items-end gap-1 min-w-[9.5rem]">
+    <div className="inline-flex flex-col items-end gap-1 min-w-[9rem]">
       <MoneyInput value={value(r, field)} onChange={(v) => setCell(r.key, field, v)} danger={loss} label={`${fieldName[field]} price for ${rowLabel(r)}`} />
       <div className="inline-flex items-center gap-1" data-testid={`markup-${field}`}>
         <button type="button" className={fixed} disabled={!cost} aria-label={`Lower ${fieldName[field].toLowerCase()} markup (shift: 5%)`} title="−1% (shift −5%)"

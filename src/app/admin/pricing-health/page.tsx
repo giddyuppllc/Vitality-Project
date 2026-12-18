@@ -28,7 +28,7 @@ export default async function PricingHealthPage() {
       </div>
       <div className={`rounded-2xl p-4 flex items-center gap-3 text-sm ${severe ? 'bg-red-500/10 border border-red-500/30 text-red-200' : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'}`} data-testid="health-summary">
         {severe ? <AlertTriangle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
-        {severe ? `${severe} problem${severe === 1 ? '' : 's'} that affect what shoppers pay.` : 'No problems with what shoppers pay.'}
+        {severe ? `${severe} problem${severe === 1 ? ' that affects' : 's that affect'} what shoppers pay.` : 'No problems with what shoppers pay.'}
         <span className="text-white/50">{issues.length - severe} to tidy up (missing cost, CoAs).</span>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">

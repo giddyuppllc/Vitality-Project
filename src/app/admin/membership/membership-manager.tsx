@@ -233,7 +233,7 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
         <Field label="Free peptides / month" hint={`default ${def.freePeptideCreditsPerPeriod}`}>
           <input className={inputCls} inputMode="numeric" value={d.peptideCredits} onChange={(e) => set('peptideCredits', e.target.value)} aria-label={`${live.label} free peptide credits`} />
         </Field>
-        <Field label="Points multiplier (%)" hint={`${(Number(d.pointsMultiplierPct) / 100 || 0).toString()}× purchase points · 100 = 1×`}>
+        <Field label="Points multiplier (%)" hint={`= ${(Number(d.pointsMultiplierPct) / 100 || 0).toString()}× points`}>
           <input className={inputCls} inputMode="numeric" value={d.pointsMultiplierPct} onChange={(e) => set('pointsMultiplierPct', e.target.value)} aria-label={`${live.label} points multiplier`} />
         </Field>
       </div>
