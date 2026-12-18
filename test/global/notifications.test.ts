@@ -282,6 +282,8 @@ describe('store notifications', () => {
     })
 
     it('unpaid Zelle expiry tells the customer and the bell', async () => {
+      // Owns its precondition: another file may leave expiry switched off.
+      await prisma.siteSetting.deleteMany({ where: { key: 'zelle.unpaidExpiryDays' } })
       const o = await order({ paymentMethod: 'zelle', createdAt: new Date(Date.now() - 400 * DAY) })
       await expireUnpaidZelleOrders()
       await vi.waitFor(async () => expect(await logRows('order.expired', o.id)).toHaveLength(1))

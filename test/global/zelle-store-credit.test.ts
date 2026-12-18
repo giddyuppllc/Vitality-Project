@@ -310,5 +310,6 @@ describe('unpaid Zelle orders expire (stale-zelle cron) and return credit', () =
     const r = await expireUnpaidZelleOrders()
     expect(r.expiryDays).toBe(0)
     expect(r.orders).toHaveLength(0)
+    await prisma.siteSetting.deleteMany({ where: { key: 'zelle.unpaidExpiryDays' } })
   })
 })
