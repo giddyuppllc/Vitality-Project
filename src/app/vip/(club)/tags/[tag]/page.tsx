@@ -34,6 +34,7 @@ export default async function TagPage({ params }: { params: Promise<{ tag: strin
           initialCursor={feed.nextCursor}
           query={{ tag }}
           viewerId={viewer.userId}
+          canModerate={viewer.isAdmin}
         />
       )}
     </div>

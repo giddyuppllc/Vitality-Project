@@ -35,6 +35,11 @@ import * as suggest from '@/app/api/vip/members/suggest/route'
 import * as messages from '@/app/api/vip/messages/route'
 import * as messagesUnread from '@/app/api/vip/messages/unread/route'
 import * as conversation from '@/app/api/vip/messages/[id]/route'
+// Social safety (wip/social)
+import * as mute from '@/app/api/vip/members/[id]/mute/route'
+import * as vipModeration from '@/app/api/vip/moderation/route'
+import * as appeals from '@/app/api/vip/appeals/route'
+import * as account from '@/app/api/vip/account/route'
 import * as adminMedia from '@/app/api/admin/vip/media/[...path]/route'
 import * as adminSettings from '@/app/api/admin/vip/settings/route'
 import * as adminSpaces from '@/app/api/admin/vip/spaces/route'
@@ -99,6 +104,14 @@ const CASES: Case[] = [
   { name: 'DELETE /posts/:id', gate: 'community', run: () => h(post.DELETE)(req(`/api/vip/posts/${postId}`, { method: 'DELETE' }), ctx({ id: postId })) },
   { name: 'POST /posts/:id/comments', gate: 'community', run: () => h(comments.POST)(req(`/api/vip/posts/${postId}/comments`, { body: { body: `c ${Math.random()}` } }), ctx({ id: postId })) },
   { name: 'DELETE /comments/:id', gate: 'community', run: () => h(comment.DELETE)(req('/api/vip/comments/missing', { method: 'DELETE' }), ctx({ id: 'missing' })) },
+  { name: 'PATCH /comments/:id', gate: 'community', run: () => h(comment.PATCH)(req('/api/vip/comments/missing', { method: 'PATCH', body: { body: 'x' } }), ctx({ id: 'missing' })) },
+  { name: 'POST /members/:id/mute', gate: 'community', run: () => h(mute.POST)(req('/api/vip/members/missing/mute', { method: 'POST' }), ctx({ id: 'missing' })) },
+  { name: 'DELETE /members/:id/mute', gate: 'community', run: () => h(mute.DELETE)(req('/api/vip/members/missing/mute', { method: 'DELETE' }), ctx({ id: 'missing' })) },
+  // Team-only moderator menu: a member past the gate gets the 404 of a missing route.
+  { name: 'POST /moderation', gate: 'community', run: () => h(vipModeration.POST)(req('/api/vip/moderation', { body: { action: 'hide_post', postId } }), ctx({})) },
+  { name: 'GET /appeals', gate: 'member', run: () => h(appeals.GET)(req('/api/vip/appeals'), ctx({})) },
+  { name: 'POST /appeals', gate: 'member', run: () => h(appeals.POST)(req('/api/vip/appeals', { body: { actionId: 'missing', text: 'gate test appeal text' } }), ctx({})) },
+  { name: 'POST /account', gate: 'member', run: () => h(account.POST)(req('/api/vip/account', { body: { action: 'resume' } }), ctx({})) },
   { name: 'POST /reactions', gate: 'community', run: () => h(reactions.POST)(req('/api/vip/reactions', { body: { postId } }), ctx({})) },
   { name: 'POST /reports', gate: 'community', run: () => h(reports.POST)(req('/api/vip/reports', { body: { postId, reason: 'gate test' } }), ctx({})) },
   { name: 'GET /notifications', gate: 'community', run: () => h(notifications.GET)(req('/api/vip/notifications'), ctx({})) },
@@ -259,6 +272,7 @@ describe('members-only gating — every clubhouse API', () => {
         'bookmarks/route.ts', 'discover/route.ts', 'members/[id]/follow/route.ts', 'members/[id]/block/route.ts',
         'members/[id]/follows/route.ts', 'members/suggest/route.ts', 'messages/route.ts', 'messages/unread/route.ts',
         'messages/[id]/route.ts',
+        'members/[id]/mute/route.ts', 'moderation/route.ts', 'appeals/route.ts', 'account/route.ts',
         'fitness/challenges/[id]/route.ts', 'fitness/checkins/route.ts', 'fitness/exercises/route.ts', 'fitness/metrics/[id]/route.ts',
         'fitness/metrics/route.ts', 'fitness/photos/[id]/route.ts', 'fitness/photos/route.ts', 'fitness/prefs/route.ts',
         'fitness/programs/[id]/route.ts', 'fitness/workouts/[id]/exercises/route.ts', 'fitness/workouts/[id]/finish/route.ts',

@@ -104,7 +104,7 @@ export default async function MemberProfilePage({
                 <>
                   <FollowButton userId={m.id} name={m.displayName} initialFollowing={profile.followedByMe} refresh />
                   {canMessage && <MessageButton userId={m.id} name={m.displayName} />}
-                  {!m.isAdmin && <ProfileMenu userId={m.id} name={m.displayName} blocked={false} />}
+                  {!m.isAdmin && <ProfileMenu userId={m.id} name={m.displayName} blocked={false} muted={profile.mutedByMe} />}
                 </>
               )}
             </div>
@@ -116,6 +116,9 @@ export default async function MemberProfilePage({
             {m.username && <span>@{m.username}</span>}
             {profile.followsMe && (
               <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-white/80">Follows you</span>
+            )}
+            {profile.mutedByMe && (
+              <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-white/70">Muted</span>
             )}
             {profile.location && (
               <span className="inline-flex items-center gap-1">

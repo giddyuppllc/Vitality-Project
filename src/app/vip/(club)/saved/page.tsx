@@ -25,6 +25,7 @@ export default async function SavedPage() {
           query={{}}
           endpoint="/api/vip/bookmarks"
           viewerId={viewer.userId}
+          canModerate={viewer.isAdmin}
         />
       )}
     </div>

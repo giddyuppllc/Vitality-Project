@@ -25,8 +25,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           Hidden by moderation — only the team can see this post.
         </p>
       )}
-      <PostCard post={thread.post} viewerId={viewer.userId} linkToThread={false} />
-      <CommentThread postId={thread.post.id} comments={thread.comments} viewerId={viewer.userId} />
+      <PostCard post={thread.post} viewerId={viewer.userId} linkToThread={false} canModerate={viewer.isAdmin} />
+      <CommentThread postId={thread.post.id} comments={thread.comments} viewerId={viewer.userId} canModerate={viewer.isAdmin} />
     </div>
   )
 }

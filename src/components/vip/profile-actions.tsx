@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Ban, Loader2, Mail, MoreHorizontal, ShieldCheck } from 'lucide-react'
+import { Ban, Flag, Loader2, Mail, MoreHorizontal, ShieldCheck, Volume2, VolumeX } from 'lucide-react'
+import { ReportDialog } from './report-dialog'
 
 /** Opens (or reuses) a 1:1 conversation and goes to it. */
 export function MessageButton({ userId, name }: { userId: string; name: string }) {
@@ -42,11 +43,30 @@ export function MessageButton({ userId, name }: { userId: string; name: string }
   )
 }
 
-/** "…" menu on a member's profile: block / unblock. */
-export function ProfileMenu({ userId, name, blocked }: { userId: string; name: string; blocked: boolean }) {
+/** "…" menu on a member's profile: mute / unmute, report, block / unblock. */
+export function ProfileMenu({
+  userId,
+  name,
+  blocked,
+  muted = false,
+}: {
+  userId: string
+  name: string
+  blocked: boolean
+  muted?: boolean
+}) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  async function toggleMute() {
+    setOpen(false)
+    if (!muted && !confirm(`Mute ${name}? Their posts leave your feeds and you stop getting notifications from them. They won’t be told.`)) return
+    setBusy(true)
+    const res = await fetch(`/api/vip/members/${userId}/mute`, { method: muted ? 'DELETE' : 'POST' }).catch(() => null)
+    setBusy(false)
+    if (res?.ok) router.refresh()
+  }
   async function toggleBlock() {
     setOpen(false)
     if (!blocked && !confirm(`Block ${name}? You won’t see each other’s posts, profile or messages, and follows between you are removed.`)) return
@@ -68,7 +88,26 @@ export function ProfileMenu({ userId, name, blocked }: { userId: string; name: s
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="vip-surface-strong absolute right-0 z-20 mt-1 w-48 p-1 text-sm shadow-xl" role="menu">
+        <div className="vip-surface-strong absolute right-0 z-20 mt-1 w-52 p-1 text-sm shadow-xl" role="menu">
+          {!blocked && (
+            <>
+              <button type="button" role="menuitem" onClick={toggleMute} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-white/[0.06]">
+                {muted ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+                {muted ? 'Unmute' : 'Mute'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  setReporting(true)
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-white/[0.06]"
+              >
+                <Flag className="h-4 w-4" aria-hidden="true" /> Report member
+              </button>
+            </>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -80,6 +119,7 @@ export function ProfileMenu({ userId, name, blocked }: { userId: string; name: s
           </button>
         </div>
       )}
+      {reporting && <ReportDialog target={{ userId }} onClose={() => setReporting(false)} />}
     </div>
   )
 }

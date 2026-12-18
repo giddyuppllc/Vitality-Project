@@ -21,18 +21,7 @@ import { moderationNoticeEmail, type NoticeKind } from './social-emails'
  * once; reversing an appeal undoes the decision.
  */
 
-export const REPORT_CATEGORIES = ['SPAM', 'SELLING', 'USE_ADVICE', 'MEDICAL_CLAIM', 'HARASSMENT', 'PRIVACY', 'OTHER'] as const
-export type ReportCategory = (typeof REPORT_CATEGORIES)[number]
-
-export const REPORT_CATEGORY_LABELS: Record<ReportCategory, string> = {
-  SPAM: 'Spam or self-promotion',
-  SELLING: 'Buying, selling or prices',
-  USE_ADVICE: 'Amounts, schedules or how-to-use details',
-  MEDICAL_CLAIM: 'Health claims or medical advice',
-  HARASSMENT: 'Harassment or hate',
-  PRIVACY: 'Sharing private information',
-  OTHER: 'Something else',
-}
+export { REPORT_CATEGORIES, REPORT_CATEGORY_LABELS, type ReportCategory } from './report-categories'
 
 /** Kinds of notice the member sees, and whether each can be appealed. */
 export const NOTICE_APPEALABLE: Record<string, boolean> = {
@@ -458,6 +447,8 @@ export async function flagForReview(args: {
 
 // ─── The member side: notices and appeals ────────────────────────────────────
 
+export const APPEAL_WINDOW_DAYS = 30
+
 export interface NoticeView {
   id: string
   action: string
@@ -484,14 +475,15 @@ export async function listNotices(userId: string): Promise<NoticeView[]> {
     excerpt: r.excerpt,
     expiresAt: r.expiresAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
-    appealable: (NOTICE_APPEALABLE[r.action] ?? false) && !r.appealedAt,
+    appealable:
+      (NOTICE_APPEALABLE[r.action] ?? false) &&
+      !r.appealedAt &&
+      Date.now() - r.createdAt.getTime() <= APPEAL_WINDOW_DAYS * 86400e3,
     appealText: r.appealText,
     appealStatus: r.appealStatus,
     appealResponse: r.appealResponse,
   }))
 }
-
-export const APPEAL_WINDOW_DAYS = 30
 
 /** File the one appeal a notice allows (within 30 days). */
 export async function fileAppeal(userId: string, actionId: string, text: string): Promise<ModerationResult> {

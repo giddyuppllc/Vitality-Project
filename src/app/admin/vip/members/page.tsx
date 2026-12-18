@@ -39,7 +39,7 @@ export default async function AdminVipMembersPage({ searchParams }: { searchPara
       email: true,
       name: true,
       membership: { select: { tier: true, status: true } },
-      vipProfile: { select: { displayName: true, suspendedAt: true, suspendedReason: true } },
+      vipProfile: { select: { displayName: true, suspendedAt: true, suspendedReason: true, suspendedUntil: true, bannedAt: true } },
       _count: { select: { vipPosts: true, vipComments: true } },
     },
   })
@@ -88,20 +88,48 @@ export default async function AdminVipMembersPage({ searchParams }: { searchPara
                     {suspended ? (
                       <div className="space-y-1">
                         <p className="text-xs text-amber-300">
-                          Suspended {formatDate(u.vipProfile!.suspendedAt!)}
+                          {u.vipProfile?.bannedAt ? 'Banned' : 'Suspended'} {formatDate(u.vipProfile!.suspendedAt!)}
+                          {u.vipProfile?.suspendedUntil ? ` until ${formatDate(u.vipProfile.suspendedUntil)}` : ''}
                           {u.vipProfile?.suspendedReason ? ` — ${u.vipProfile.suspendedReason}` : ''}
                         </p>
-                        <AdminActionButton endpoint={M} tone="primary" label="Lift suspension" body={{ action: 'unsuspend_member', userId: u.id }} />
+                        {u.vipProfile?.bannedAt ? (
+                          <AdminActionButton endpoint={M} tone="primary" label="Lift ban" body={{ action: 'unban_member', userId: u.id }} />
+                        ) : (
+                          <AdminActionButton endpoint={M} tone="primary" label="Lift suspension" body={{ action: 'unsuspend_member', userId: u.id }} />
+                        )}
                       </div>
                     ) : (
-                      <AdminActionButton
-                        endpoint={M}
-                        tone="danger"
-                        label="Suspend"
-                        confirmText="Suspend this member from the community? They keep classroom, events and rewards."
-                        prompt={{ field: 'reason', question: 'Internal reason (optional)' }}
-                        body={{ action: 'suspend_member', userId: u.id }}
-                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        <AdminActionButton
+                          endpoint={M}
+                          label="Warn"
+                          body={{ action: 'warn_member', userId: u.id }}
+                          prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+                        />
+                        <AdminActionButton
+                          endpoint={M}
+                          label="Suspend 7 days"
+                          confirmText="Pause this member's community access for 7 days? They keep classroom, events and rewards."
+                          prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+                          body={{ action: 'suspend_member', userId: u.id, days: 7 }}
+                        />
+                        <AdminActionButton
+                          endpoint={M}
+                          tone="danger"
+                          label="Suspend"
+                          confirmText="Suspend this member from the community until you lift it? They keep classroom, events and rewards."
+                          prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+                          body={{ action: 'suspend_member', userId: u.id }}
+                        />
+                        <AdminActionButton
+                          endpoint={M}
+                          tone="danger"
+                          label="Ban"
+                          confirmText="Remove this member from the community for good? Their posts and comments are hidden (restored if you lift the ban). Membership is not affected."
+                          prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
+                          body={{ action: 'ban_member', userId: u.id }}
+                        />
+                      </div>
                     )}
                   </td>
                 </tr>
