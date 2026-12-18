@@ -5,7 +5,7 @@ export type RecommendedProduct = Prisma.ProductGetPayload<{
   include: {
     images: { orderBy: { position: 'asc' } }
     category: { select: { name: true; slug: true } }
-    variants: { select: { id: true; name: true; price: true; inventory: true } }
+    variants: { select: { id: true; name: true; price: true; inventory: true; memberPrice: true } }
   }
 }>
 
@@ -27,7 +27,7 @@ export async function getRelatedProducts(
   const include = {
     images: { orderBy: { position: 'asc' as const } },
     category: { select: { name: true, slug: true } },
-    variants: { select: { id: true, name: true, price: true, inventory: true } },
+    variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
   }
 
   let related: RecommendedProduct[] = []
@@ -70,7 +70,7 @@ export async function getPopularProducts(limit = 4): Promise<RecommendedProduct[
   const include = {
     images: { orderBy: { position: 'asc' as const } },
     category: { select: { name: true, slug: true } },
-    variants: { select: { id: true, name: true, price: true, inventory: true } },
+    variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
   }
 
   // Top by order volume

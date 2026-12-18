@@ -5,12 +5,16 @@ import { Button } from '@/components/ui/button'
 import { ShoppingCart, Check, Plus, Minus } from 'lucide-react'
 import { useCart } from '@/hooks/useCart'
 import { sellableVariants } from '@/lib/display-price'
+import { memberUnitPrice } from '@/lib/member-price'
+import { useMemberPricing } from '@/components/store/member-pricing'
+import { formatPrice } from '@/lib/utils'
 
 interface Variant {
   id: string
   name: string
   price: number
   inventory: number
+  memberPrice?: number | null
 }
 
 interface Props {
@@ -18,6 +22,7 @@ interface Props {
     id: string
     name: string
     price: number
+    memberPrice?: number | null
     slug: string
     image?: string
     inventory: number
@@ -27,6 +32,7 @@ interface Props {
 
 export function AddToCartButton({ product }: Props) {
   const addItem = useCart((s) => s.addItem)
+  const pricing = useMemberPricing()
   // A $0 variant is refused by the pricing engine ('price-unset'), so it is
   // never offered here — it used to render as "Add to cart — $0.00" and then
   // vanish from the cart as unavailable. Cheapest size first, matching the
@@ -45,7 +51,12 @@ export function AddToCartButton({ product }: Props) {
     ? variants.find((v) => v.id === variantId) ?? variants[0]
     : null
 
-  const unitPrice = selectedVariant?.price ?? product.price
+  // The button shows what checkout will charge this shopper (lib/pricing).
+  const unitPrice = memberUnitPrice(
+    selectedVariant?.price ?? product.price,
+    selectedVariant ? selectedVariant.memberPrice : product.memberPrice,
+    pricing,
+  )
 
   const handleAdd = () => {
     if (unsellable) return
@@ -106,7 +117,17 @@ export function AddToCartButton({ product }: Props) {
                       {inStock ? 'In stock' : 'Pre-order'}
                     </span>
                   </div>
-                  <div className="text-xs text-white/50 mt-0.5">${(v.price / 100).toFixed(2)}</div>
+                  {(() => {
+                    const m = memberUnitPrice(v.price, v.memberPrice, pricing)
+                    return m < v.price ? (
+                      <div className="text-xs mt-0.5">
+                        <span className="text-white/45 line-through decoration-red-500 decoration-2">{formatPrice(v.price)}</span>{' '}
+                        <span className="font-semibold text-emerald-300">{formatPrice(m)}</span>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-white/50 mt-0.5">{formatPrice(v.price)}</div>
+                    )
+                  })()}
                 </button>
               )
             })}

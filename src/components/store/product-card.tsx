@@ -7,6 +7,8 @@ import { formatPrice } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import type { ProductWithImages } from '@/types'
 import { displayPrice, discountPercent, sellableVariants } from '@/lib/display-price'
+import { memberDisplay } from '@/lib/member-price'
+import { PriceTag, useMemberPricing } from '@/components/store/member-pricing'
 
 interface ProductCardProps {
   product: ProductWithImages
@@ -19,6 +21,8 @@ export function ProductCard({ product }: ProductCardProps) {
   // Shared rule (lib/display-price): a product whose only variants are $0 is
   // not sellable — it used to fall back to the stale Product.price here.
   const fromPrice = displayPrice(product)
+  const pricing = useMemberPricing()
+  const pair = memberDisplay(product, pricing)
 
   const discountPct = discountPercent(product.comparePrice, fromPrice)
 
@@ -81,11 +85,8 @@ export function ProductCard({ product }: ProductCardProps) {
           )}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-1.5">
-              {variantLabels.length > 1 && (
-                <span className="text-[11px] text-white/40 uppercase tracking-wider">from</span>
-              )}
-              {fromPrice !== null ? (
-                <span className="font-bold text-white">{formatPrice(fromPrice)}</span>
+              {pair ? (
+                <PriceTag list={pair.list} member={pair.member} size="sm" from={variantLabels.length > 1} />
               ) : (
                 <span className="text-sm text-white/40">Currently unavailable</span>
               )}

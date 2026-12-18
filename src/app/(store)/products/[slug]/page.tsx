@@ -16,6 +16,7 @@ import { PairWithAntiInflammatory } from '@/components/store/pair-with-anti-infl
 import { NoRefundsNotice } from '@/components/store/no-refunds-notice'
 import { ProductCoaSection } from '@/components/store/product-coa-section'
 import { displayPrice, highestPrice, hasPriceRange, discountPercent, sellableVariants } from '@/lib/display-price'
+import { MemberPriceHeadline } from '@/components/store/member-price-headline'
 import { productImage, isFallbackImage } from '@/lib/product-image'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
@@ -215,8 +216,7 @@ export default async function ProductPage({ params }: Props) {
           {/* Price */}
           {price !== null ? (
             <div className="flex items-baseline gap-3">
-              {priceRange && <span className="text-sm text-white/40 uppercase tracking-wider">From</span>}
-              <span className="text-4xl font-bold">{formatPrice(price)}</span>
+              <MemberPriceHeadline product={{ price: product.price, memberPrice: product.memberPrice, variants: product.variants }} from={priceRange} />
               {discountPct !== null && product.comparePrice && (
                 <>
                   <span className="text-xl text-white/40 line-through">{formatPrice(product.comparePrice)}</span>
@@ -260,6 +260,7 @@ export default async function ProductPage({ params }: Props) {
                   id: product.id,
                   name: product.name,
                   price: product.price,
+                  memberPrice: product.memberPrice,
                   slug: product.slug,
                   image: mainImage?.url,
                   inventory: product.inventory,

@@ -30,7 +30,7 @@ export interface CartState {
 export interface ProductWithImages extends Product {
   images: { url: string; alt?: string | null; position: number }[]
   category?: { name: string; slug: string } | null
-  variants: { id: string; name: string; price: number; inventory: number }[]
+  variants: { id: string; name: string; price: number; inventory: number; memberPrice?: number | null }[]
   _count?: { reviews: number }
 }
 

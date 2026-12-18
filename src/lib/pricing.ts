@@ -16,6 +16,7 @@
 import { prisma } from '@/lib/prisma'
 import { calculateBundleDiscount } from '@/lib/bundle-discount'
 import { getUserMembership, calculateMemberDiscount } from '@/lib/membership'
+import { memberUnitPrice } from '@/lib/member-price'
 import type { MembershipTier } from '@prisma/client'
 
 /**
@@ -52,6 +53,8 @@ export interface PricedLine {
   lineTotal: number
   /** ACTIVE / DRAFT / ARCHIVED status of the underlying product. */
   productStatus: string
+  /** The member price set for this size in admin, when there is one (cents). */
+  memberPrice?: number | null
   /** true if the line can actually be ordered (ACTIVE + (no variant OR variant exists)). */
   available: boolean
   /** Why available is false, if applicable. */
@@ -112,10 +115,11 @@ export async function computeCartTotal(
       name: true,
       slug: true,
       price: true,
+      memberPrice: true,
       status: true,
       category: { select: { slug: true } },
       images: { take: 1, orderBy: { position: 'asc' }, select: { url: true } },
-      variants: { select: { id: true, name: true, price: true } },
+      variants: { select: { id: true, name: true, price: true, memberPrice: true } },
     },
   })
   const productById = new Map(products.map((p) => [p.id, p]))
@@ -138,7 +142,7 @@ export async function computeCartTotal(
         reason: 'product-not-found',
       }
     }
-    let variant: { id: string; name: string; price: number } | null = null
+    let variant: { id: string; name: string; price: number; memberPrice: number | null } | null = null
     if (ref.variantId) {
       variant = p.variants.find((v) => v.id === ref.variantId) ?? null
     }
@@ -226,6 +230,7 @@ export async function computeCartTotal(
       quantity: ref.quantity,
       lineTotal: unitPrice * ref.quantity,
       productStatus: p.status,
+      memberPrice: variant ? variant.memberPrice : p.memberPrice,
       available: true,
     }
   })
@@ -261,25 +266,33 @@ export async function computeCartTotal(
       ? Math.max(0, mRow.freePeptideCreditsThisPeriod - mRow.freePeptidesUsedThisPeriod)
       : 0
   const CREDIT_INELIGIBLE = new Set(['supplies', 'stacks'])
-  const creditUnitPrices: number[] = []
-  for (const l of availableLines) {
+  const creditUnits: Array<{ line: number; price: number }> = []
+  availableLines.forEach((l, idx) => {
     const catSlug = productById.get(l.productId)?.category?.slug ?? ''
-    if (CREDIT_INELIGIBLE.has(catSlug) || l.slug.includes('membership') || l.slug.includes('sample')) {
-      continue
-    }
-    for (let i = 0; i < l.quantity; i++) creditUnitPrices.push(l.unitPrice)
-  }
-  creditUnitPrices.sort((a, b) => b - a)
-  const peptideCreditsApplied = Math.min(peptideCreditsAvailable, creditUnitPrices.length)
-  const creditDiscountCents = creditUnitPrices
-    .slice(0, peptideCreditsApplied)
-    .reduce((s, v) => s + v, 0)
+    if (CREDIT_INELIGIBLE.has(catSlug) || l.slug.includes('membership') || l.slug.includes('sample')) return
+    for (let i = 0; i < l.quantity; i++) creditUnits.push({ line: idx, price: l.unitPrice })
+  })
+  creditUnits.sort((a, b) => b.price - a.price)
+  const peptideCreditsApplied = Math.min(peptideCreditsAvailable, creditUnits.length)
+  const credited = creditUnits.slice(0, peptideCreditsApplied)
+  const creditDiscountCents = credited.reduce((s, u) => s + u.price, 0)
+  const creditedPerLine = new Map<number, number>()
+  for (const u of credited) creditedPerLine.set(u.line, (creditedPerLine.get(u.line) ?? 0) + 1)
 
-  // Member % applies to what they actually pay (the non-credited portion).
-  const memberDiscountCents = calculateMemberDiscount(
-    Math.max(0, subtotal - creditDiscountCents),
-    membership.tier,
-  )
+  // Member pricing on what they actually pay (the non-credited units):
+  //  - a size with a member price set in admin → (regular − member) per unit;
+  //  - every other unit → the tier's % on their total, exactly as before.
+  const pricingCtx = { isMember: isSubscriber, discountPct: 'benefits' in membership ? membership.benefits.permanentDiscountPct : 0 }
+  let fixedMemberCents = 0
+  let percentBase = 0
+  availableLines.forEach((l, idx) => {
+    const paidUnits = l.quantity - (creditedPerLine.get(idx) ?? 0)
+    if (paidUnits <= 0) return
+    const explicit = isSubscriber && l.memberPrice != null && l.memberPrice > 0 && l.memberPrice < l.unitPrice
+    if (explicit) fixedMemberCents += (l.unitPrice - memberUnitPrice(l.unitPrice, l.memberPrice, pricingCtx)) * paidUnits
+    else percentBase += l.unitPrice * paidUnits
+  })
+  const memberDiscountCents = fixedMemberCents + calculateMemberDiscount(percentBase, membership.tier)
   // The bundle % is computed on every qualifying unit, including units a
   // peptide credit has already made free, so credits + bundle could add up to
   // MORE than the merchandise (a Premium member with 2 credited peptides got

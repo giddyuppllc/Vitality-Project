@@ -16,13 +16,14 @@ export const PUBLIC_PRODUCT_SELECT = {
   description: true,
   shortDesc: true,
   price: true,
+  memberPrice: true,
   comparePrice: true,
   featured: true,
   tags: true,
   images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
   category: { select: { name: true, slug: true } },
   // Needed to show the price checkout actually charges (lib/display-price).
-  variants: { select: { id: true, name: true, price: true }, orderBy: { price: 'asc' } },
+  variants: { select: { id: true, name: true, price: true, memberPrice: true }, orderBy: { price: 'asc' } },
 } satisfies Prisma.ProductSelect
 
 /** Parse a `?limit=` query value: default when absent/garbage, clamped to [1, max]. */
