@@ -1,7 +1,7 @@
 // ──────────────────────────────────────────────────────────────────────
 // Vitality Project — supplier-confirmed catalog seed (2026-04-29)
 //
-// Source: AgeREcode Order Form 2026, Product Checklist tab. Of the 84
+// Source: an earlier supplier order form. Of the 84
 // products on the form, 63 were marked Y for supply. This script seeds
 // those 63 into the Postgres `products` + `product_variants` tables,
 // grouped under categories that match the form's structure.
