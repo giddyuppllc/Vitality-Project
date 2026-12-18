@@ -64,6 +64,14 @@ function enabled(): boolean {
 const genOf = (tag: string) => state.gens.get(tag) ?? 0
 const sameGens = (tags: string[], gens: number[]) => tags.every((t, i) => genOf(t) === gens[i])
 
+function deepFreeze<T>(v: T): T {
+  if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+    Object.freeze(v)
+    for (const x of Object.values(v as object)) deepFreeze(x)
+  }
+  return v
+}
+
 function clone<T>(v: T): T {
   return v === undefined || v === null ? v : structuredClone(v)
 }
@@ -72,24 +80,34 @@ function clone<T>(v: T): T {
  * Read `key` from the cache, or run `load` and keep its result for `ttlMs`
  * under `tags`. Concurrent misses for the same key share one load.
  */
-export async function cached<T>(key: string, tags: string[], ttlMs: number, load: () => Promise<T>): Promise<T> {
+export async function cached<T>(
+  key: string,
+  tags: string[],
+  ttlMs: number,
+  load: () => Promise<T>,
+  opts: { shared?: boolean } = {},
+): Promise<T> {
+  // `shared`: internal read-only data (e.g. the catalogue snapshot other
+  // entries are derived from) is deep-frozen and handed out as is, instead of
+  // cloned on every read. A mutation attempt throws.
+  const out = opts.shared ? (v: T) => v : clone
   if (!enabled()) return load()
 
   const hit = state.entries.get(key)
   if (hit) {
     if (hit.expiresAt > Date.now() && sameGens(hit.tags, hit.gens)) {
       state.stats.hits++
-      return clone(hit.value as T)
+      return out(hit.value as T)
     }
     state.entries.delete(key)
   }
   state.stats.misses++
 
   const running = state.inflight.get(key)
-  if (running && sameGens(running.tags, running.gens)) return clone((await running.promise) as T)
+  if (running && sameGens(running.tags, running.gens)) return out((await running.promise) as T)
 
   const gens = tags.map(genOf)
-  const promise = load()
+  const promise = opts.shared ? load().then(deepFreeze) : load()
   const mine: Inflight = { promise, tags, gens }
   state.inflight.set(key, mine)
   try {
@@ -105,7 +123,7 @@ export async function cached<T>(key: string, tags: string[], ttlMs: number, load
       // (its request began before the write) but never keep it.
       state.stats.discarded++
     }
-    return clone(value)
+    return out(value)
   } finally {
     if (state.inflight.get(key) === mine) state.inflight.delete(key)
   }

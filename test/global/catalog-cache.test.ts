@@ -171,6 +171,41 @@ describe('catalogue cache — admin edits show at once; no cost ever cached', ()
     expect((await getProductList({})).some((p) => p.id === pid)).toBe(false)
   })
 
+  it('pages derived from the snapshot match what the database queries returned', async () => {
+    await setProductStatus(pid, 'ACTIVE', { source: 'test' })
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
+    const active = { status: 'ACTIVE' as const }
+    expect(ids(await getProductList({ sort: 'name-asc' }))).toEqual(ids(await prisma.product.findMany({ where: active, orderBy: { name: 'asc' } })))
+    expect(ids(await getProductList({ sort: 'newest' }))).toEqual(
+      ids(await prisma.product.findMany({ where: active, orderBy: [{ createdAt: 'desc' }] })),
+    )
+    const featured = await getProductList({})
+    expect(new Set(ids(featured))).toEqual(new Set(ids(await prisma.product.findMany({ where: active }))))
+    const isFeatured = new Set(ids(await prisma.product.findMany({ where: { ...active, featured: true } })))
+    const flags = featured.map((p) => isFeatured.has(p.id))
+    expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a))) // featured first
+
+    const dbDetail = await prisma.product.findUnique({
+      where: { slug },
+      include: { images: { orderBy: { position: 'asc' } }, variants: { orderBy: { price: 'asc' } }, reviews: { where: { approved: true } } },
+    })
+    const detail = (await getProductDetail(slug))!
+    expect(detail.variants.map((v) => [v.id, v.price, v.memberPrice, v.inventory])).toEqual(dbDetail!.variants.map((v) => [v.id, v.price, v.memberPrice, v.inventory]))
+    expect(detail.images.map((i) => i.url)).toEqual(dbDetail!.images.map((i) => i.url))
+
+    const { queryRelatedProducts } = await import('@/lib/recommendations')
+    expect(new Set(ids(await getRelatedProducts(pid, 4)))).toEqual(new Set(ids(await queryRelatedProducts(pid, 4))))
+  })
+
+  it('a caller cannot change the shared snapshot', async () => {
+    const a = await getProductList({})
+    a.splice(0, a.length)
+    const d = (await getProductDetail(slug))!
+    d.variants.length = 0
+    expect((await getProductList({})).length).toBeGreaterThan(0)
+    expect((await getProductDetail(slug))!.variants.length).toBe(1)
+  })
+
   it('every admin route that writes catalogue tables revalidates the cache', () => {
     // Guard for future routes: a write to these tables in an admin API without
     // revalidateCatalog() would leave shoppers on old prices for up to the TTL.

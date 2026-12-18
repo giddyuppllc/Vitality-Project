@@ -1,6 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { catalogCached } from '@/lib/catalog-cache'
-import { TILE_SELECT, type TileProduct } from '@/lib/catalog'
+import { TILE_SELECT, getRelatedTiles, type TileProduct } from '@/lib/catalog'
 
 /** Public fields only (lib/catalog TILE_SELECT) — results are cached and shown to shoppers. */
 export type RecommendedProduct = TileProduct
@@ -11,10 +10,12 @@ export type RecommendedProduct = TileProduct
  * if the target has no category or no siblings are found.
  */
 export function getRelatedProducts(productId: string, limit = 4): Promise<RecommendedProduct[]> {
-  return catalogCached(`related:${productId}:${limit}`, () => queryRelatedProducts(productId, limit))
+  // From the shared catalogue snapshot (lib/catalog) — same rule as below.
+  return getRelatedTiles(productId, limit)
 }
 
-async function queryRelatedProducts(productId: string, limit: number): Promise<RecommendedProduct[]> {
+/** The same rule straight from the database (kept for reference / scripts). */
+export async function queryRelatedProducts(productId: string, limit: number): Promise<RecommendedProduct[]> {
   const target = await prisma.product.findUnique({
     where: { id: productId },
     select: { id: true, categoryId: true },

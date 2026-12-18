@@ -1,5 +1,4 @@
-import { prisma } from '@/lib/prisma'
-import { catalogCached } from '@/lib/catalog-cache'
+import { getProductsBySlugs } from '@/lib/catalog'
 import { STACKS, type StackDef } from '@/lib/stacks'
 import { sellableVariants } from '@/lib/display-price'
 
@@ -24,12 +23,7 @@ export const MIN_STACK_COMPONENTS = 2
 
 export async function sellableStackSlugs(): Promise<Set<string>> {
   const slugs = [...new Set(STACKS.flatMap((s) => s.components.map((c) => c.productSlug)))]
-  const products = await catalogCached('stack-slugs', () =>
-    prisma.product.findMany({
-      where: { slug: { in: slugs }, status: 'ACTIVE' },
-      select: { slug: true, price: true, variants: { select: { price: true } } },
-    }),
-  )
+  const products = await getProductsBySlugs(slugs)
   return new Set(
     products
       .filter((p) => (p.variants.length > 0 ? sellableVariants(p.variants).length > 0 : p.price > 0))

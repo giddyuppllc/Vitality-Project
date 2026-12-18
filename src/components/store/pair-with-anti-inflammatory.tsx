@@ -26,7 +26,7 @@ export async function PairWithAntiInflammatory({ currentSlug, currentCategorySlu
   const skipCategories = ['supplies', 'stacks', 'topicals', 'oral']
   if (currentCategorySlug && skipCategories.includes(currentCategorySlug)) return null
 
-  const products = await getPairProducts()
+  const products = await getPairProducts(ANTI_INFLAMMATORY_SLUGS)
 
   if (products.length === 0) return null
 
