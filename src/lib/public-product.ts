@@ -31,3 +31,14 @@ export function parseLimit(raw: string | null, fallback: number, max: number): n
   if (!Number.isFinite(n) || n < 1) return fallback
   return Math.min(n, max)
 }
+
+/**
+ * Remove cost-of-goods and other internal columns from a product row before it
+ * is handed to a client component. Client props are serialised into the page
+ * HTML, so anything left on the object is readable by every visitor.
+ */
+export function publicProductProps<T extends object>(p: T): T {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { cost, barcode, ...rest } = p as T & { cost?: unknown; barcode?: unknown }
+  return rest as T
+}

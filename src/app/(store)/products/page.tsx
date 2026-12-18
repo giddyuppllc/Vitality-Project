@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { publicProductProps } from '@/lib/public-product'
 import { Sparkles, ArrowRight } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { ProductCard } from '@/components/store/product-card'
@@ -173,7 +174,7 @@ export default async function ProductsPage({ searchParams }: Props) {
               {products.map((product) => (
                 <ProductCard
                   key={product.id}
-                  product={product as ProductWithImages}
+                  product={publicProductProps(product) as ProductWithImages}
                 />
               ))}
             </div>

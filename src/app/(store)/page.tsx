@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { publicProductProps } from '@/lib/public-product'
 import Image from 'next/image'
 import { buttonClasses } from '@/components/ui/button'
 import { ArrowRight, Shield, Zap, Lock, Package, FlaskConical, Dna, Brain, Sparkles, Star } from 'lucide-react'
@@ -177,7 +178,7 @@ export default async function HomePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {featured.map((product) => (
-                <ProductCard key={product.id} product={product as any} />
+                <ProductCard key={product.id} product={publicProductProps(product) as any} />
               ))}
             </div>
           </div>

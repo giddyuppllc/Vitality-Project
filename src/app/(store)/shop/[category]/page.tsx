@@ -1,4 +1,5 @@
 // /shop/[category] — Category landing page with products in that category.
+import { publicProductProps } from '@/lib/public-product'
 //
 // Uses the existing ProductCard from the /products page. SEO-friendly URL
 // structure (one route per category) compared to /products?category=<slug>.
@@ -78,7 +79,7 @@ export default async function CategoryPage({ params }: Props) {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {(category.products as unknown as ProductWithImages[]).map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard key={p.id} product={publicProductProps(p)} />
             ))}
           </div>
         )}
