@@ -1,11 +1,14 @@
 import Link from 'next/link'
-import { FlaskConical, Search } from 'lucide-react'
+import Image from 'next/image'
+import { Search } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { PEPTIDES, PEPTIDE_CATEGORIES, storeImage, storeOffers } from '@/lib/vip/peptides'
 import { PageHeader, EmptyState } from '@/components/vip/ui'
 import { ResearchDisclaimer } from '@/components/vip/peptides/research-disclaimer'
 import { OfferPrice } from '@/components/vip/peptides/offer'
 import { cn } from '@/lib/utils'
+import { art, artForCategory, artForPeptide } from '@/lib/vip/art'
+import { ArtCover } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Peptide library' }
@@ -32,6 +35,7 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
+        art={art('hdr-peptides')}
         title="Peptide library"
         intro="What each compound is, what research has studied it for, and where the evidence stands — with the published studies behind it."
       />
@@ -52,44 +56,66 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
         </label>
       </form>
 
-      <nav className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Research areas">
-        {['', ...PEPTIDE_CATEGORIES].map((cat) => (
-          <Link
-            key={cat || 'all'}
-            href={href(cat)}
-            aria-current={cat === category ? 'page' : undefined}
-            className={cn(
-              'vip-focus inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3.5 text-sm font-medium',
-              cat === category ? 'border-brand-400/50 bg-brand-500/20 text-white' : 'border-white/10 bg-white/[0.04] text-white/70 hover:text-white',
-            )}
-          >
-            {cat || 'All'}
-          </Link>
-        ))}
+      <nav
+        className="-mx-4 mb-6 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 md:grid-cols-5"
+        aria-label="Research areas"
+      >
+        {['', ...PEPTIDE_CATEGORIES].map((cat) => {
+          const on = cat === category
+          return (
+            <Link
+              key={cat || 'all'}
+              href={href(cat)}
+              aria-current={on ? 'page' : undefined}
+              className={cn(
+                'vip-focus group relative isolate flex h-[92px] w-[136px] shrink-0 snap-start items-end overflow-hidden rounded-2xl border p-2.5 sm:h-[104px] sm:w-auto',
+                on ? 'border-brand-300/70 ring-2 ring-brand-400/50' : 'border-white/10 hover:border-white/25',
+              )}
+            >
+              <Image
+                src={(cat ? artForCategory(cat) : art('hdr-peptides')).src}
+                alt=""
+                fill
+                sizes="(min-width: 768px) 190px, (min-width: 640px) 33vw, 136px"
+                placeholder="blur"
+                className={cn(
+                  '-z-10 object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100',
+                  !on && category && 'opacity-60',
+                )}
+              />
+              <span className="absolute inset-0 -z-10 bg-gradient-to-t from-[#070b14]/95 via-[#070b14]/45 to-[#070b14]/5" aria-hidden="true" />
+              <span className={cn('text-[13px] font-semibold leading-tight', on ? 'text-white' : 'text-white/90')}>{cat || 'All'}</span>
+            </Link>
+          )
+        })}
       </nav>
 
       {list.length === 0 ? (
-        <EmptyState title="Nothing matches that search">Try a compound name or a research area.</EmptyState>
+        <EmptyState art={art('hdr-peptides')} title="Nothing matches that search">Try a compound name or a research area.</EmptyState>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2" data-testid="peptide-list">
           {list.map((p) => {
             const offer = offers.get(p.slug)
             return (
               <li key={p.slug}>
-                <Link href={`/peptides/${p.slug}`} className="vip-surface vip-focus flex h-full gap-4 p-4 hover:border-white/20">
-                  {offer ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={storeImage(offer.image)} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-black/30 object-contain" loading="lazy" />
-                  ) : (
-                    <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-white/[0.04]">
-                      <FlaskConical className="h-7 w-7 text-white/40" aria-hidden="true" />
-                    </span>
-                  )}
-                  <span className="min-w-0">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-brand-300/80">{p.category}</span>
+                <Link href={`/peptides/${p.slug}`} className="vip-surface vip-focus group flex h-full flex-col overflow-hidden hover:border-white/20">
+                  <span className="relative block">
+                    <ArtCover art={artForPeptide(p.slug, p.category)} className="h-32 sm:h-36" sizes="(min-width: 1024px) 500px, (min-width: 640px) 50vw, 100vw" />
+                    {offer && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={storeImage(offer.image)}
+                        alt=""
+                        className="absolute bottom-3 right-3 h-16 w-16 rounded-xl border border-white/15 bg-[#070b14]/70 object-contain p-1 backdrop-blur-md"
+                        loading="lazy"
+                      />
+                    )}
+                  </span>
+                  <span className="-mt-2 flex min-w-0 flex-1 flex-col p-4 pt-0">
+                    <span className="relative block text-[11px] font-semibold uppercase tracking-wider text-brand-300/80">{p.category}</span>
                     <span className="block font-bold">{p.name}</span>
                     <span className="mt-1 block text-sm leading-snug text-white/65">{p.oneLiner}</span>
-                    {offer && <span className="mt-2 block"><OfferPrice offer={offer} /></span>}
+                    {offer && <span className="mt-auto block pt-2"><OfferPrice offer={offer} /></span>}
                   </span>
                 </Link>
               </li>
