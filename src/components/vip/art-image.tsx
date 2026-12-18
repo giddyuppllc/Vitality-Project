@@ -54,7 +54,7 @@ export function ArtHeader({
           preload={preload}
           sizes={sizes}
           placeholder="blur"
-          className="object-cover object-[70%_center]"
+          className="object-cover object-[70%_35%]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/60 to-[#0b1220]/10 sm:bg-gradient-to-r sm:from-[#070b14]/95 sm:via-[#070b14]/70 sm:to-[#070b14]/5" />
         <div className="absolute inset-x-0 bottom-0 hidden h-3/4 bg-gradient-to-t from-[#070b14]/85 to-transparent sm:block" />
@@ -97,7 +97,7 @@ export function ArtCover({
         fill
         sizes={sizes}
         placeholder="blur"
-        className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        className="object-cover object-[center_30%] transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-[#0f1729]/25 to-transparent" aria-hidden="true" />
       {children && <div className="absolute inset-x-0 bottom-0 px-5 pb-3">{children}</div>}

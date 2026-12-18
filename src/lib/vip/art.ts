@@ -142,6 +142,7 @@ export function artForEvent(event: { title?: string | null; kind?: string | null
   switch (event.kind) {
     case 'AMA':
       return ART['event-qa']
+    case 'WORKSHOP':
     case 'OFFICE_HOURS':
       return ART['event-roundtable']
     case 'CLASS':
@@ -161,17 +162,35 @@ const FITNESS_KEYWORDS: Array<[RegExp, ArtKey]> = [
   [/conditioning|cardio|hiit|engine|endurance|kettlebell/i, 'life-conditioning'],
 ]
 
-/** Program artwork from its title; the Programs banner otherwise. */
-export function artForProgram(program: { title?: string | null }): Art {
-  return ART[byKeywords(program.title ?? '', FITNESS_KEYWORDS) ?? 'hdr-programs']
+/** Training pictures a program or challenge with no keyword match draws from (stable per slug). */
+const PROGRAM_POOL: ArtKey[] = ['hdr-programs', 'course-reset', 'life-conditioning', 'landing-fitness', 'hdr-fitness']
+const CHALLENGE_POOL: ArtKey[] = ['hdr-challenges', 'landing-fitness', 'life-conditioning', 'landing-community']
+
+/** Same seed → same picture, so a card never changes between visits. */
+function pick(seed: string, pool: ArtKey[]): Art {
+  let h = 0
+  for (const ch of seed) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0
+  return ART[pool[Math.abs(h) % pool.length]]
 }
 
-/** Challenge artwork from its title, then its metric; the Challenges banner otherwise. */
-export function artForChallenge(challenge: { title?: string | null; metric?: VipChallengeMetric | null }): Art {
+/**
+ * Program artwork from its title; else one of the training pictures, chosen
+ * by slug so a list of programs doesn't repeat the Programs banner on every card.
+ */
+export function artForProgram(program: { slug?: string | null; title?: string | null }): Art {
+  const k = byKeywords(program.title ?? '', FITNESS_KEYWORDS)
+  if (k) return ART[k]
+  const seed = program.slug || program.title
+  return seed ? pick(seed, PROGRAM_POOL) : ART['hdr-programs']
+}
+
+/** Challenge artwork from its title, then its metric; else a training picture chosen by slug. */
+export function artForChallenge(challenge: { slug?: string | null; title?: string | null; metric?: VipChallengeMetric | null }): Art {
   const k = byKeywords(challenge.title ?? '', FITNESS_KEYWORDS)
   if (k) return ART[k]
   if (challenge.metric === 'WORKOUTS') return ART['hdr-programs']
-  return ART['hdr-challenges']
+  const seed = challenge.slug || challenge.title
+  return seed ? pick(seed, CHALLENGE_POOL) : ART['hdr-challenges']
 }
 
 const ARTICLE_ART: Record<VipArticleCategory, ArtKey> = {

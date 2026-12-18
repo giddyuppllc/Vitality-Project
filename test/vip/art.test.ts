@@ -61,7 +61,8 @@ describe('clubhouse art manifest (src/lib/vip/art.ts)', () => {
     const byKey = Object.fromEntries(EVENTS.map((e) => [e.key, artForEvent({ title: e.title, kind: null })]))
     expect(byKey).toEqual({ qa: ART['event-qa'], kickoff: ART['event-kickoff'], roundtable: ART['event-roundtable'] })
     expect(artForEvent({ title: 'Mobility class', kind: 'CLASS' })).toBe(ART['hdr-fitness'])
-    expect(artForEvent({ title: 'Something new', kind: 'WORKSHOP' })).toBe(ART['hdr-events'])
+    expect(artForEvent({ title: 'Something new', kind: 'WORKSHOP' })).toBe(ART['event-roundtable'])
+    expect(artForEvent({ title: 'Something new', kind: null })).toBe(ART['hdr-events'])
   })
 
   it('fitness fallbacks follow category, then the section banner', () => {
@@ -71,7 +72,12 @@ describe('clubhouse art manifest (src/lib/vip/art.ts)', () => {
     expect(artForArticle({ category: 'RECOVERY' })).toBe(ART['life-recovery'])
     expect(artForArticle({ category: null })).toBe(ART['hdr-lifestyle'])
     expect(artForProgram({ title: 'Kettlebell conditioning' })).toBe(ART['life-conditioning'])
-    expect(artForProgram({ title: 'Strength base' })).toBe(ART['hdr-programs'])
-    expect(artForChallenge({ title: '10k steps a day', metric: 'STEPS' })).toBe(ART['hdr-challenges'])
+    expect(artForProgram({})).toBe(ART['hdr-programs'])
+    expect(artForChallenge({})).toBe(ART['hdr-challenges'])
+    expect(artForChallenge({ title: 'Twelve sessions', metric: 'WORKOUTS' })).toBe(ART['hdr-programs'])
+    // No keyword: a stable pick from the training pictures, the same on every call.
+    const a = artForProgram({ slug: 'strength-base', title: 'Strength base' })
+    expect(artForProgram({ slug: 'strength-base', title: 'Strength base' })).toBe(a)
+    expect(Object.values(ART)).toContain(a)
   })
 })
