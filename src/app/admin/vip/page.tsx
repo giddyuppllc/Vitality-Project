@@ -28,7 +28,7 @@ function MemberActions({ userId, reportId }: { userId: string; reportId: string 
     <>
       <AdminActionButton
         endpoint={M}
-        label="Warn author"
+        label="Warn member"
         body={{ action: 'warn_member', userId, reportId }}
         prompt={{ field: 'notice', question: 'What should the member be told? (they see this)' }}
       />
