@@ -8,7 +8,7 @@ import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
-import { recordPriceChanges, staleFields, staleMessage, syncProductPrice } from '@/lib/product-price'
+import { productPriceSyncOp, staleFields, staleMessage, syncProductPrice, type PriceChange } from '@/lib/product-price'
 
 const patchSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -16,6 +16,8 @@ const patchSchema = z.object({
   // A size sells at its price; $0 would be refused at checkout, so refuse it here.
   price: z.number().int().min(1, 'The price must be above $0').optional(),
   inventory: z.number().int().min(0).optional(),
+  /** Optional customer-facing shipping note for this size ('' clears it). */
+  shipNote: z.string().max(200).nullable().optional(),
   /** Values the form showed for the fields it changed (stale-form guard). */
   expected: z.record(z.string(), z.unknown()).optional(),
 })
@@ -38,46 +40,51 @@ export async function PATCH(
   const { id, variantId } = await params
   try {
     const { expected, ...data } = patchSchema.parse(await req.json())
-    // The variant must belong to the product in the URL (the stock re-sync
-    // below runs on that product).
-    const before = await prisma.productVariant.findFirst({ where: { id: variantId, productId: id } })
-    if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    // One read for everything (the product's sizes, in parallel with the
+    // product), one batched transaction for every write. A size save used to
+    // be ~12 sequential round trips (1.7–3.3 s against the live database).
+    const [product, sizes] = await Promise.all([
+      prisma.product.findUnique({ where: { id }, select: { slug: true, price: true } }),
+      prisma.productVariant.findMany({ where: { productId: id } }),
+    ])
+    // The variant must belong to the product in the URL.
+    const before = sizes.find((v) => v.id === variantId)
+    if (!product || !before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     // Another save (a second tab, the pricing sheet, a checkout taking stock)
     // since this form was opened: refuse rather than write stale values back.
     const stale = staleFields(before as unknown as Record<string, unknown>, expected)
     if (stale.length) return NextResponse.json({ error: staleMessage(stale), stale, current: before }, { status: 409 })
     const actor = { userId: session.user.id, userEmail: session.user.email }
-    const variant = await prisma.$transaction(async (tx) => {
-      const v = await tx.productVariant.update({
-        where: { id: variantId },
-        data: {
-          ...data,
-          sku: data.sku === null ? null : data.sku,
-        },
-      })
-      if (data.price !== undefined) {
-        await recordPriceChanges(tx, [{ productId: id, variantId, field: 'price', from: before.price, to: v.price }], actor, 'admin/products size edit')
-      }
-      await syncProductPrice(id, tx, actor)
-      return v
-    })
-    await syncProductInventory(id)
-    await logAudit({
-      userId: session.user.id,
-      userEmail: session.user.email,
-      action: 'product.variant.update',
-      entityType: 'Product',
-      entityId: id,
-      metadata: {
-        variantId,
-        changes: Object.fromEntries(
-          Object.keys(data).map((k) => [k, { from: before[k as keyof typeof before], to: variant[k as keyof typeof variant] }]),
-        ),
-      },
-    })
-    void purgeSlug(id)
+    const write = { ...data, sku: data.sku === null ? null : data.sku, ...(data.shipNote !== undefined ? { shipNote: data.shipNote?.trim() || null } : {}) }
+    // Product.price follows the sizes (the syncProductPrice rule), worked out
+    // from the sizes just read; Product.inventory is recomputed in SQL inside
+    // the same transaction so a checkout taking stock meanwhile is counted.
+    const sync = data.price !== undefined ? productPriceSyncOp(id, product.price, sizes.map((v) => (v.id === variantId ? data.price! : v.price))) : null
+    const priceChanges: PriceChange[] = []
+    if (data.price !== undefined && data.price !== before.price)
+      priceChanges.push({ productId: id, variantId, field: 'price', from: before.price, to: data.price, source: 'admin/products size edit' })
+    if (sync) priceChanges.push(sync.change)
+    const auditRow = (action: string, metadata: unknown) => ({ userId: actor.userId ?? undefined, userEmail: actor.userEmail ?? undefined, action, entityType: 'Product', entityId: id, metadata: JSON.stringify(metadata) })
+    const [variant] = await prisma.$transaction([
+      prisma.productVariant.update({ where: { id: variantId }, data: write }),
+      ...(sync ? [sync.op] : []),
+      ...(data.inventory !== undefined
+        ? [prisma.$executeRaw`UPDATE products SET inventory = (SELECT COALESCE(SUM(GREATEST(inventory, 0)), 0) FROM product_variants WHERE "productId" = ${id}) WHERE id = ${id}`]
+        : []),
+      prisma.auditLog.createMany({
+        data: [
+          ...priceChanges.map((c) => auditRow('price.change', { variantId: c.variantId, field: c.field, from: c.from, to: c.to, source: c.source })),
+          auditRow('product.variant.update', {
+            variantId,
+            changes: Object.fromEntries(Object.keys(write).map((k) => [k, { from: before[k as keyof typeof before], to: write[k as keyof typeof write] }])),
+          }),
+        ],
+      }),
+    ])
+    void purgeProductCache({ slug: product.slug }).catch((err) => console.error('[variants] purge failed:', err))
     revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(variant)
+
   } catch (error) {
     revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)

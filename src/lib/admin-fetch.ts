@@ -16,6 +16,10 @@ export async function adminFetch<T = unknown>(
   }
   const body = await res.json().catch(() => null)
   if (res.ok) return { ok: true, data: body as T }
+  // Signed out mid-edit: open the sign-in dialog on this page (components/
+  // admin/save-guard AdminReauth) instead of leaving the admin stuck.
+  if ((res.status === 401 || res.status === 403) && typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent('vp-admin-reauth', { detail: {} }))
   const raw = body && typeof body === 'object' ? (body as { error?: unknown }).error : null
   const error =
     typeof raw === 'string'

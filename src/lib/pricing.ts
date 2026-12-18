@@ -130,7 +130,8 @@ export async function computeCartTotal(
       memberPrice: true,
       status: true,
       category: { select: { slug: true } },
-      images: { take: 1, orderBy: { position: 'asc' }, select: { url: true } },
+      // Every photo with its size: a line shows its size's own photo when it has one.
+      images: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { url: true, variantId: true } },
       variants: { select: { id: true, name: true, price: true, memberPrice: true } },
     },
   })
@@ -164,7 +165,7 @@ export async function computeCartTotal(
         variantId: unit.reason === 'variant-not-found' ? (ref.variantId ?? null) : null,
         name: p.name,
         slug: p.slug,
-        image: p.images[0]?.url ?? null,
+        image: p.images.find((i) => !i.variantId)?.url ?? p.images[0]?.url ?? null,
         unitPrice: 0,
         quantity: ref.quantity,
         lineTotal: 0,
@@ -174,6 +175,7 @@ export async function computeCartTotal(
       }
     }
     const variant = unit.variant
+    const lineImage = (variant && p.images.find((i) => i.variantId === variant.id)?.url) || p.images.find((i) => !i.variantId)?.url || p.images[0]?.url || null
     if (p.status !== 'ACTIVE') {
       const unitPrice = unit.price
       return {
@@ -181,7 +183,7 @@ export async function computeCartTotal(
         variantId: variant?.id ?? null,
         name: lineName(p.name, variant),
         slug: p.slug,
-        image: p.images[0]?.url ?? null,
+        image: lineImage,
         unitPrice,
         quantity: ref.quantity,
         lineTotal: unitPrice * ref.quantity,
@@ -206,7 +208,7 @@ export async function computeCartTotal(
         variantId: variant?.id ?? null,
         name: lineName(p.name, variant),
         slug: p.slug,
-        image: p.images[0]?.url ?? null,
+        image: lineImage,
         unitPrice: 0,
         quantity: ref.quantity,
         lineTotal: 0,
@@ -220,7 +222,7 @@ export async function computeCartTotal(
       variantId: variant?.id ?? null,
       name: lineName(p.name, variant),
       slug: p.slug,
-      image: p.images[0]?.url ?? null,
+      image: lineImage,
       unitPrice,
       quantity: ref.quantity,
       lineTotal: unitPrice * ref.quantity,

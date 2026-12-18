@@ -201,3 +201,12 @@
     white-space: nowrap;
   }
 }
+
+/* Soft fade-in used by swapped product photos and admin save confirmations. */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[fadeIn"] { animation: none !important; }
+}

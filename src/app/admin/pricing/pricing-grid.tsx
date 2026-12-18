@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, ChevronDown, ChevronUp, Download, Save, Search, Upload, Wand2, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronUp, Download, Loader2, RotateCcw, Save, Search, Upload, Wand2, X } from 'lucide-react'
+import { RestoreDraftBar, SaveStatus, UnsavedBadge, adminRequest, requestReauth, useDraft, useLeaveWarning, type SaveState } from '@/components/admin/save-guard'
 import type { PricingRow } from '@/lib/admin/pricing-grid'
 import {
   KIT_SIZE,
@@ -15,7 +16,7 @@ import {
   pctOff,
   priceFromMarkup,
   profitOf,
-  stepMarkup,
+  stepPrice,
   vialFromKit,
   type Rounding,
 } from '@/lib/admin/markup'
@@ -25,6 +26,9 @@ type PriceField = 'price' | 'memberPrice' | 'wholesalePrice'
 const FIELDS: Field[] = ['supplierCost', 'marketMedian', 'price', 'memberPrice', 'wholesalePrice']
 const PRICE_FIELDS: PriceField[] = ['price', 'memberPrice', 'wholesalePrice']
 type Edits = Record<string, Partial<Record<Field, string>>>
+/** Per edited cell, the stored value the sheet showed when the edit began (stale-form check). */
+type Base = Record<string, Partial<Record<Field, number | null>>>
+type Draft = { edits: Edits; base: Base }
 
 const toDollars = (c: number | null | undefined) => (c == null ? '' : (c / 100).toFixed(2))
 const money = (c: number | null | undefined) => (c == null ? '—' : `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`)
@@ -46,6 +50,10 @@ const fieldName: Record<string, string> = {
   wholesalePrice: 'Wholesale',
   supplierRef: 'Supplier ref',
 }
+const fieldsWord = (fields: string[]) => {
+  const names = fields.map((f) => (fieldName[f] ?? f).toLowerCase())
+  return names.length ? `${names.join(', ')}:` : ''
+}
 const rowLabel = (r: PricingRow) => `${r.productName}${r.size ? ` ${r.size}` : ''}`
 
 type BulkAction = 'price-markup' | 'member-markup' | 'wholesale-markup' | 'member-below' | 'wholesale-below' | 'member-clear'
@@ -59,10 +67,15 @@ const BULK: Record<BulkAction, { label: string; needsPct: boolean }> = {
 }
 
 type Change = { key: string; field: string; from: unknown; to: unknown }
+type Refusal = { key: string; label: string; fields: string[]; reason: string }
 
 export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: PricingRow[]; initialQuery?: string }) {
   const [rows, setRows] = useState(initialRows)
   const [edits, setEdits] = useState<Edits>({})
+  const [base, setBase] = useState<Base>({})
+  /** Rows the server refused because someone saved them after this sheet loaded. */
+  const [refused, setRefused] = useState<Record<string, string>>({})
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' })
   const [kitDraft, setKitDraft] = useState<Record<string, string>>({})
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'ACTIVE' | 'ALL'>('ACTIVE')
@@ -73,7 +86,7 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
   const [bulkPct, setBulkPct] = useState('10')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
-  const [savePreview, setSavePreview] = useState<null | { payload: Record<string, unknown>[]; changes: Change[] }>(null)
+  const [savePreview, setSavePreview] = useState<null | { payload: Record<string, unknown>[]; changes: Change[]; refused: Refusal[] }>(null)
   const [preview, setPreview] = useState<null | { csv: string; changed: number; changes: Change[]; unmatched: string[] }>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -81,12 +94,24 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
   const categories = useMemo(() => [...new Set(rows.map((r) => r.category).filter(Boolean) as string[])].sort(), [rows])
 
   const dirty = Object.keys(edits).length
+  const cellCount = Object.values(edits).reduce((n, e) => n + Object.keys(e).length, 0)
+  useLeaveWarning(dirty > 0, 'You have unsaved price changes. Leave the pricing sheet without saving?')
+  // Every keystroke is kept on this device until it is saved or discarded.
+  const draft = useDraft<Draft>('pricing-sheet', { edits, base }, (d) => !Object.keys(d.edits).length)
+  const restoreDraft = () => {
+    const d = draft.restore()
+    if (!d) return
+    const known = Object.fromEntries(Object.entries(d.edits).filter(([k]) => byKey.has(k)))
+    setEdits((cur) => ({ ...known, ...cur }))
+    setBase((cur) => ({ ...Object.fromEntries(Object.entries(d.base ?? {}).filter(([k]) => byKey.has(k))), ...cur }))
+    const lost = Object.keys(d.edits).length - Object.keys(known).length
+    setMsg({ kind: 'ok', text: `Restored ${Object.keys(known).length} edited row${Object.keys(known).length === 1 ? '' : 's'}${lost ? ` (${lost} no longer exist)` : ''}. Review, then Save.` })
+  }
   useEffect(() => {
-    if (!dirty) return
-    const h = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', h)
-    return () => window.removeEventListener('beforeunload', h)
-  }, [dirty])
+    if (saveState.kind !== 'saved') return
+    const t = setTimeout(() => setSaveState({ kind: 'idle' }), 6000)
+    return () => clearTimeout(t)
+  }, [saveState])
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -105,7 +130,17 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
   }
 
   /** Stage edits for many cells at once (one state update). */
-  const stage = (updates: Array<{ key: string; field: Field; value: string }>) =>
+  const stage = (updates: Array<{ key: string; field: Field; value: string }>) => {
+    setBase((prev) => {
+      let next = prev
+      for (const { key, field } of updates) {
+        const row = byKey.get(key)
+        if (!row || (next[key] && field in next[key])) continue
+        if (next === prev) next = { ...prev }
+        next[key] = { ...next[key], [field]: row[field] }
+      }
+      return next
+    })
     setEdits((prev) => {
       const next: Edits = { ...prev }
       for (const { key, field, value: v } of updates) {
@@ -119,6 +154,7 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
       }
       return next
     })
+  }
   const setCell = (key: string, field: Field, v: string) => stage([{ key, field, value: v }])
 
   const setVial = (key: string, v: string) => {
@@ -211,58 +247,157 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
     Object.entries(edits).map(([key, e]) => {
       const r = byKey.get(key)!
       const out: Record<string, unknown> = { productId: r.productId, variantId: r.variantId }
-      for (const f of Object.keys(e) as Field[]) out[f] = toCents(e[f]!)
+      const expected: Record<string, number | null> = {}
+      for (const f of Object.keys(e) as Field[]) {
+        out[f] = toCents(e[f]!)
+        // What the sheet showed when this cell's edit began.
+        expected[f] = base[key] && f in base[key] ? (base[key][f] as number | null) : r[f]
+      }
+      out.expected = expected
       return out
     })
 
+  const sessionLost = (retry: () => unknown) => {
+    setSaveState({ kind: 'error', text: 'Not saved — your sign-in expired. Your edits are kept; sign in again to retry.' })
+    requestReauth(retry)
+  }
+
   /** Save step 1: server dry run (same transaction, rolled back) → preview. */
-  const reviewSave = async () => {
+  const reviewSave = async (): Promise<void> => {
     const bad = rows.filter((r) => edits[r.key] && problems(r))
     if (bad.length) return setMsg({ kind: 'err', text: `${rowLabel(bad[0])}: ${problems(bad[0])}` })
     setSaving(true)
     setMsg(null)
+    setSaveState({ kind: 'saving', text: 'Checking changes…' })
     const payload = buildPayload()
-    const res = await fetch('/api/admin/pricing', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: payload, dryRun: true }) })
-    const d = await res.json().catch(() => ({}))
+    const r = await adminRequest<{ changes?: Change[]; refused?: Refusal[] }>('/api/admin/pricing', { method: 'PATCH', body: JSON.stringify({ rows: payload, dryRun: true }) })
     setSaving(false)
-    if (!res.ok) return setMsg({ kind: 'err', text: d.error ?? 'Could not check the changes' })
-    setSavePreview({ payload, changes: d.changes ?? [] })
+    if (r.authLost) return sessionLost(reviewSave)
+    if (!r.ok) {
+      setSaveState({ kind: 'error', text: r.data.error ?? 'Could not check the changes' })
+      return setMsg({ kind: 'err', text: r.data.error ?? 'Could not check the changes' })
+    }
+    setSaveState({ kind: 'idle' })
+    markRefused(r.data.refused ?? [])
+    setSavePreview({ payload, changes: r.data.changes ?? [], refused: r.data.refused ?? [] })
+  }
+
+  const markRefused = (list: Refusal[]) =>
+    setRefused((cur) => {
+      const next = { ...cur }
+      for (const x of list) next[x.key] = `${fieldsWord(x.fields)} ${x.reason}`
+      return next
+    })
+
+  const reloadRows = async () => {
+    const r = await adminRequest<{ rows: PricingRow[] }>('/api/admin/pricing')
+    if (r.ok && Array.isArray(r.data.rows)) {
+      setRows(r.data.rows)
+      return r.data.rows
+    }
+    return null
+  }
+
+  /** A refused row: take the current stored values as the new starting point (edits stay). */
+  const acceptCurrent = async (keys: string[]) => {
+    const fresh = await reloadRows()
+    if (!fresh) return setMsg({ kind: 'err', text: 'Could not reload the sheet — try again.' })
+    setBase((cur) => {
+      const n = { ...cur }
+      for (const k of keys) delete n[k]
+      return n
+    })
+    setRefused((cur) => {
+      const n = { ...cur }
+      for (const k of keys) delete n[k]
+      return n
+    })
+    setMsg({ kind: 'ok', text: 'Reloaded the current values. Your edits are still staged on top — check them, then Save.' })
   }
 
   /** Save step 2: apply for real (audited, store cache refreshed). */
   const applySave = async () => {
     if (!savePreview) return
     setSaving(true)
-    const res = await fetch('/api/admin/pricing', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: savePreview.payload }) })
-    const d = await res.json().catch(() => ({}))
+    setSaveState({ kind: 'saving', text: `Saving ${savePreview.changes.length} change${savePreview.changes.length === 1 ? '' : 's'}…` })
+    const r = await adminRequest<{ changed?: number; refused?: Refusal[]; partial?: boolean; chunks?: Array<{ fromRow: number; toRow: number; ok: boolean }> }>('/api/admin/pricing', { method: 'PATCH', body: JSON.stringify({ rows: savePreview.payload }) })
     setSaving(false)
-    if (!res.ok) return setMsg({ kind: 'err', text: d.error ?? 'Save failed' })
-    const fresh = await fetch('/api/admin/pricing').then((r) => r.json())
-    setRows(fresh.rows)
-    setEdits({})
+    if (r.authLost) {
+      setSavePreview(null)
+      return sessionLost(() => reviewSave())
+    }
+    if (!r.ok && !r.data.partial) {
+      setSaveState({ kind: 'error', text: r.data.error ?? 'Save failed' })
+      return setMsg({ kind: 'err', text: `${r.data.error ?? 'Save failed'} Your edits are still here.` })
+    }
+    // Saved (fully, or some chunks): drop exactly the edits that are now stored.
+    const fresh = (await reloadRows()) ?? rows
+    const freshBy = new Map(fresh.map((x) => [x.key, x]))
+    const refusedNow = r.data.refused ?? []
+    const refusedKeys = new Set(refusedNow.map((x) => x.key))
+    setEdits((cur) => {
+      const next: Edits = {}
+      for (const [k, e] of Object.entries(cur)) {
+        const row = freshBy.get(k)
+        if (!row) continue
+        const keep: Partial<Record<Field, string>> = {}
+        for (const f of Object.keys(e) as Field[]) {
+          const stored = toCents(e[f]!) === row[f] || (e[f]!.trim() === '' && row[f] == null)
+          if (refusedKeys.has(k) || !stored) keep[f] = e[f]
+        }
+        if (Object.keys(keep).length) next[k] = keep
+      }
+      return next
+    })
+    setBase((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => refusedKeys.has(k))))
     setKitDraft({})
     setSelected(new Set())
     setSavePreview(null)
-    setMsg({ kind: 'ok', text: `Saved ${d.changed} change${d.changed === 1 ? '' : 's'}. Live on the store now.` })
+    markRefused(refusedNow)
+    const n = r.data.changed ?? 0
+    if (!r.ok) {
+      setSaveState({ kind: 'error', text: r.data.error ?? 'Part of the save failed' })
+      return setMsg({ kind: 'err', text: `${r.data.error} The rows that did not save are still highlighted with your edits.` })
+    }
+    setSaveState({ kind: 'saved', text: `Saved ${n} change${n === 1 ? '' : 's'}` })
+    setMsg(
+      refusedNow.length
+        ? { kind: 'err', text: `Saved ${n} change${n === 1 ? '' : 's'}. ${refusedNow.length} row${refusedNow.length === 1 ? ' was' : 's were'} NOT saved because ${refusedNow.length === 1 ? 'it' : 'they'} changed since you opened the sheet: ${refusedNow.map((x) => x.label).join(', ')}. Your edits are kept — press “Reload current values” on ${refusedNow.length === 1 ? 'it' : 'each'}, check, then Save again.` }
+        : { kind: 'ok', text: `✓ Saved ${n} change${n === 1 ? '' : 's'}. Live on the store now.` },
+    )
   }
 
-  const importFile = async (file: File) => {
+  const importFile = async (file: File): Promise<void> => {
     const csv = await file.text()
-    const res = await fetch('/api/admin/pricing/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv }) })
-    const d = await res.json().catch(() => ({}))
-    if (!res.ok) return setMsg({ kind: 'err', text: d.error ?? 'Import failed' })
-    setPreview({ csv, changed: d.changed, changes: d.changes, unmatched: d.unmatched ?? [] })
+    setSaveState({ kind: 'saving', text: 'Reading the CSV…' })
+    const r = await adminRequest<{ changed: number; changes: Change[]; unmatched?: string[] }>('/api/admin/pricing/import', { method: 'POST', body: JSON.stringify({ csv }) })
+    if (r.authLost) return sessionLost(() => importFile(file))
+    if (!r.ok) {
+      setSaveState({ kind: 'error', text: r.data.error ?? 'Import failed' })
+      return setMsg({ kind: 'err', text: r.data.error ?? 'Import failed' })
+    }
+    setSaveState({ kind: 'idle' })
+    setPreview({ csv, changed: r.data.changed, changes: r.data.changes, unmatched: r.data.unmatched ?? [] })
   }
-  const applyImport = async () => {
+  const applyImport = async (): Promise<void> => {
     if (!preview) return
-    const res = await fetch('/api/admin/pricing/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv: preview.csv, apply: true }) })
-    const d = await res.json().catch(() => ({}))
-    if (!res.ok) return setMsg({ kind: 'err', text: d.error ?? 'Import failed' })
-    setRows((await fetch('/api/admin/pricing').then((r) => r.json())).rows)
-    setEdits({})
-    setKitDraft({})
+    setSaving(true)
+    setSaveState({ kind: 'saving', text: `Importing ${preview.changed} change${preview.changed === 1 ? '' : 's'}…` })
+    const r = await adminRequest<{ changed?: number; partial?: boolean }>('/api/admin/pricing/import', { method: 'POST', body: JSON.stringify({ csv: preview.csv, apply: true }) })
+    setSaving(false)
+    if (r.authLost) return sessionLost(applyImport)
+    if (!r.ok && !r.data.partial) {
+      setSaveState({ kind: 'error', text: r.data.error ?? 'Import failed' })
+      return setMsg({ kind: 'err', text: r.data.error ?? 'Import failed' })
+    }
+    await reloadRows()
     setPreview(null)
-    setMsg({ kind: 'ok', text: `Imported ${d.changed} change${d.changed === 1 ? '' : 's'}.` })
+    if (!r.ok) {
+      setSaveState({ kind: 'error', text: 'Part of the import failed' })
+      return setMsg({ kind: 'err', text: r.data.error ?? 'Part of the import failed' })
+    }
+    setSaveState({ kind: 'saved', text: `Imported ${r.data.changed} change${r.data.changed === 1 ? '' : 's'}` })
+    setMsg({ kind: 'ok', text: `✓ Imported ${r.data.changed} change${r.data.changed === 1 ? '' : 's'}. Live on the store now.` })
   }
   const label = (key: string) => {
     const r = byKey.get(key)
@@ -288,6 +423,9 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
 
   return (
     <div className="space-y-4 pb-28">
+      {draft.pending && (
+        <RestoreDraftBar savedAt={draft.pending.savedAt} what="price changes" onRestore={restoreDraft} onDiscard={draft.discard} />
+      )}
       {/* Find */}
       <div className="glass rounded-2xl p-4 flex flex-wrap items-center gap-3">
         <label className="relative flex-1 min-w-[12rem]">
@@ -388,7 +526,7 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
           changes={preview.changes}
           note={preview.unmatched.length > 0 ? `Not matched (skipped): ${preview.unmatched.slice(0, 8).join('; ')}${preview.unmatched.length > 8 ? '…' : ''}` : null}
           label={label} show={show} isLoss={changeIsLoss}
-          onCancel={() => setPreview(null)} onApply={applyImport} applying={false}
+          onCancel={() => setPreview(null)} onApply={applyImport} applying={saving}
         />
       )}
 
@@ -411,12 +549,13 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
             {shown.map((r) => {
               const err = edits[r.key] ? problems(r) : null
               return (
-                <tr key={r.key} className={edits[r.key] ? 'bg-brand-500/[0.06]' : ''} data-testid={`row-${r.slug}-${(r.size ?? '').replace(/\s/g, '')}`}>
+                <tr key={r.key} className={`transition-colors duration-300 hover:bg-white/[0.03] ${refused[r.key] ? 'bg-amber-500/[0.08]' : edits[r.key] ? 'bg-brand-500/[0.06] shadow-[inset_3px_0_0_rgba(129,140,248,0.8)]' : ''}`} data-testid={`row-${r.slug}-${(r.size ?? '').replace(/\s/g, '')}`}>
                   <td className="px-2 py-3 align-top"><input type="checkbox" aria-label={`Select ${rowLabel(r)}`} checked={selected.has(r.key)} onChange={() => toggle(r.key)} /></td>
                   <td className="px-2 py-3 align-top sticky left-0 bg-dark-800/95 z-10 min-w-[10rem] max-w-[13rem]">
                     <Link href={`/admin/products/${r.productId}/edit`} className="font-medium hover:text-brand-300">{r.productName}</Link>
                     <div className="text-xs text-white/45">{[r.size, r.sku, r.category, r.supplierRef && `supplier ${r.supplierRef}`, r.status !== 'ACTIVE' && r.status.toLowerCase()].filter(Boolean).join(' · ')}</div>
                     {err && <div className="text-xs text-red-400 mt-1">{err}</div>}
+                    {refused[r.key] && <RefusedNote text={refused[r.key]} onReload={() => acceptCurrent([r.key])} />}
                   </td>
                   <td className="px-2 py-3 align-top text-right">
                     <MoneyInput value={kitValue(r)} onChange={(v) => setKit(r.key, v)} label={`Cost per kit for ${rowLabel(r)}`} />
@@ -457,6 +596,7 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
                   <Link href={`/admin/products/${r.productId}/edit`} className="font-semibold hover:text-brand-300">{r.productName}</Link>
                   <div className="text-xs text-white/45">{[r.size, r.sku, r.category, r.status !== 'ACTIVE' && r.status.toLowerCase()].filter(Boolean).join(' · ')}</div>
                   {err && <div className="text-xs text-red-400 mt-1">{err}</div>}
+                  {refused[r.key] && <RefusedNote text={refused[r.key]} onReload={() => acceptCurrent([r.key])} />}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -484,7 +624,10 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
               title={`Review ${savePreview.changes.length} change${savePreview.changes.length === 1 ? '' : 's'} before they go live`}
               testId="save-preview"
               changes={savePreview.changes}
-              note={savePreview.changes.some(changeIsLoss) ? 'Prices in red are below cost.' : null}
+              note={[
+                savePreview.refused.length ? `${savePreview.refused.length} row${savePreview.refused.length === 1 ? '' : 's'} changed since you opened the sheet and will NOT be saved: ${savePreview.refused.map((x) => x.label).join(', ')} — reload ${savePreview.refused.length === 1 ? 'it' : 'them'} first.` : '',
+                savePreview.changes.some(changeIsLoss) ? 'Prices in red are below cost.' : '',
+              ].filter(Boolean).join(' ') || null}
               label={label} show={show} isLoss={changeIsLoss}
               onCancel={() => setSavePreview(null)} onApply={applySave} applying={saving}
             />
@@ -495,15 +638,27 @@ export function PricingGrid({ initialRows, initialQuery = '' }: { initialRows: P
       {/* Save bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-dark-900/95 backdrop-blur p-3 lg:pl-72">
         <div className="flex items-center justify-between gap-3 max-w-6xl mx-auto">
-          <span className="text-sm text-white/60">{dirty ? `${dirty} row${dirty === 1 ? '' : 's'} changed` : 'No unsaved changes'}</span>
-          <div className="flex gap-2">
-            {dirty > 0 && <button type="button" onClick={() => { setEdits({}); setKitDraft({}) }} className="min-h-[44px] px-4 rounded-xl bg-white/[0.06] text-sm">Discard</button>}
-            <button type="button" onClick={reviewSave} disabled={!dirty || saving} className="min-h-[44px] px-5 rounded-xl bg-brand-500 hover:bg-brand-400 disabled:opacity-40 text-white text-sm font-semibold inline-flex items-center gap-2">
-              <Save className="w-4 h-4" /> {saving ? 'Checking…' : 'Save changes'}
+          <span className="flex flex-wrap items-center gap-3 min-w-0">
+            {dirty ? <UnsavedBadge label={`${cellCount} unsaved change${cellCount === 1 ? '' : 's'} on ${dirty} row${dirty === 1 ? '' : 's'}`} /> : <span className="text-sm text-white/50">No unsaved changes</span>}
+            <SaveStatus state={saveState} />
+          </span>
+          <div className="flex gap-2 shrink-0">
+            {dirty > 0 && <button type="button" onClick={() => { if (window.confirm('Discard all unsaved price changes?')) { setEdits({}); setBase({}); setKitDraft({}); setRefused({}) } }} className="min-h-[44px] px-4 rounded-xl bg-white/[0.06] hover:bg-white/10 text-sm">Discard</button>}
+            <button type="button" onClick={reviewSave} disabled={!dirty || saving} data-testid="pricing-save" className={`min-h-[44px] px-5 rounded-xl bg-brand-500 hover:bg-brand-400 disabled:opacity-40 text-white text-sm font-semibold inline-flex items-center gap-2 transition-all ${dirty && !saving ? 'shadow-[0_0_22px_-4px_rgba(99,102,241,0.85)]' : ''}`}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {saving ? 'Working…' : 'Save changes'}
             </button>
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+function RefusedNote({ text, onReload }: { text: string; onReload: () => void }) {
+  return (
+    <div className="mt-1 text-xs text-amber-300 flex flex-wrap items-center gap-x-2" role="alert" data-testid="row-refused">
+      <span>Not saved — {text}</span>
+      <button type="button" onClick={onReload} className="inline-flex items-center gap-1 underline hover:text-amber-200"><RotateCcw className="w-3 h-3" /> Reload current values</button>
     </div>
   )
 }
@@ -567,17 +722,13 @@ function PriceCell({
   const loss = belowCost(price, cost)
   const setPrice = (c: number) => setCell(r.key, field, toDollars(c))
 
+  // ▲ always raises the price and ▼ always lowers it, whatever the ending
+  // (lib/admin/markup stepPrice: moves to the next ending when the markup
+  // step would round back to — or past — the current price).
   const step = (dir: 1 | -1, big: boolean) => {
     if (!cost) return
-    let m = mk
-    // Endings can map neighbouring percents to the same price; keep stepping
-    // until the price actually moves.
-    for (let i = 0; i < 400; i++) {
-      m = stepMarkup(m, dir, big)
-      const next = priceFromMarkup(cost, m, rounding)
-      if (next > 0 && next !== price) return setPrice(next)
-      if (m <= -99) return
-    }
+    const next = stepPrice(price, cost, dir, big, rounding)
+    if (next != null && next > 0) setPrice(next)
   }
   const presetValue = mk != null && (MARKUP_PRESETS as readonly number[]).includes(mk) ? String(mk) : ''
   const fixed = 'p-1.5 rounded-md bg-white/[0.05] hover:bg-white/15 disabled:opacity-30 disabled:hover:bg-white/[0.05]'

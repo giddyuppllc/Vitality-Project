@@ -429,7 +429,10 @@ describe('rewards, points, academy, fitness, library', () => {
         { accountId: acct.id, type: 'EARN_ENGAGEMENT', points: 25, description: 'zz' },
       ],
     })
-    const o = await sweepOpts()
+    // The sweep counts awards strictly before `now`; against the in-process
+    // test database both can land in the same millisecond (a flake), so the
+    // sweep runs a moment later.
+    const o = await sweepOpts({ now: new Date(Date.now() + 1000) })
     await sweepPointsDaily(o)
     await sweepPointsDaily(o)
     const rows = await inApp(u.id, 'points.earned_daily')

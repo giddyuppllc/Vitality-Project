@@ -30,7 +30,9 @@ export const CARD_SELECT = {
   price: true,
   comparePrice: true,
   memberPrice: true,
-  images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true, position: true } },
+  // Every image (with its size): a card shows the cheapest size's photo when
+  // that size has one (cardImage below), else the first product photo.
+  images: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { url: true, alt: true, position: true, variantId: true } },
   category: { select: { name: true, slug: true } },
   variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
 } satisfies Prisma.ProductSelect
@@ -75,8 +77,8 @@ const PUBLIC_PRODUCT_FIELDS = {
   updatedAt: true,
 } satisfies Prisma.ProductSelect
 
-const VARIANT_FIELDS = { id: true, productId: true, name: true, sku: true, price: true, memberPrice: true, inventory: true } satisfies Prisma.ProductVariantSelect
-const IMAGE_FIELDS = { id: true, productId: true, url: true, alt: true, position: true } satisfies Prisma.ProductImageSelect
+const VARIANT_FIELDS = { id: true, productId: true, name: true, sku: true, price: true, memberPrice: true, inventory: true, shipNote: true } satisfies Prisma.ProductVariantSelect
+const IMAGE_FIELDS = { id: true, productId: true, variantId: true, url: true, alt: true, position: true } satisfies Prisma.ProductImageSelect
 const REVIEW_FIELDS = {
   id: true,
   productId: true,
@@ -158,9 +160,25 @@ function snapshot(): Promise<Snapshot> {
 
 // ─── shapes ──────────────────────────────────────────────────────────────
 
+/**
+ * The one photo a card / tile shows: the cheapest sellable size's own photo
+ * when it has one (the card's "from" price is that size), else the first
+ * product-level photo, else the first photo at all. Images by position.
+ */
+export function cardImage<I extends { variantId: string | null }>(images: I[], variants: { id: string; price: number }[]): I | undefined {
+  const cheapest = variants.filter((v) => v.price > 0).sort((a, b) => a.price - b.price)[0]
+  return (cheapest && images.find((i) => i.variantId === cheapest.id)) || images.find((i) => !i.variantId) || images[0]
+}
+
+/** Card rows read straight from the database (search): reduce images to the card's one photo. */
+const oneCardImage = <T extends { images: { variantId: string | null }[]; variants: { id: string; price: number }[] }>(row: T): T => {
+  const img = cardImage(row.images, row.variants)
+  return { ...row, images: img ? [img] : [] }
+}
+
 const card = (s: Snapshot, p: ProductRow): CardProductRow => {
   const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
-  const img = s.images[p.id]?.[0]
+  const img = cardImage(s.images[p.id] ?? [], s.variants[p.id] ?? [])
   return {
     id: p.id,
     name: p.name,
@@ -168,7 +186,7 @@ const card = (s: Snapshot, p: ProductRow): CardProductRow => {
     price: p.price,
     comparePrice: p.comparePrice,
     memberPrice: p.memberPrice,
-    images: img ? [{ url: img.url, alt: img.alt, position: img.position }] : [],
+    images: img ? [{ url: img.url, alt: img.alt, position: img.position, variantId: img.variantId }] : [],
     category: cat ? { name: cat.name, slug: cat.slug } : null,
     variants: (s.variants[p.id] ?? []).map((v) => ({ id: v.id, name: v.name, price: v.price, inventory: v.inventory, memberPrice: v.memberPrice })),
   }
@@ -232,7 +250,7 @@ async function searchProductList(category: string | undefined, search: string, s
   if (category) where.category = { slug: category }
   const orderBy: Prisma.ProductOrderByWithRelationInput =
     sort === 'newest' ? { createdAt: 'desc' } : sort === 'name-asc' ? { name: 'asc' } : { featured: 'desc' }
-  return sortByShownPrice(await prisma.product.findMany({ where, select: CARD_SELECT, orderBy }), sort)
+  return sortByShownPrice((await prisma.product.findMany({ where, select: CARD_SELECT, orderBy })).map(oneCardImage), sort)
 }
 
 /** The /products grid: browse by category and sort from the snapshot; free-text search from the database. */
@@ -275,10 +293,18 @@ export async function getProductDetail(slug: string) {
   const p = s.products.find((x) => x.slug === slug)
   if (!p) return null
   const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
+  const all = s.images[p.id] ?? []
+  // The gallery: product-level photos (a size's own photo swaps in when that
+  // size is picked — sizeImages). A product whose only photos belong to
+  // sizes still shows them.
+  const productLevel = all.filter((i) => !i.variantId)
+  const sizeImages: Record<string, { url: string; alt: string | null }> = {}
+  for (const i of all) if (i.variantId && !sizeImages[i.variantId]) sizeImages[i.variantId] = { url: i.url, alt: i.alt }
   return {
     ...p,
     tags: [...p.tags],
-    images: (s.images[p.id] ?? []).map(({ id, url, alt, position }) => ({ id, url, alt, position })),
+    images: (productLevel.length ? productLevel : all).map(({ id, url, alt, position }) => ({ id, url, alt, position })),
+    sizeImages,
     category: cat ? { id: cat.id, name: cat.name, slug: cat.slug } : null,
     variants: (s.variants[p.id] ?? []).map((v) => ({ ...v })),
     reviews: (s.reviews[p.id] ?? []).slice(0, 10).map(({ productId: _p, ...r }) => ({ ...r, user: { name: r.user.name } })),
@@ -321,7 +347,7 @@ export async function getPairProducts(slugs: string[]) {
   return s.products
     .filter((p) => slugs.includes(p.slug))
     .map((p) => {
-      const img = s.images[p.id]?.[0]
+      const img = cardImage(s.images[p.id] ?? [], s.variants[p.id] ?? [])
       return {
         id: p.id,
         name: p.name,
@@ -352,7 +378,7 @@ export async function getProductsBySlugs(slugs: string[]) {
     .filter((p) => slugs.includes(p.slug))
     .map((p) => {
       const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
-      const img = s.images[p.id]?.[0]
+      const img = cardImage(s.images[p.id] ?? [], s.variants[p.id] ?? [])
       return {
         id: p.id,
         slug: p.slug,

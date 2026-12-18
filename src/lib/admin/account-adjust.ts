@@ -61,6 +61,15 @@ export interface AdjustmentResult {
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002'
 
+/**
+ * Safety net: a member's adjustment is a handful of statements, but against a
+ * remote database with a busy pool the 5 s default turned slow runs into
+ * P2028 "transaction expired" failures.
+ */
+const ADJUST_TX_OPTIONS = { timeout: 30_000, maxWait: 15_000 } as const
+/** Members adjusted at once in a bulk run (each its own transaction). */
+const BULK_CONCURRENCY = 6
+
 /** One member, all parts in one transaction. */
 export async function applyAdjustment(args: {
   userId: string
@@ -182,7 +191,7 @@ export async function applyAdjustment(args: {
         },
       })
       return { duplicate: false, parts }
-    })
+    }, ADJUST_TX_OPTIONS)
   } catch (e) {
     if (isUnique(e)) return { duplicate: true, parts: [] }
     if (e instanceof InsufficientPointsError) throw new AdjustmentError('The points balance is lower than that deduction.')
@@ -233,22 +242,29 @@ export async function applyBulkAdjustment(args: {
     failed: [],
   }
   if (args.dryRun) return out
-  for (const m of members) {
-    try {
-      const r = await applyAdjustment({
-        userId: m.userId,
-        adminId: args.adminId,
-        adminEmail: args.adminEmail,
-        key: `${args.key}:${m.userId}`,
-        input: args.input,
-        batchKey: args.key,
-        source: args.source,
-      })
-      if (r.duplicate) out.duplicates++
-      else out.applied++
-    } catch (e) {
-      out.failed.push({ email: m.user.email, error: e instanceof AdjustmentError ? e.message : 'Failed' })
-    }
+  // A few members at a time (each still its own transaction, keyed per
+  // member): one after another, 100 members took minutes and the request
+  // timed out half-way.
+  for (let i = 0; i < members.length; i += BULK_CONCURRENCY) {
+    await Promise.all(
+      members.slice(i, i + BULK_CONCURRENCY).map(async (m) => {
+        try {
+          const r = await applyAdjustment({
+            userId: m.userId,
+            adminId: args.adminId,
+            adminEmail: args.adminEmail,
+            key: `${args.key}:${m.userId}`,
+            input: args.input,
+            batchKey: args.key,
+            source: args.source,
+          })
+          if (r.duplicate) out.duplicates++
+          else out.applied++
+        } catch (e) {
+          out.failed.push({ email: m.user.email, error: e instanceof AdjustmentError ? e.message : 'Failed' })
+        }
+      }),
+    )
   }
   return out
 }

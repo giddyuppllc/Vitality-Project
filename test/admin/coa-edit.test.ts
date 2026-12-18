@@ -5,6 +5,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { POST } from '@/app/api/admin/coa/route'
 import { PATCH } from '@/app/api/admin/coa/[id]/route'
+import { COA_DIR } from '@/lib/coa-files'
 import { makeUser, params, setSession } from '../helpers'
 
 function form(method: 'POST' | 'PATCH', fields: Record<string, string>, file?: { name: string; body: string; type: string }) {
@@ -13,7 +14,7 @@ function form(method: 'POST' | 'PATCH', fields: Record<string, string>, file?: {
   if (file) fd.set('file', new File([file.body], file.name, { type: file.type }))
   return new NextRequest('http://localhost/api/admin/coa/x', { method, body: fd })
 }
-const onDisk = (url: string) => path.resolve(process.cwd(), 'public', url.replace(/^\//, ''))
+const onDisk = (url: string) => path.resolve(COA_DIR, url.replace(/^\/coa\//, ''))
 const exists = (p: string) => fs.access(p).then(() => true, () => false)
 
 describe('admin COA edit (phone management)', () => {

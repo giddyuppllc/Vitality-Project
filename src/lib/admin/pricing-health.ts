@@ -37,6 +37,51 @@ export const HEALTH_LABEL: Record<HealthKind, { title: string; help: string; sev
 const norm = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`
 
+const UNIT_MG: Record<string, number> = { mg: 1, g: 1000, mcg: 0.001, ug: 0.001, 'µg': 0.001, iu: NaN, ml: NaN }
+
+/**
+ * The strengths written in a size name or a CoA's strength field, as
+ * comparable amounts: "10 mg" → [10 mg]; "5 / 5 mg" → [5 mg, 5 mg];
+ * "2/5/10/20mg" → [2, 5, 10, 20 mg] (a unit after a list applies to every
+ * number before it); "1.5 g" → [1500 mg]. Units without a mg equivalent (IU,
+ * mL) are kept as text. A number with no unit anywhere has unit ''.
+ */
+export function parseStrengths(text: string | null | undefined): string[] {
+  const out: string[] = []
+  let pending: number[] = []
+  const flush = (unit: string) => {
+    for (const n of pending) {
+      const f = UNIT_MG[unit]
+      out.push(unit === '' ? `${n}` : Number.isNaN(f) ? `${n}${unit}` : `${Math.round(n * f * 1000) / 1000}mg`)
+    }
+    pending = []
+  }
+  for (const m of (text ?? '').toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*(mcg|µg|ug|mg|g|iu|ml)?(?![a-z])/g)) {
+    pending.push(Number(m[1]))
+    if (m[2]) flush(m[2])
+  }
+  flush('')
+  return out
+}
+
+/**
+ * Does a CoA (its strength text; null = covers every size) cover this size?
+ * Compared by parsed amounts, not text: "2/5/10/20mg" covers "10 mg",
+ * "5 / 5 mg" covers "5mg + 5mg". A size with no strength in its name
+ * ("Standard") is covered by any CoA for the product.
+ */
+export function coaCoversSize(coaVariant: string | null | undefined, sizeName: string): boolean {
+  if (coaVariant == null || coaVariant.trim() === '') return true
+  if (norm(coaVariant) === norm(sizeName)) return true
+  const size = parseStrengths(sizeName)
+  if (!size.length) return true
+  const cert = parseStrengths(coaVariant)
+  if (!cert.length) return false
+  const bare = (x: string) => x.replace(/[a-zµ]+$/, '')
+  // A unit-less number on either side matches on the number alone.
+  return size.every((a) => cert.some((b) => a === b || ((!/[a-zµ]$/.test(a) || !/[a-zµ]$/.test(b)) && bare(a) === bare(b))))
+}
+
 export async function loadPricingHealth(): Promise<HealthIssue[]> {
   const [products, coas] = await Promise.all([
     prisma.product.findMany({
@@ -91,7 +136,7 @@ export async function loadPricingHealth(): Promise<HealthIssue[]> {
         ].filter(Boolean)
         if (loss.length) add('below-cost', v.name, `${loss.join(', ')} below cost ${usd(cost)}.`, sheet)
       }
-      if (!isSupply && !certs.some((c) => c == null || norm(c) === norm(v.name))) {
+      if (!isSupply && !certs.some((c) => coaCoversSize(c, v.name))) {
         add('no-coa', v.name, 'Upload or link a CoA for this size.', `/admin/coa?q=${encodeURIComponent(p.name)}`)
       }
     }

@@ -11,6 +11,8 @@ import {
   type HygieneArticle,
 } from '@/lib/research-hygiene'
 import { cn } from '@/lib/utils'
+import type { Art } from '@/lib/vip/art'
+import { ArtHeader } from '@/components/vip/art-image'
 
 /**
  * Research hygiene pages, rendered on both hosts from one copy source
@@ -93,7 +95,7 @@ function CtaBlock({ site, cta }: { site: HygieneSite; cta: HygieneCta }) {
   )
 }
 
-export function HygieneHubView({ site, base, hubPath, homeName, cta }: { site: HygieneSite; base: string; hubPath: string; homeName: string; cta: HygieneCta }) {
+export function HygieneHubView({ site, base, hubPath, homeName, cta, banner }: { site: HygieneSite; base: string; hubPath: string; homeName: string; cta: HygieneCta; banner?: Art }) {
   const t = T[site]
   const listLd = {
     '@context': 'https://schema.org',
@@ -106,9 +108,19 @@ export function HygieneHubView({ site, base, hubPath, homeName, cta }: { site: H
   return (
     <div>
       <JsonLd data={[listLd, hygieneBreadcrumbJsonLd({ base, hubPath, homeName })]} />
-      <p className={t.kicker}>{HYGIENE_HUB.kicker}</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{HYGIENE_HUB.title}</h1>
-      <p className={cn('mt-3 text-lg leading-relaxed', t.muted)}>{HYGIENE_HUB.intro}</p>
+      {banner ? (
+        <ArtHeader art={banner} size="hero" data-testid="hygiene-banner">
+          <p className={t.kicker}>{HYGIENE_HUB.kicker}</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl [text-shadow:0_2px_18px_rgba(5,8,15,0.6)]">{HYGIENE_HUB.title}</h1>
+          <p className="mt-3 max-w-2xl text-lg leading-relaxed text-white/80">{HYGIENE_HUB.intro}</p>
+        </ArtHeader>
+      ) : (
+        <>
+          <p className={t.kicker}>{HYGIENE_HUB.kicker}</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{HYGIENE_HUB.title}</h1>
+          <p className={cn('mt-3 text-lg leading-relaxed', t.muted)}>{HYGIENE_HUB.intro}</p>
+        </>
+      )}
       <div className="mt-6"><RuoDisclaimer site={site} /></div>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {HYGIENE_ARTICLES.map((a) => {

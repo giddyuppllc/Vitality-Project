@@ -107,6 +107,10 @@ export default async function AccountMembershipPage() {
       {membership.status === 'ACTIVE' && (await vipDomainLive()) && (
         <Link
           href="/clubhouse"
+          // Never prefetch: /clubhouse mints a single-use SSO token and
+          // redirects cross-site, so a prefetch burned a token on every view
+          // (and the redirect to .vip failed CORS in the console).
+          prefetch={false}
           className="glass mb-6 flex items-center justify-between rounded-2xl border border-brand-500/30 bg-gradient-to-br from-brand-500/15 to-transparent p-5 transition-colors hover:border-brand-500/50"
         >
           <div className="flex items-center gap-3">

@@ -5,6 +5,10 @@ import { Plus, Trash2, Save, Loader2, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { parseMoneyToCents } from '@/lib/money'
+import { RestoreDraftBar, adminRequest, requestReauth, useDraft } from '@/components/admin/save-guard'
+
+/** Returned by a save whose session expired: the page opens the sign-in dialog. */
+export const SIZES_AUTH_LOST = '__auth_lost__'
 
 interface Variant {
   id: string
@@ -12,6 +16,7 @@ interface Variant {
   sku: string | null
   price: number // cents
   inventory: number
+  shipNote: string | null
 }
 
 interface Draft {
@@ -20,6 +25,7 @@ interface Draft {
   sku: string
   price: string // dollars
   inventory: string
+  shipNote: string
   /** What the server holds — the baseline for "changed" and the stale-form guard. */
   original: Variant | null
   saving: boolean
@@ -33,6 +39,7 @@ function toDraft(v: Variant): Draft {
     sku: v.sku ?? '',
     price: (v.price / 100).toFixed(2),
     inventory: String(v.inventory),
+    shipNote: v.shipNote ?? '',
     original: v,
     saving: false,
     saved: false,
@@ -40,15 +47,15 @@ function toDraft(v: Variant): Draft {
 }
 
 /** The fields of a row that differ from what the server holds. */
-function changes(d: Draft): Partial<Pick<Variant, 'name' | 'sku' | 'price' | 'inventory'>> | 'bad-price' | 'bad-stock' {
+function changes(d: Draft): Partial<Pick<Variant, 'name' | 'sku' | 'price' | 'inventory' | 'shipNote'>> | 'bad-price' | 'bad-stock' {
   const price = parseMoneyToCents(d.price)
   if (price === null || price <= 0) return 'bad-price'
   const inventory = d.inventory.trim() === '' ? 0 : Number(d.inventory)
   if (!Number.isInteger(inventory) || inventory < 0) return 'bad-stock'
-  const next = { name: d.name.trim(), sku: d.sku.trim() || null, price, inventory }
+  const next = { name: d.name.trim(), sku: d.sku.trim() || null, price, inventory, shipNote: d.shipNote.trim() || null }
   if (!d.original) return next
   const out: Record<string, unknown> = {}
-  for (const k of ['name', 'sku', 'price', 'inventory'] as const) if (next[k] !== d.original[k]) out[k] = next[k]
+  for (const k of ['name', 'sku', 'price', 'inventory', 'shipNote'] as const) if (next[k] !== (d.original[k] ?? null)) out[k] = next[k]
   return out
 }
 const isDirty = (d: Draft) => {
@@ -71,6 +78,7 @@ export function ProductVariantsEditor({
   onCountChange,
   onSaved,
   registerSaveAll,
+  onDirtyChange,
 }: {
   productId: string
   /** Lets the parent form show a read-only derived stock total. */
@@ -79,22 +87,50 @@ export function ProductVariantsEditor({
   onSaved?: () => void
   /** Gives the page a function that saves every changed row; resolves to an error message or null. */
   registerSaveAll?: (fn: () => Promise<string | null>) => void
+  /** How many sizes hold unsaved edits (the page's indicator + leave warning). */
+  onDirtyChange?: (n: number) => void
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ text: string; stale?: boolean } | null>(null)
   const draftsRef = useRef<Draft[]>([])
   draftsRef.current = drafts
+  const dirtyRows = drafts.filter(isDirty)
+  useEffect(() => {
+    onDirtyChange?.(dirtyRows.length)
+  }, [dirtyRows.length, onDirtyChange])
+  // Unsaved size edits survive a reload / crash / expired sign-in (with the
+  // values each row showed, so the stale-form check still applies).
+  type Kept = Pick<Draft, 'id' | 'name' | 'sku' | 'price' | 'inventory' | 'shipNote' | 'original'>
+  const kept: Kept[] = dirtyRows.map(({ id, name, sku, price, inventory, shipNote, original }) => ({ id, name, sku, price, inventory, shipNote, original }))
+  const draft = useDraft<Kept[]>(`product:${productId}:sizes`, kept, (k) => k.length === 0, !loading)
+  const restoreDraft = () => {
+    const k = draft.restore()
+    if (!k) return
+    setDrafts((ds) => {
+      const out = ds.map((d) => {
+        const r = k.find((x) => x.id && x.id === d.id)
+        return r ? { ...d, ...r, original: r.original ?? d.original, saving: false, saved: false } : d
+      })
+      for (const r of k) if (!r.id) out.push({ ...r, saving: false, saved: false })
+      return out
+    })
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/admin/products/${productId}/variants`, { cache: 'no-store' })
-      if (!res.ok) {
-        setError({ text: res.status === 401 ? 'Your admin session expired. Reload and sign in again.' : `Could not load sizes (${res.status}).` })
+      const r = await adminRequest<Variant[]>(`/api/admin/products/${productId}/variants`)
+      if (r.authLost) {
+        setError({ text: 'Your admin sign-in expired — sign in again to load the sizes.' })
+        requestReauth(() => load())
         return
       }
-      const data: Variant[] = await res.json()
+      if (!r.ok || !Array.isArray(r.data)) {
+        setError({ text: r.data.error ?? `Could not load sizes (${r.status}).` })
+        return
+      }
+      const data: Variant[] = r.data
       setDrafts(data.map(toDraft))
       onCountChange?.(data.length)
     } finally {
@@ -136,19 +172,19 @@ export function ProductVariantsEditor({
     setRow(d.id, idx, (r) => ({ ...r, saving: true }))
     try {
       const expected = d.original ? Object.fromEntries(Object.keys(c).map((k) => [k, d.original![k as keyof Variant]])) : undefined
-      const res = await fetch(d.id ? `/api/admin/products/${productId}/variants/${d.id}` : `/api/admin/products/${productId}/variants`, {
+      const res = await adminRequest<Variant>(d.id ? `/api/admin/products/${productId}/variants/${d.id}` : `/api/admin/products/${productId}/variants`, {
         method: d.id ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(d.id ? { ...c, expected } : c),
       })
       if (!res.ok) {
-        const msg = await explain(res, d.id ? `Saving ${label}` : `Adding ${label}`)
-        if (res.status === 409) setError({ text: msg, stale: true })
         setRow(d.id, idx, (r) => ({ ...r, saving: false }))
+        if (res.authLost) return SIZES_AUTH_LOST
+        const msg = `${d.id ? `Saving ${label}` : `Adding ${label}`} failed — ${res.data.error ?? `error ${res.status}`}`
+        if (res.status === 409) setError({ text: msg, stale: true })
         return msg
       }
       // Show exactly what the server stored.
-      const v: Variant = await res.json()
+      const v: Variant = res.data
       setRow(d.id, idx, () => ({ ...toDraft(v), saved: true }))
       if (!d.id) onCountChange?.(draftsRef.current.length)
       onSaved?.()
@@ -166,6 +202,7 @@ export function ProductVariantsEditor({
       const e = await saveRow(i)
       if (e) errors.push(e)
     }
+    if (errors.includes(SIZES_AUTH_LOST)) return SIZES_AUTH_LOST
     return errors.length ? errors.join(' ') : null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId])
@@ -177,7 +214,10 @@ export function ProductVariantsEditor({
   const onSaveClick = async (idx: number) => {
     setError(null)
     const e = await saveRow(idx)
-    if (e) setError((cur) => cur ?? { text: e })
+    if (e === SIZES_AUTH_LOST) {
+      setError({ text: 'Not saved — your sign-in expired. Your edit is kept; sign in again to retry.' })
+      requestReauth(() => onSaveClick(idx))
+    } else if (e) setError((cur) => cur ?? { text: e })
   }
 
   const removeRow = async (idx: number) => {
@@ -197,7 +237,7 @@ export function ProductVariantsEditor({
 
   const addRow = () => {
     if (drafts.some((d) => !d.id)) return
-    setDrafts((ds) => [...ds, { id: null, name: '', sku: '', price: '', inventory: '0', original: null, saving: false, saved: false }])
+    setDrafts((ds) => [...ds, { id: null, name: '', sku: '', price: '', inventory: '0', shipNote: '', original: null, saving: false, saved: false }])
   }
 
   if (loading)
@@ -209,6 +249,7 @@ export function ProductVariantsEditor({
 
   return (
     <div className="space-y-3">
+      {draft.pending && <RestoreDraftBar savedAt={draft.pending.savedAt} what="size edits" onRestore={restoreDraft} onDiscard={draft.discard} />}
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
           <span className="flex-1">{error.text}</span>
@@ -245,6 +286,9 @@ export function ProductVariantsEditor({
                 </div>
                 <div className="sm:col-span-2">
                   <Input label="Stock" inputMode="numeric" value={d.inventory} onChange={(e) => update(i, { inventory: e.target.value })} />
+                </div>
+                <div className="col-span-2 sm:col-span-12 order-last">
+                  <Input label="Shipping note (optional)" value={d.shipNote} onChange={(e) => update(i, { shipNote: e.target.value })} placeholder="e.g. Ships in 3–4 weeks — shown to shoppers when this size is picked" />
                 </div>
                 <div className="sm:col-span-2 flex gap-1 justify-end items-center min-h-[42px]">
                   {d.saved && !dirty && <span className="text-emerald-300 inline-flex items-center" role="status" title="Saved"><Check className="w-4 h-4" /><span className="sr-only">Saved</span></span>}

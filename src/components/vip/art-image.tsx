@@ -10,6 +10,9 @@ import { cn } from '@/lib/utils'
  * under the area where copy goes.
  */
 
+/** Blur-up only when the import carries its tiny preview (a plain path, as under test, has none). */
+const blur = (art: Art) => (typeof art.src === 'object' && art.src.blurDataURL ? 'blur' : 'empty')
+
 /** `sizes` for a banner in the club shell's content column (max-w-7xl less the 15rem sidebar). */
 export const BANNER_SIZES = '(min-width: 1024px) 960px, 100vw'
 
@@ -56,7 +59,7 @@ export function ArtHeader({
             fill
             preload={preload}
             sizes={sizes}
-            placeholder="blur"
+            placeholder={blur(art)}
             className="vip-kenburns-slow object-cover object-[70%_35%]"
           />
         </div>
@@ -101,7 +104,7 @@ export function ArtCover({
         alt={describe ? art.alt : ''}
         fill
         sizes={sizes}
-        placeholder="blur"
+        placeholder={blur(art)}
         className="object-cover object-[center_30%] transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-[#0f1729]/25 to-transparent" aria-hidden="true" />
@@ -124,7 +127,7 @@ export function ArtThumb({
 }) {
   return (
     <span className={cn('relative block shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#0b1220]', className)}>
-      <Image src={art.src} alt={describe ? art.alt : ''} fill sizes={sizes} placeholder="blur" className="object-cover" />
+      <Image src={art.src} alt={describe ? art.alt : ''} fill sizes={sizes} placeholder={blur(art)} className="object-cover" />
     </span>
   )
 }
@@ -137,7 +140,7 @@ export function ArtThumb({
 export function ArtTop({ art, className }: { art: Art; className?: string }) {
   return (
     <div className={cn('relative h-44 w-full bg-[#0b1220] sm:h-56', className)}>
-      <Image src={art.src} alt={art.alt} fill preload sizes="(min-width: 768px) 768px, 100vw" placeholder="blur" className="object-cover" />
+      <Image src={art.src} alt={art.alt} fill preload sizes="(min-width: 768px) 768px, 100vw" placeholder={blur(art)} className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-[#0f1729]/20 to-transparent" aria-hidden="true" />
     </div>
   )

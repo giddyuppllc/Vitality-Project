@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { logAudit } from '@/lib/audit'
-import { PricingError, applyPricing, loadPricingRows, pricingPatchSchema } from '@/lib/admin/pricing-grid'
+import { PricingError, PricingPartialError, applyPricing, loadPricingRows, pricingPatchSchema } from '@/lib/admin/pricing-grid'
 import { pricingCsv } from '@/lib/admin/pricing-csv'
 
 export const dynamic = 'force-dynamic'
@@ -56,6 +56,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json(result)
   } catch (err) {
     if (err instanceof PricingError) return NextResponse.json({ error: err.message }, { status: 400 })
+    if (err instanceof PricingPartialError) return NextResponse.json({ error: err.message, partial: true, ...err.partial }, { status: 500 })
     throw err
   }
 }

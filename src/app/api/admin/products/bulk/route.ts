@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
-import { setProductStatus } from '@/lib/products'
+import { setProductStatuses } from '@/lib/products'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
 import type { ProductStatus } from '@prisma/client'
 import { z } from 'zod'
@@ -41,33 +41,15 @@ export async function POST(req: NextRequest) {
             { status: 400 },
           )
         }
-        // One status change per id, each writing its own AuditLog row +
-        // AdminNotification (when ACTIVE → hidden). Sequential rather than
-        // updateMany so each change is individually auditable.
-        let changed = 0
-        for (const id of ids) {
-          const r = await setProductStatus(id, status, {
-            userId: session.user.id,
-            userEmail: session.user.email,
-            source: `admin/products bulk.status`,
-          })
-          if (r.changed) changed++
-        }
-        result = { count: changed }
+        // Every product gets its own AuditLog row (+ AdminNotification when
+        // ACTIVE → hidden), written in a few batched statements rather than
+        // ~4 sequential queries per product (lib/products setProductStatuses).
+        result = { count: (await setProductStatuses(ids, status, { userId: session.user.id, userEmail: session.user.email, source: `admin/products bulk.status` })).changed }
         break
       }
       case 'delete': {
         // Soft-delete = bulk archive, same path as status change above.
-        let changed = 0
-        for (const id of ids) {
-          const r = await setProductStatus(id, 'ARCHIVED', {
-            userId: session.user.id,
-            userEmail: session.user.email,
-            source: `admin/products bulk.delete (soft-delete)`,
-          })
-          if (r.changed) changed++
-        }
-        result = { count: changed }
+        result = { count: (await setProductStatuses(ids, 'ARCHIVED', { userId: session.user.id, userEmail: session.user.email, source: `admin/products bulk.delete (soft-delete)` })).changed }
         break
       }
       case 'feature':

@@ -7,6 +7,7 @@ import { EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
 import { Pill } from '@/components/vip/academy-ui'
 import { cn } from '@/lib/utils'
 import { art } from '@/lib/vip/art'
+import { ResearchDisclaimer } from '@/components/vip/peptides/research-disclaimer'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Library' }
@@ -35,6 +36,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader art={art('hdr-library')} title="Library" intro="Guides, PDFs, research-literacy explainers and every recorded session — searchable, in one place." />
+      <ResearchDisclaimer className="mb-5" />
 
       <form action="/library" method="get" role="search" className="mb-4">
         {category && <input type="hidden" name="c" value={category} />}

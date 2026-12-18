@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 
 /**
@@ -32,6 +33,8 @@ export interface PriceChange {
   field: PriceField | string
   from: number | string | null
   to: number | string | null
+  /** Overrides the batch's source for this row (e.g. 'derived from sizes'). */
+  source?: string
 }
 
 export interface Actor {
@@ -50,9 +53,35 @@ export async function recordPriceChanges(db: Db, changes: PriceChange[], actor: 
       action: 'price.change',
       entityType: 'Product',
       entityId: c.productId,
-      metadata: JSON.stringify({ variantId: c.variantId, field: c.field, from: c.from, to: c.to, source }),
+      metadata: JSON.stringify({ variantId: c.variantId, field: c.field, from: c.from, to: c.to, source: c.source ?? source }),
     })),
   })
+}
+
+/** THE rule: a sized product's price is its cheapest sellable size (null: leave it). */
+export function derivedProductPrice(sizePrices: number[]): number | null {
+  const sellable = sizePrices.filter((x) => x > 0)
+  return sellable.length ? Math.min(...sellable) : null
+}
+
+/**
+ * For batched admin saves (one Prisma `$transaction([...])`): the derived
+ * Product.price write as an unexecuted Prisma op, plus its history row — or
+ * null when the price does not move. `sizePrices` = every size's price AFTER
+ * the save. Same rule as syncProductPrice.
+ */
+export function productPriceSyncOp(productId: string, currentPrice: number, sizePrices: number[]) {
+  const to = derivedProductPrice(sizePrices)
+  if (to == null || to === currentPrice) return null
+  const change: PriceChange = { productId, variantId: null, field: 'price', from: currentPrice, to, source: 'derived from sizes' }
+  return { change, op: prisma.product.update({ where: { id: productId }, data: { price: to }, select: { id: true } }) }
+}
+
+/** Write already-derived Product.price values for many products in ONE statement (pricing sheet). */
+export async function writeDerivedPrices(db: Db, changes: PriceChange[]): Promise<void> {
+  if (!changes.length) return
+  const values = Prisma.join(changes.map((c) => Prisma.sql`(${c.productId}::text, ${c.to as number}::int)`))
+  await db.$executeRaw`UPDATE products AS p SET price = d.price, "updatedAt" = now() FROM (VALUES ${values}) AS d(id, price) WHERE p.id = d.id`
 }
 
 /**
@@ -62,11 +91,9 @@ export async function recordPriceChanges(db: Db, changes: PriceChange[], actor: 
  */
 export async function syncProductPrice(productId: string, db: Db = prisma, actor: Actor = {}): Promise<PriceChange | null> {
   const p = await db.product.findUnique({ where: { id: productId }, select: { price: true, variants: { select: { price: true } } } })
-  if (!p || p.variants.length === 0) return null
-  const sellable = p.variants.map((v) => v.price).filter((x) => x > 0)
-  if (!sellable.length) return null
-  const cheapest = Math.min(...sellable)
-  if (cheapest === p.price) return null
+  if (!p) return null
+  const cheapest = derivedProductPrice(p.variants.map((v) => v.price))
+  if (cheapest == null || cheapest === p.price) return null
   await db.product.update({ where: { id: productId }, data: { price: cheapest } })
   const change: PriceChange = { productId, variantId: null, field: 'price', from: p.price, to: cheapest }
   await recordPriceChanges(db, [change], actor, 'derived from sizes')

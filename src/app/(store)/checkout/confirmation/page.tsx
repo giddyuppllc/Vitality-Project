@@ -63,8 +63,11 @@ export default async function ConfirmationPage({ searchParams }: Props) {
 
   const resolvedOrderNumber = order?.orderNumber ?? orderNumber ?? null
   const itemCount = order?.items.reduce((n, it) => n + it.quantity, 0) ?? 0
+  // A $0 order (member credit covered it all) never has anything to Zelle,
+  // whatever its payment state says.
   const isZellePending =
-    order?.paymentMethod === 'zelle' && order.paymentStatus !== 'PAID'
+    order?.paymentMethod === 'zelle' && order.paymentStatus !== 'PAID' && order.total > 0
+  const isMemberCredit = !!order && (order.paymentMethod === 'member-credit' || order.total <= 0)
 
   const zelle = isZellePending ? await getZelleIdentity() : null
 
@@ -88,7 +91,7 @@ export default async function ConfirmationPage({ searchParams }: Props) {
           zelleIdentity={zelle!}
         />
       ) : (
-        <PaidView orderNumber={resolvedOrderNumber} />
+        <PaidView orderNumber={resolvedOrderNumber} memberCredit={isMemberCredit} />
       )}
     </div>
   )
@@ -201,16 +204,18 @@ function ZellePendingView({
   )
 }
 
-function PaidView({ orderNumber }: { orderNumber: string | null }) {
+function PaidView({ orderNumber, memberCredit = false }: { orderNumber: string | null; memberCredit?: boolean }) {
   return (
     <>
       <div className="w-20 h-20 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto mb-6">
         <CheckCircle className="w-10 h-10 text-emerald-400" />
       </div>
 
-      <h1 className="text-3xl font-bold mb-2">Payment Successful!</h1>
+      <h1 className="text-3xl font-bold mb-2">{memberCredit ? 'Order confirmed!' : 'Payment Successful!'}</h1>
       <p className="text-white/50 mb-2">
-        Your order has been confirmed and is being processed.
+        {memberCredit
+          ? 'Covered by your member credit — nothing to pay. Your order is confirmed and being prepared.'
+          : 'Your order has been confirmed and is being processed.'}
       </p>
       <div className="inline-block bg-dark-700 rounded-xl px-5 py-2 font-mono font-bold text-brand-400 text-lg mb-10">
         {orderNumber ?? 'Order not found — please check your email'}

@@ -8,6 +8,7 @@ import { sellableVariants } from '@/lib/display-price'
 import { shopperUnitPrice } from '@/lib/member-price'
 import { useMemberPricing } from '@/components/store/member-pricing'
 import { formatPrice } from '@/lib/utils'
+import { useSelectedSize } from '@/components/store/selected-size'
 
 interface Variant {
   id: string
@@ -15,6 +16,12 @@ interface Variant {
   price: number
   inventory: number
   memberPrice?: number | null
+  /** This size's own SKU (shown when picked). */
+  sku?: string | null
+  /** Admin-set shipping note for this size, e.g. a lead time. */
+  shipNote?: string | null
+  /** This size's own photo, when it has one (the cart line shows it). */
+  image?: string | null
 }
 
 interface Props {
@@ -41,9 +48,13 @@ export function AddToCartButton({ product }: Props) {
   const hasVariants = variants.length > 0
   const unsellable =
     (product.variants?.length ?? 0) > 0 ? !hasVariants : !(product.price > 0)
-  const [variantId, setVariantId] = useState<string | null>(
+  // On a product page the photo follows the picked size (shared state).
+  const shared = useSelectedSize()
+  const [localVariantId, setLocalVariantId] = useState<string | null>(
     hasVariants ? variants[0].id : null,
   )
+  const variantId = shared ? (shared.variantId ?? (hasVariants ? variants[0].id : null)) : localVariantId
+  const setVariantId = shared ? shared.setVariantId : setLocalVariantId
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState(false)
 
@@ -72,7 +83,7 @@ export function AddToCartButton({ product }: Props) {
       productId: product.id,
       variantId: selectedVariant?.id,
       name: product.name + (selectedVariant ? ` — ${selectedVariant.name}` : ''),
-      image: product.image,
+      image: selectedVariant?.image ?? product.image,
       slug: product.slug,
       quantity: qty,
     })
@@ -100,10 +111,10 @@ export function AddToCartButton({ product }: Props) {
                   type="button"
                   onClick={() => setVariantId(v.id)}
                   aria-pressed={v.id === variantId}
-                  className={`rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${
+                  className={`rounded-lg border px-3 py-2.5 text-left text-sm transition-all duration-200 active:scale-[0.98] ${
                     v.id === variantId
-                      ? 'border-brand bg-brand/10 text-white'
-                      : 'border-white/10 bg-white/[0.02] text-white/70 hover:border-white/25 hover:text-white'
+                      ? 'border-brand-400 bg-brand-500/15 text-white shadow-[0_0_18px_-6px_rgba(99,102,241,0.9)]'
+                      : 'border-white/10 bg-white/[0.02] text-white/70 hover:border-white/25 hover:text-white hover:-translate-y-px'
                   }`}
                   data-testid={`variant-${v.id}`}
                 >
@@ -135,6 +146,16 @@ export function AddToCartButton({ product }: Props) {
             })}
           </div>
         </div>
+      )}
+
+      {selectedVariant?.shipNote && (
+        <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-200/90" data-testid="size-ship-note">
+          {selectedVariant.name !== 'Standard' && <strong className="text-amber-200">{selectedVariant.name}: </strong>}
+          {selectedVariant.shipNote}
+        </p>
+      )}
+      {selectedVariant?.sku && (
+        <p className="text-white/40 text-xs" data-testid="size-sku">SKU: {selectedVariant.sku}</p>
       )}
 
       <div className="flex items-center gap-3">

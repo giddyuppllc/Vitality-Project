@@ -73,3 +73,31 @@ export function belowRetail(retailCents: number, pctBelow: number, rounding: Rou
   if (!(retailCents > 0)) return 0
   return roundRetail(retailCents * (1 - pctBelow / 100), rounding)
 }
+
+/**
+ * The next price with the chosen ending strictly above (dir 1) or below
+ * (dir −1) `cents`: '99' → the next $X.99, '00' → the next whole dollar,
+ * 'none' → the next cent. Null when there is none below.
+ */
+export function nextRoundingPoint(cents: number, dir: 1 | -1, rounding: Rounding): number | null {
+  let out: number
+  if (rounding === 'none') out = cents + dir
+  else if (rounding === '99') out = dir === 1 ? (Math.floor((cents + 1) / 100) + 1) * 100 - 1 : (Math.ceil((cents + 1) / 100) - 1) * 100 - 1
+  else out = dir === 1 ? (Math.floor(cents / 100) + 1) * 100 : (Math.ceil(cents / 100) - 1) * 100
+  return out > 0 ? out : null
+}
+
+/**
+ * The sheet's ▲/▼ markup buttons: step the markup 1% (5% with shift) and
+ * recompute the price from cost with the chosen ending — but ▲ ALWAYS raises
+ * the price and ▼ ALWAYS lowers it. When the ending would land on or past the
+ * current price (e.g. ▲ from $95.00 with .99 endings giving $94.99), move to
+ * the next ending in that direction instead. Null = nothing lower is possible.
+ */
+export function stepPrice(priceCents: number | null, costCents: number, dir: 1 | -1, big: boolean, rounding: Rounding): number | null {
+  const m = stepMarkup(markupOf(priceCents, costCents), dir, big)
+  const target = priceFromMarkup(costCents, m, rounding)
+  if (priceCents == null || priceCents <= 0) return target > 0 ? target : null
+  if (target > 0 && (dir === 1 ? target > priceCents : target < priceCents)) return target
+  return nextRoundingPoint(priceCents, dir, rounding)
+}

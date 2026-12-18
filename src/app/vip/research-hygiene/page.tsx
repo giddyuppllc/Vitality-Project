@@ -4,6 +4,7 @@ import { HygieneHubView } from '@/components/research-hygiene/views'
 import { HYGIENE_HUB } from '@/lib/research-hygiene'
 import { VIP_HYGIENE_CTA, vipHygieneMetadata } from './shared'
 import { vipUrl } from '@/lib/vip/links'
+import { art } from '@/lib/vip/art'
 
 export const metadata: Metadata = vipHygieneMetadata({ title: HYGIENE_HUB.seoTitle, description: HYGIENE_HUB.description, path: HYGIENE_HUB.path })
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = vipHygieneMetadata({ title: HYGIENE_HUB.seoTit
 export default function VipResearchHygieneHub() {
   return (
     <PublicPage>
-      <HygieneHubView site="vip" base={vipUrl('')} hubPath={HYGIENE_HUB.path} homeName="Clubhouse" cta={VIP_HYGIENE_CTA} />
+      <HygieneHubView site="vip" base={vipUrl('')} hubPath={HYGIENE_HUB.path} homeName="Clubhouse" cta={VIP_HYGIENE_CTA} banner={art('hdr-library')} />
     </PublicPage>
   )
 }

@@ -15,6 +15,7 @@ const schema = z.object({
   sku: z.string().optional().nullable(),
   price: z.number().int().min(1, 'The price must be above $0'),
   inventory: z.number().int().min(0).default(0),
+  shipNote: z.string().max(200).nullable().optional(),
 })
 
 async function guard() {
@@ -58,6 +59,7 @@ export async function POST(
           sku: data.sku || undefined,
           price: data.price,
           inventory: data.inventory,
+          shipNote: data.shipNote?.trim() || null,
         },
       })
       await recordPriceChanges(tx, [{ productId: id, variantId: v.id, field: 'price', from: null, to: v.price }], actor, 'admin/products size added')

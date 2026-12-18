@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { confirmOrderPayment } from '@/lib/order-payment'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -420,7 +421,9 @@ export async function POST(req: NextRequest) {
         total,
         // Canonical upper-case form, so uses-per-customer counts every use.
         discountCode: normalizeDiscountCode(data.discountCode),
-        paymentMethod: 'zelle',
+        // A $0 order (fully covered by member credits) has nothing to Zelle:
+        // it is paid by member credit and confirmed right below.
+        paymentMethod: total <= 0 ? 'member-credit' : 'zelle',
         paymentStatus: 'UNPAID',
         status: 'PENDING',
         organizationId,
@@ -504,6 +507,24 @@ export async function POST(req: NextRequest) {
     // Credits/membership can take the total to $0 — there's nothing to Zelle,
     // so send a plain order confirmation instead of payment instructions.
     const isFree = total <= 0
+    // …and it is PAID now: the same pipeline an admin's "mark paid" runs
+    // (fulfilment routing, stock, points as earned on $0, the ship alert).
+    // It used to sit UNPAID looking like an unpaid Zelle order until someone
+    // marked a $0 order paid by hand. The customer gets the order
+    // confirmation below rather than a "payment received" email.
+    let paid = false
+    if (isFree) {
+      const r = await confirmOrderPayment(order.id, {
+        actor: null,
+        paymentId: `member_credit_${order.orderNumber}`,
+        source: 'checkout: $0 member credit',
+        customerEmail: false,
+      }).catch((err) => {
+        console.error('[checkout-zelle] $0 order payment confirm failed:', err)
+        return null
+      })
+      paid = !!r?.ok
+    }
 
     const lineItems = orderItems.map((it) => ({
       name: it.name,
@@ -551,7 +572,8 @@ export async function POST(req: NextRequest) {
           })
         }
 
-        await notifyAdmin({
+        // A paid $0 order already sent the admin its "Paid — ship" alert.
+        if (!(isFree && paid)) await notifyAdmin({
           key: 'admin.order_new',
           dedupeKey: order.id,
           inapp: {
@@ -586,7 +608,9 @@ export async function POST(req: NextRequest) {
         // free member orders just need shipping.
         void sendOwnerSms(
           isFree
-            ? `Vitality: free member order ${order.orderNumber} from ${customerName} ($0 — covered by credits). Mark paid in admin to release shipping.`
+            ? paid
+              ? `Vitality: free member order ${order.orderNumber} from ${customerName} ($0 — covered by member credit, marked paid). Ready to ship.`
+              : `Vitality: free member order ${order.orderNumber} from ${customerName} ($0 — covered by credits). Mark paid in admin to release shipping.`
             : `Vitality: new Zelle order ${order.orderNumber} — ${formatPrice(total)} from ${customerName}. Awaiting payment; mark paid in admin when funds land.`,
         )
       } catch (err) {
@@ -602,8 +626,8 @@ export async function POST(req: NextRequest) {
       tax: taxAmount,
       storeCreditUsed: creditToUse,
       zelleEmail: zelleConfig.email,
-      paymentMethod: 'zelle',
-      paymentStatus: 'UNPAID',
+      paymentMethod: isFree ? 'member-credit' : 'zelle',
+      paymentStatus: paid ? 'PAID' : 'UNPAID',
     })
   } catch (error) {
     console.error('[checkout-zelle] error:', error)

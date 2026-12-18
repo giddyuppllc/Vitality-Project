@@ -12,6 +12,43 @@ interface ChangedBy {
   source?: string
 }
 
+/** The AuditLog row every status change writes (shared with batched admin saves). */
+export function productStatusAuditRow(
+  existing: { id: string; slug: string; name: string; status: ProductStatus },
+  newStatus: ProductStatus,
+  by: ChangedBy = {},
+) {
+  return {
+    userId: by.userId ?? undefined,
+    userEmail: by.userEmail ?? undefined,
+    action: 'product.status',
+    entityType: 'Product',
+    entityId: existing.id,
+    metadata: JSON.stringify({ from: existing.status, to: newStatus, slug: existing.slug, name: existing.name, source: by.source ?? 'admin' }),
+  }
+}
+
+/** ACTIVE → hidden on a storefront product: tell the admins (see setProductStatus). */
+export async function notifyIfHidden(
+  existing: { id: string; slug: string; name: string; status: ProductStatus },
+  newStatus: ProductStatus,
+  by: ChangedBy = {},
+): Promise<void> {
+  if (existing.status !== 'ACTIVE' || newStatus === 'ACTIVE' || existing.slug.startsWith('vitality-')) return
+  await createAdminNotification({
+    type: 'SYSTEM',
+    title: `Product hidden from storefront: ${existing.name}`,
+    body:
+      `${existing.name} (slug "${existing.slug}") changed from ${existing.status} to ${newStatus}` +
+      (by.source ? ` via ${by.source}` : '') +
+      (by.userEmail ? ` by ${by.userEmail}` : '') +
+      '. The product no longer appears in /products. Revert from /admin/products if unintended.',
+    link: `/admin/products`,
+    entityType: 'Product',
+    entityId: existing.id,
+  })
+}
+
 /**
  * Single source of truth for Product.status changes.
  *
@@ -77,27 +114,57 @@ export async function setProductStatus(
   )
 
   // Surface ACTIVE → non-ACTIVE changes as an admin notification — those
-  // are the silent ones that hide products from the storefront. Anything
-  // going ACTIVE doesn't need a notification (it's the safe direction).
-  // Internal placeholder products (slug starts with 'vitality-') are
-  // excluded from notifications since their status changes are routine.
-  const wasVisible = existing.status === 'ACTIVE'
-  const becomesHidden = newStatus !== 'ACTIVE'
-  const isInternal = existing.slug.startsWith('vitality-')
-  if (wasVisible && becomesHidden && !isInternal) {
-    await createAdminNotification({
-      type: 'SYSTEM',
-      title: `Product hidden from storefront: ${existing.name}`,
-      body:
-        `${existing.name} (slug "${existing.slug}") changed from ${existing.status} to ${newStatus}` +
-        (by.source ? ` via ${by.source}` : '') +
-        (by.userEmail ? ` by ${by.userEmail}` : '') +
-        '. The product no longer appears in /products. Revert from /admin/products if unintended.',
-      link: `/admin/products`,
-      entityType: 'Product',
-      entityId: productId,
-    })
-  }
+  // are the silent ones that hide products from the storefront. Internal
+  // placeholder products (slug starts with 'vitality-') are excluded.
+  await notifyIfHidden(existing, newStatus, by)
 
   return { id: updated.id, status: updated.status, changed: true }
+}
+
+/**
+ * setProductStatus for many products in a fixed number of round trips (one
+ * read, one update, one audit insert, one notification insert) — the admin
+ * bulk actions used to run ~4 queries per product one after another. Same
+ * audit row and ACTIVE → hidden notification per product as the single path.
+ */
+export async function setProductStatuses(
+  productIds: string[],
+  newStatus: ProductStatus,
+  by: ChangedBy = {},
+): Promise<{ changed: number }> {
+  const existing = await prisma.product.findMany({
+    where: { id: { in: [...new Set(productIds)] } },
+    select: { id: true, slug: true, name: true, status: true },
+  })
+  const moving = existing.filter((p) => p.status !== newStatus)
+  if (!moving.length) return { changed: 0 }
+  const hidden = moving.filter((p) => p.status === 'ACTIVE' && newStatus !== 'ACTIVE' && !p.slug.startsWith('vitality-'))
+  await prisma.$transaction([
+    prisma.product.updateMany({ where: { id: { in: moving.map((p) => p.id) } }, data: { status: newStatus } }),
+    prisma.auditLog.createMany({ data: moving.map((p) => productStatusAuditRow(p, newStatus, by)) }),
+    ...(hidden.length
+      ? [
+          prisma.adminNotification.createMany({
+            data: hidden.map((p) => ({
+              type: 'SYSTEM' as const,
+              title: `Product hidden from storefront: ${p.name}`,
+              body:
+                `${p.name} (slug "${p.slug}") changed from ${p.status} to ${newStatus}` +
+                (by.source ? ` via ${by.source}` : '') +
+                (by.userEmail ? ` by ${by.userEmail}` : '') +
+                '. The product no longer appears in /products. Revert from /admin/products if unintended.',
+              link: '/admin/products',
+              entityType: 'Product',
+              entityId: p.id,
+              readBy: [],
+            })),
+          }),
+        ]
+      : []),
+  ])
+  revalidateCatalog()
+  for (const p of moving) {
+    void purgeProductCache({ slug: p.slug }).catch((err) => console.error('[setProductStatuses] cloudflare purge failed:', err))
+  }
+  return { changed: moving.length }
 }
