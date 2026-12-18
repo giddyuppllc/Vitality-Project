@@ -5,6 +5,7 @@ import { requireVipPage } from '@/lib/vip/page-gate'
 import { listMembers } from '@/lib/vip/members'
 import { blockedIdSet } from '@/lib/vip/blocks'
 import { Avatar, EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
+import { art } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Members' }
@@ -16,7 +17,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Members">
+      <PageHeader art={art('hdr-members')} title="Members">
         <span className="text-sm text-white/50">{members.length} shown</span>
       </PageHeader>
       <form action="/members" method="get" role="search" className="mb-5">

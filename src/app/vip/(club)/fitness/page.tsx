@@ -15,6 +15,7 @@ import { LockedNotice, SectionTitle, WellnessNote } from '@/components/vip/fitne
 import { ProgramAction, StartWorkoutButton } from '@/components/vip/fitness/actions'
 import { prValue } from '@/lib/vip/fitness/format'
 import { Stat } from '@/components/vip/fitness/charts'
+import { art } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Fitness' }
@@ -39,7 +40,7 @@ export default async function FitnessTodayPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={FIT_COPY.hub.title} intro={FIT_COPY.hub.intro} />
+      <PageHeader art={art('hdr-fitness')} title={FIT_COPY.hub.title} intro={FIT_COPY.hub.intro} />
       <FitnessTabs />
 
       {open && (

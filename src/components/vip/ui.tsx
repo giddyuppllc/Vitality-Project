@@ -1,7 +1,10 @@
 import type { MembershipTier } from '@prisma/client'
 import { cn } from '@/lib/utils'
 import { TIER_BENEFITS } from '@/lib/membership-tiers'
+import Image from 'next/image'
+import type { Art } from '@/lib/vip/art'
 import { VipLogo } from './brand/vip-logo'
+import { ArtHeader } from './art-image'
 
 /**
  * Small presentational pieces shared by the clubhouse pages (server-safe).
@@ -69,25 +72,37 @@ export function Avatar({
   )
 }
 
-export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
+export function EmptyState({ title, children, art }: { title: string; children?: React.ReactNode; art?: Art }) {
   return (
-    <div className="vip-surface px-6 py-10 text-center">
+    <div className={cn('vip-surface px-6 py-10 text-center', art && 'relative isolate overflow-hidden py-14')}>
+      {art && (
+        <div className="absolute inset-0 -z-10" aria-hidden="true">
+          <Image src={art.src} alt="" fill sizes="(min-width: 1024px) 960px, 100vw" placeholder="blur" className="object-cover opacity-30" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(15,23,41,0.92),rgba(15,23,41,0.55))]" />
+        </div>
+      )}
       <p className="font-semibold text-white/90">{title}</p>
-      {children && <div className="mt-2 text-sm text-white/55">{children}</div>}
+      {children && <div className={cn('mt-2 text-sm', art ? 'text-white/70' : 'text-white/55')}>{children}</div>}
     </div>
   )
 }
 
-export function PageHeader({ title, intro, children }: { title: string; intro?: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-5">
+/**
+ * Page title + intro. With `art`, the header becomes a picture banner
+ * (ArtHeader): short on phones, taller from `sm`, text always on an ink wash.
+ */
+export function PageHeader({ title, intro, children, art }: { title: string; intro?: string; children?: React.ReactNode; art?: Art }) {
+  const inner = (
+    <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{title}</h1>
+        <h1 className={cn('text-2xl font-bold tracking-tight sm:text-[28px]', art && 'sm:text-[32px] [text-shadow:0_2px_18px_rgba(5,8,15,0.6)]')}>{title}</h1>
         {children}
       </div>
-      {intro && <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-white/60">{intro}</p>}
-    </div>
+      {intro && <p className={cn('mt-1.5 max-w-2xl text-[15px] leading-relaxed', art ? 'text-white/75' : 'text-white/60')}>{intro}</p>}
+    </>
   )
+  if (art) return <ArtHeader art={art} data-testid="page-banner">{inner}</ArtHeader>
+  return <div className="mb-5">{inner}</div>
 }
 
 export function timeAgo(iso: string | Date, now = Date.now()): string {
