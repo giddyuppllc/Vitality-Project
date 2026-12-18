@@ -1107,6 +1107,16 @@ enum NotificationType {
   FULFILLMENT_DELAYED
   SUPPORT_TICKET_NEW
   SYSTEM
+  PAYMENT_RECEIVED
+  ORDER_STUCK
+  ORDER_CANCELLED
+  OUT_OF_STOCK
+  WHOLESALE
+  PAYLINK_REQUESTED
+  AFFILIATE
+  REVIEW_NEW
+  MEMBERSHIP
+  EMAIL_FAILED
 }
 
 // ─── Wishlist (server-persisted) ─────────────────────────────────────────────
@@ -1410,6 +1420,9 @@ model CommunicationPreference {
   marketingEmail     Boolean  @default(true)
   sms                Boolean  @default(false)
   phoneContact       Boolean  @default(true)
+  /// Optional email categories the customer switched off (lib/notify/catalog
+  /// CUSTOMER_PREF_CATEGORIES). Transactional email ignores this.
+  emailOptOuts       String[] @default([])
   updatedAt          DateTime @updatedAt
 
   @@map("communication_preferences")
@@ -2935,4 +2948,31 @@ model WholesaleAccount {
 
   @@index([status])
   @@map("wholesale_accounts")
+}
+
+// ─── Store notification log (lib/notify) ────────────────────────────────────
+// One row per automated message, keyed (key, dedupeKey) so a retry, a double
+// click or a cron re-run can never send the same notification twice. Also the
+// failure log: FAILED rows carry the provider error and are retried at most
+// MAX_ATTEMPTS times by the next trigger of the same event.
+model NotificationLog {
+  id         String   @id @default(cuid())
+  key        String // catalog key, e.g. order.shipped
+  dedupeKey  String // the event, e.g. the order id
+  channel    String   @default("EMAIL") // EMAIL
+  recipient  String
+  userId     String?
+  subject    String?
+  status     String // SENDING | SENT | FAILED
+  error      String?  @db.Text
+  attempts   Int      @default(1)
+  providerId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([key, dedupeKey])
+  @@index([userId, createdAt])
+  @@index([recipient])
+  @@index([status, createdAt])
+  @@map("notification_logs")
 }
