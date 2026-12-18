@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import type { MembershipTier } from '@prisma/client'
-import { dailyPicks, storeImage, storeOffers, shopHref } from '@/lib/vip/peptides'
+import { dailyPicks, storeOffers, shopHref } from '@/lib/vip/peptides'
+import { artForPeptide } from '@/lib/vip/art'
+import { ArtThumb } from '@/components/vip/art-image'
 import { SectionHead } from '@/components/vip/academy-ui'
 import { OfferPrice } from './offer'
 import { ResearchDisclaimer } from './research-disclaimer'
@@ -17,10 +19,9 @@ export async function PeptidePicks({ userId, accessTier }: { userId: string; acc
           const offer = offers.get(p.slug)
           return (
             <li key={p.slug} className="vip-surface flex gap-4 p-4">
-              {offer && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={storeImage(offer.image)} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-black/30 object-contain" loading="lazy" />
-              )}
+              <Link href={`/peptides/${p.slug}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+                <ArtThumb art={artForPeptide(p.slug, p.category)} className="h-[84px] w-[84px] sm:h-[96px] sm:w-[128px]" sizes="(min-width: 640px) 128px, 84px" />
+              </Link>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-300/80">{p.category}</p>
                 <p className="font-bold">{p.name}</p>

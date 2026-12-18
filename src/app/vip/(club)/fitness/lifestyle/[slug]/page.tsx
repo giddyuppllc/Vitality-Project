@@ -4,6 +4,8 @@ import { categoryLabel, getArticle } from '@/lib/vip/fitness/articles'
 import { renderLessonMarkdown } from '@/lib/vip/text'
 import { FitnessTabs } from '@/components/vip/fitness/tabs'
 import { BackLink, LockedNotice, WellnessNote } from '@/components/vip/fitness/bits'
+import { artForArticle } from '@/lib/vip/art'
+import { ArtTop } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Lifestyle' }
@@ -20,9 +22,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       <FitnessTabs />
       <BackLink href="/fitness/lifestyle">Lifestyle</BackLink>
       <article className="vip-surface-strong overflow-hidden">
-        {article.coverImage && (
+        {article.coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
           <img src={article.coverImage} alt="" className="h-48 w-full object-cover sm:h-64" />
+        ) : (
+          <ArtTop art={artForArticle(article)} className="h-48 sm:h-64" />
         )}
         <div className="p-5 sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-200">

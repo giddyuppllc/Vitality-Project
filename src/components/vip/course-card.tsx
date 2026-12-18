@@ -3,6 +3,8 @@ import { Award, Clock, Gift, Lock } from 'lucide-react'
 import type { CourseCard } from '@/lib/vip/classroom'
 import { formatPrice } from '@/lib/utils'
 import { TierBadge } from './ui'
+import { ArtCover } from './art-image'
+import { artForCourse } from '@/lib/vip/art'
 import { Bar, LEVEL_LABEL, Pill, formatPoints, minutesLabel } from './academy-ui'
 
 /** Course tile for the Academy hub and learning-path pages. */
@@ -19,10 +21,12 @@ export function CourseTile({ c, index }: { c: CourseCard; index?: number }) {
         // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
         <img src={c.coverImage} alt="" className="h-32 w-full object-cover" loading="lazy" />
       ) : (
-        <div className="relative h-24 w-full overflow-hidden bg-gradient-to-br from-brand-900/80 via-dark-700/50 to-transparent" aria-hidden="true">
-          <span className="absolute -right-3 -top-6 text-[88px] font-black leading-none text-white/[0.05]">{index !== undefined ? String(index + 1).padStart(2, '0') : ''}</span>
-          <span className="vip-kicker absolute bottom-3 left-5">{c.lessonCount} lessons{mins ? ` · ${mins}` : ''}</span>
-        </div>
+        <ArtCover art={artForCourse(c)} className="h-36">
+          <span className="flex items-end justify-between gap-3" aria-hidden="true">
+            <span className="vip-kicker text-white/80">{c.lessonCount} lessons{mins ? ` · ${mins}` : ''}</span>
+            {index !== undefined && <span className="text-2xl font-black leading-none text-white/25">{String(index + 1).padStart(2, '0')}</span>}
+          </span>
+        </ArtCover>
       )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex flex-wrap items-center gap-1.5">

@@ -8,6 +8,7 @@ import { EmptyState, PageHeader } from '@/components/vip/ui'
 import { Bar, Pill, SectionHead } from '@/components/vip/academy-ui'
 import { CourseTile } from '@/components/vip/course-card'
 import { VIP_COPY } from '@/lib/vip/copy'
+import { art } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Academy' }
@@ -28,10 +29,10 @@ export default async function AcademyPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Academy" intro="Learning paths, short lessons and a certificate for every course you finish. Your progress saves as you go." />
+      <PageHeader art={art('hdr-classroom')} title="Academy" intro="Learning paths, short lessons and a certificate for every course you finish. Your progress saves as you go." />
 
       {courses.length === 0 ? (
-        <EmptyState title={VIP_COPY.empty.classroom.title}>{VIP_COPY.empty.classroom.body}</EmptyState>
+        <EmptyState art={art('course-orientation')} title={VIP_COPY.empty.classroom.title}>{VIP_COPY.empty.classroom.body}</EmptyState>
       ) : (
         <div className="space-y-10">
           {resume.length > 0 && (

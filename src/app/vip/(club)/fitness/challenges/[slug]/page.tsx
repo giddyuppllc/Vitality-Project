@@ -15,6 +15,8 @@ import { LeaderboardToggle } from '@/components/vip/rewards/leaderboard-toggle'
 import { REWARDS_COPY } from '@/lib/vip/rewards-copy'
 import { BackLink, LockedNotice, SectionTitle, Tag } from '@/components/vip/fitness/bits'
 import { ChallengeJoinButton } from '@/components/vip/fitness/actions'
+import { artForChallenge } from '@/lib/vip/art'
+import { ArtTop } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Challenge' }
@@ -52,9 +54,11 @@ export default async function ChallengePage({ params }: { params: Promise<{ slug
       <FitnessTabs />
       <BackLink href="/fitness/challenges">All challenges</BackLink>
       <article className="vip-surface-strong overflow-hidden">
-        {c.coverImage && (
+        {c.coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
           <img src={c.coverImage} alt="" className="h-44 w-full object-cover" />
+        ) : (
+          <ArtTop art={artForChallenge(c)} className="sm:h-44" />
         )}
         <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-1.5">

@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
@@ -14,6 +15,7 @@ import { LANDING, LANDING_FAQ_EXTRA } from '@/lib/vip/landing-copy'
 import { getTierRewardSettings } from '@/lib/vip/rewards'
 import { getVipSettings } from '@/lib/vip/settings'
 import { getEarningRules } from '@/lib/vip/earning'
+import { ART } from '@/lib/vip/art'
 import { Wordmark } from '@/components/vip/ui'
 import { VipLogo } from '@/components/vip/brand/vip-logo'
 import { SignOutButton } from '@/components/vip/sign-out-button'
@@ -57,10 +59,10 @@ export default async function VipLanding() {
   const P = LANDING.pillars
 
   const pillars = [
-    { key: 'community', icon: MessagesSquare, tone: 'text-brand-300', ...P.community },
-    { key: 'academy', icon: BookOpen, tone: 'text-[#ead7a8]', ...P.academy },
-    { key: 'training', icon: Dumbbell, tone: 'text-emerald-200', ...P.training },
-    { key: 'rewards', icon: Gift, tone: 'text-[#ead7a8]', ...P.rewards },
+    { key: 'community', icon: MessagesSquare, tone: 'text-brand-300', pic: ART['landing-community'], pos: 'object-[center_22%]', ...P.community },
+    { key: 'academy', icon: BookOpen, tone: 'text-[#ead7a8]', pic: ART['landing-library'], pos: 'object-center', ...P.academy },
+    { key: 'training', icon: Dumbbell, tone: 'text-emerald-200', pic: ART['landing-fitness'], pos: 'object-[center_35%]', ...P.training },
+    { key: 'rewards', icon: Gift, tone: 'text-[#ead7a8]', pic: ART['landing-rewards'], pos: 'object-center', ...P.rewards },
   ]
 
   type Cell = string | boolean
@@ -89,7 +91,21 @@ export default async function VipLanding() {
   const questions = [...faq({ expiryMonths: settings['vip.rewardExpiryMonths'], credits }), ...LANDING_FAQ_EXTRA]
 
   return (
-    <div className="vip-landing overflow-x-clip">
+    <div className="vip-landing relative isolate overflow-x-clip">
+      {/* Full-bleed hero photograph behind the header and hero copy (fades into the page) */}
+      <div className="absolute inset-x-0 top-0 -z-10 h-[820px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] sm:h-[860px] lg:h-[900px]" data-testid="landing-hero-art">
+        <Image
+          src={ART['landing-hero'].src}
+          alt={ART['landing-hero'].alt}
+          fill
+          preload
+          sizes="100vw"
+          placeholder="blur"
+          className="vip-kenburns object-cover object-[64%_center]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#070b14]/70 via-[#070b14]/60 to-[#070b14]/80 lg:bg-gradient-to-r lg:from-[#070b14]/95 lg:via-[#070b14]/75 lg:to-[#070b14]/25" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#070b14]/80 to-transparent" />
+      </div>
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <header className="flex h-20 items-center justify-between">
           <Wordmark />
@@ -207,36 +223,49 @@ export default async function VipLanding() {
           </h2>
           <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
             {pillars.map((p) => (
-              <article key={p.key} className="vip-surface relative overflow-hidden p-6 sm:p-7">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/[0.05]">
-                  <p.icon className={cn('h-5 w-5', p.tone)} aria-hidden="true" />
-                </span>
-                <h3 className="mt-5 text-xl font-bold tracking-tight">{p.title}</h3>
-                <p className="mt-2 leading-relaxed text-white/70">{p.body}</p>
-                <ul className="mt-4 space-y-2 text-sm">
-                  {p.points.map((x) => (
-                    <li key={x} className="flex gap-2.5 text-white/80">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" /> {x}
-                    </li>
-                  ))}
-                </ul>
-                {p.key === 'academy' && tracks.length > 0 && (
-                  <div className="mt-5 flex flex-wrap gap-1.5" aria-label="Learning paths">
-                    {tracks.map((t) => (
-                      <span key={t.title} className="inline-flex items-center gap-1 rounded-full border border-[#d4b26a]/35 bg-[#d4b26a]/[0.08] px-2.5 py-1 text-xs font-medium text-[#ead7a8]">
-                        <Route className="h-3 w-3" aria-hidden="true" /> {t.title}
-                      </span>
+              <article key={p.key} className="vip-surface group relative overflow-hidden" data-testid={`pillar-${p.key}`}>
+                <div className="relative h-44 overflow-hidden sm:h-52">
+                  <Image
+                    src={p.pic.src}
+                    alt={p.pic.alt}
+                    fill
+                    sizes="(min-width: 1152px) 560px, (min-width: 768px) 50vw, 100vw"
+                    placeholder="blur"
+                    className={cn('object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100', p.pos)}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-[#0f1729]/35 to-transparent" aria-hidden="true" />
+                </div>
+                <div className="relative -mt-8 p-6 pt-0 sm:p-7 sm:pt-0">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/15 bg-[#0f1729]/85 backdrop-blur-md">
+                    <p.icon className={cn('h-5 w-5', p.tone)} aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-5 text-xl font-bold tracking-tight">{p.title}</h3>
+                  <p className="mt-2 leading-relaxed text-white/70">{p.body}</p>
+                  <ul className="mt-4 space-y-2 text-sm">
+                    {p.points.map((x) => (
+                      <li key={x} className="flex gap-2.5 text-white/80">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" /> {x}
+                      </li>
                     ))}
-                  </div>
-                )}
-                {p.key === 'rewards' && lessonPts + coursePts > 0 && (
-                  <p className="mt-5 text-sm text-white/70">
-                    {lessonPts > 0 && <>A finished lesson earns {lessonPts} points</>}
-                    {lessonPts > 0 && coursePts > 0 && <>, a finished course {coursePts}. </>}
-                    {lessonPts === 0 && coursePts > 0 && <>A finished course earns {coursePts} points. </>}
-                    100 points = $1.
-                  </p>
-                )}
+                  </ul>
+                  {p.key === 'academy' && tracks.length > 0 && (
+                    <div className="mt-5 flex flex-wrap gap-1.5" aria-label="Learning paths">
+                      {tracks.map((t) => (
+                        <span key={t.title} className="inline-flex items-center gap-1 rounded-full border border-[#d4b26a]/35 bg-[#d4b26a]/[0.08] px-2.5 py-1 text-xs font-medium text-[#ead7a8]">
+                          <Route className="h-3 w-3" aria-hidden="true" /> {t.title}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {p.key === 'rewards' && lessonPts + coursePts > 0 && (
+                    <p className="mt-5 text-sm text-white/70">
+                      {lessonPts > 0 && <>A finished lesson earns {lessonPts} points</>}
+                      {lessonPts > 0 && coursePts > 0 && <>, a finished course {coursePts}. </>}
+                      {lessonPts === 0 && coursePts > 0 && <>A finished course earns {coursePts} points. </>}
+                      100 points = $1.
+                    </p>
+                  )}
+                </div>
               </article>
             ))}
           </div>
@@ -244,15 +273,28 @@ export default async function VipLanding() {
 
         {/* Live */}
         <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6" aria-labelledby="live">
-          <div className="vip-surface-strong flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25">
-              <CalendarDays className="h-6 w-6 text-brand-300" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 id="live" className="text-xl font-bold tracking-tight">
-                {LANDING.liveTitle}
-              </h2>
-              <p className="mt-1.5 max-w-3xl leading-relaxed text-white/70">{LANDING.liveBody}</p>
+          <div className="vip-surface-strong group flex flex-col overflow-hidden md:flex-row md:items-stretch" data-testid="landing-live">
+            <div className="relative h-48 shrink-0 overflow-hidden sm:h-56 md:h-auto md:min-h-[240px] md:w-[44%]">
+              <Image
+                src={ART['landing-live'].src}
+                alt={ART['landing-live'].alt}
+                fill
+                sizes="(min-width: 1152px) 500px, (min-width: 768px) 44vw, 100vw"
+                placeholder="blur"
+                className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-transparent to-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-[#0f1729]" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25">
+                <CalendarDays className="h-6 w-6 text-brand-300" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="live" className="text-xl font-bold tracking-tight">
+                  {LANDING.liveTitle}
+                </h2>
+                <p className="mt-1.5 max-w-3xl leading-relaxed text-white/70">{LANDING.liveBody}</p>
+              </div>
             </div>
           </div>
         </section>

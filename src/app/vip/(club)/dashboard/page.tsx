@@ -12,6 +12,8 @@ import { Avatar, TierBadge, timeAgo } from '@/components/vip/ui'
 import { Bar, Pill, SectionHead, formatPoints } from '@/components/vip/academy-ui'
 import { Greeting } from '@/components/vip/greeting'
 import { LocalDateBadge, LocalTime } from '@/components/vip/local-time'
+import { ArtHeader } from '@/components/vip/art-image'
+import { art } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Home' }
@@ -33,30 +35,32 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto max-w-6xl">
       {/* Greeting */}
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-bold tracking-tight sm:text-[32px]">
-            <Greeting name={firstName(viewer.displayName)} serverHour={hour} />
-          </h1>
-          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-white/65">
-            <TierBadge tier={viewer.tier} admin={viewer.isAdmin} />
-            {renews && <span>Renews {renews}</span>}
-          </p>
+      <ArtHeader art={art('hdr-dashboard')} className="mb-6" data-testid="dashboard-banner">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[26px] font-bold tracking-tight sm:text-[32px]">
+              <Greeting name={firstName(viewer.displayName)} serverHour={hour} />
+            </h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-white/65">
+              <TierBadge tier={viewer.tier} admin={viewer.isAdmin} />
+              {renews && <span>Renews {renews}</span>}
+            </p>
+          </div>
+          <Link
+            href="/rewards"
+            className="vip-focus vip-surface flex min-h-[44px] items-center gap-3 px-4 py-2.5 hover:bg-white/[0.05]"
+            aria-label={`${formatPoints(d.points)} points — open Rewards`}
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-xl border border-[#d4b26a]/40 bg-[#d4b26a]/10" aria-hidden="true">
+              <Gift className="vip-gold h-[18px] w-[18px]" />
+            </span>
+            <span className="leading-tight" aria-hidden="true">
+              <span className="block text-lg font-bold tabular-nums">{formatPoints(d.points)}</span>
+              <span className="block text-xs text-white/60">points</span>
+            </span>
+          </Link>
         </div>
-        <Link
-          href="/rewards"
-          className="vip-focus vip-surface flex min-h-[44px] items-center gap-3 px-4 py-2.5 hover:bg-white/[0.05]"
-          aria-label={`${formatPoints(d.points)} points — open Rewards`}
-        >
-          <span className="grid h-9 w-9 place-items-center rounded-xl border border-[#d4b26a]/40 bg-[#d4b26a]/10" aria-hidden="true">
-            <Gift className="vip-gold h-[18px] w-[18px]" />
-          </span>
-          <span className="leading-tight" aria-hidden="true">
-            <span className="block text-lg font-bold tabular-nums">{formatPoints(d.points)}</span>
-            <span className="block text-xs text-white/60">points</span>
-          </span>
-        </Link>
-      </header>
+      </ArtHeader>
 
       {d.needsOnboarding && (
         <Link

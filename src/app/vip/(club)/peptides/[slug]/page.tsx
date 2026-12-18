@@ -5,6 +5,8 @@ import { requireVipPage } from '@/lib/vip/page-gate'
 import { peptideBySlug, storeImage, storeOffers, type Evidence } from '@/lib/vip/peptides'
 import { ResearchDisclaimer } from '@/components/vip/peptides/research-disclaimer'
 import { OfferPrice, ShopLink } from '@/components/vip/peptides/offer'
+import { ArtHeader } from '@/components/vip/art-image'
+import { artForPeptide } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,6 +27,7 @@ export default async function PeptidePage({ params }: { params: Promise<{ slug: 
   const p = peptideBySlug((await params).slug)
   if (!p) notFound()
   const offer = (await storeOffers([p.slug], viewer.accessTier)).get(p.slug)
+  const pic = artForPeptide(p.slug, p.category)
 
   return (
     <article className="mx-auto max-w-3xl">
@@ -32,12 +35,12 @@ export default async function PeptidePage({ params }: { params: Promise<{ slug: 
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Peptide library
       </Link>
 
-      <header className="mb-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand-300/80">{p.category}</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{p.name}</h1>
-        {p.alsoKnownAs.length > 0 && <p className="mt-1 text-sm text-white/55">Also known as {p.alsoKnownAs.join(', ')}</p>}
-        <p className="mt-3 text-lg leading-relaxed text-white/80">{p.oneLiner}</p>
-      </header>
+      <ArtHeader art={pic} size="hero" describe sizes="(min-width: 768px) 768px, 100vw" data-testid="peptide-hero">
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-200">{p.category}</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl [text-shadow:0_2px_18px_rgba(5,8,15,0.6)]">{p.name}</h1>
+        {p.alsoKnownAs.length > 0 && <p className="mt-1 text-sm text-white/65">Also known as {p.alsoKnownAs.join(', ')}</p>}
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed text-white/85">{p.oneLiner}</p>
+      </ArtHeader>
 
       {offer && (
         <section className="vip-surface-strong mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center" aria-label="At The Vitality Project">

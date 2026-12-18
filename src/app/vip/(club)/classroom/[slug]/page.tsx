@@ -11,6 +11,8 @@ import { TierBadge } from '@/components/vip/ui'
 import { LEVEL_LABEL, Pill, ProgressRing, minutesLabel } from '@/components/vip/academy-ui'
 import { TrainingPurchase } from '@/components/vip/training-purchase'
 import { VIP_COPY, tierName } from '@/lib/vip/copy'
+import { artForCourse } from '@/lib/vip/art'
+import { ArtTop } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Course' }
@@ -43,37 +45,48 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {data.track ? data.track.title : 'Academy'}
       </Link>
 
-      <header className="vip-surface-strong p-5 sm:p-7">
-        <div className="flex items-start gap-5">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap gap-1.5">
-              {course.level && <Pill>{LEVEL_LABEL[course.level] ?? course.level}</Pill>}
-              {data.granted && <Pill tone="gold">Unlocked</Pill>}
-              {!data.purchaseOnly && course.minTier !== 'CLUB' && <TierBadge tier={course.minTier} />}
-            </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{course.title}</h1>
-            {course.summary && <p className="mt-2 text-white/70">{course.summary}</p>}
-            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/60">
-              <span>{data.lessonCount} lessons</span>
-              {modules.some((m) => m.quiz) && <span>{modules.filter((m) => m.quiz).length} module checks</span>}
-              {minutesLabel(totalMinutes) && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {minutesLabel(totalMinutes)}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1">
-                <Award className="h-3.5 w-3.5" aria-hidden="true" /> Certificate
-              </span>
-            </p>
+      <header className="vip-surface-strong overflow-hidden">
+        {course.coverImage ? (
+          <div className="relative h-40 w-full sm:h-56">
+            {/* eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL */}
+            <img src={course.coverImage} alt="" className="h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-[#0f1729]/20 to-transparent" aria-hidden="true" />
           </div>
-          {allowed && <ProgressRing pct={data.progressPct} size={76} stroke={6} label="Course progress" />}
-        </div>
-        {cta && (
-          <Link href={cta.href} className="vip-focus mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600" data-testid="course-cta">
-            <cta.icon className="h-4 w-4" aria-hidden="true" /> {cta.label}
-            {data.resumeLesson && !data.certificate && <span className="hidden font-normal text-white/80 sm:inline">· {data.resumeLesson.title}</span>}
-          </Link>
+        ) : (
+          <ArtTop art={artForCourse(course)} className="h-40" />
         )}
+        <div className="relative -mt-10 p-5 pt-0 sm:-mt-12 sm:p-7 sm:pt-0">
+          <div className="flex items-start gap-5">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap gap-1.5">
+                {course.level && <Pill>{LEVEL_LABEL[course.level] ?? course.level}</Pill>}
+                {data.granted && <Pill tone="gold">Unlocked</Pill>}
+                {!data.purchaseOnly && course.minTier !== 'CLUB' && <TierBadge tier={course.minTier} />}
+              </div>
+              <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{course.title}</h1>
+              {course.summary && <p className="mt-2 text-white/70">{course.summary}</p>}
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/60">
+                <span>{data.lessonCount} lessons</span>
+                {modules.some((m) => m.quiz) && <span>{modules.filter((m) => m.quiz).length} module checks</span>}
+                {minutesLabel(totalMinutes) && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {minutesLabel(totalMinutes)}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1">
+                  <Award className="h-3.5 w-3.5" aria-hidden="true" /> Certificate
+                </span>
+              </p>
+            </div>
+            {allowed && <ProgressRing pct={data.progressPct} size={76} stroke={6} label="Course progress" />}
+          </div>
+          {cta && (
+            <Link href={cta.href} className="vip-focus mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600" data-testid="course-cta">
+              <cta.icon className="h-4 w-4" aria-hidden="true" /> {cta.label}
+              {data.resumeLesson && !data.certificate && <span className="hidden font-normal text-white/80 sm:inline">· {data.resumeLesson.title}</span>}
+            </Link>
+          )}
+        </div>
       </header>
 
       {data.certificate && (

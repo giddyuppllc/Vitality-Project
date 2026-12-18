@@ -14,6 +14,7 @@ import { SectionTitle, WellnessNote } from '@/components/vip/fitness/bits'
 import { DeleteButton, UnitsToggle } from '@/components/vip/fitness/actions'
 import { CheckinForm, MetricsForm, PhotoUpload, type CheckinValues } from '@/components/vip/fitness/health-forms'
 import { LineChart, Stat } from '@/components/vip/fitness/charts'
+import { art } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Health' }
@@ -51,7 +52,7 @@ export default async function HealthPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={FIT_COPY.health.title} intro={FIT_COPY.health.intro}>
+      <PageHeader art={art('hdr-health')} title={FIT_COPY.health.title} intro={FIT_COPY.health.intro}>
         <UnitsToggle units={u} />
       </PageHeader>
       <FitnessTabs />

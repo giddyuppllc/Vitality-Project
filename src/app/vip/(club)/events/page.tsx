@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, Lock, PlayCircle, Repeat, Users } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
@@ -11,6 +12,7 @@ import { JoinNow } from '@/components/vip/join-now'
 import { LocalDateBadge, LocalTime } from '@/components/vip/local-time'
 import { VIP_COPY } from '@/lib/vip/copy'
 import { cn } from '@/lib/utils'
+import { art, artForEvent } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Events' }
@@ -18,12 +20,24 @@ export const metadata = { title: 'Events' }
 const KIND_TONE = { AMA: 'blue', WORKSHOP: 'gold', CLASS: 'green', OFFICE_HOURS: 'default' } as const
 
 function EventCard({ e, highlight }: { e: EventView; highlight?: boolean }) {
+  const pic = artForEvent(e)
   return (
-    <li id={`event-${e.id}`} className={cn('vip-surface flex scroll-mt-24 gap-4 p-4 sm:p-5', highlight && 'ring-2 ring-brand-400/60')}>
-      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-center leading-none" aria-hidden="true">
-        <LocalDateBadge iso={e.startsAt} />
+    <li id={`event-${e.id}`} className={cn('vip-surface group flex scroll-mt-24 flex-col overflow-hidden sm:flex-row', highlight && 'ring-2 ring-brand-400/60')}>
+      <div className="relative h-36 w-full shrink-0 overflow-hidden bg-[#0b1220] sm:h-auto sm:min-h-[184px] sm:w-52">
+        <Image
+          src={pic.src}
+          alt={pic.alt}
+          fill
+          sizes="(min-width: 640px) 208px, 100vw"
+          placeholder="blur"
+          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729]/80 via-transparent to-transparent sm:bg-gradient-to-r sm:from-transparent sm:via-transparent sm:to-[#0f1729]/70" aria-hidden="true" />
+        <div className="absolute left-3 top-3 grid h-14 w-14 place-items-center rounded-xl border border-white/15 bg-[#070b14]/75 text-center leading-none backdrop-blur-md" aria-hidden="true">
+          <LocalDateBadge iso={e.startsAt} />
+        </div>
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
           <Pill tone={KIND_TONE[e.kind]}>{EVENT_KIND_LABEL[e.kind]}</Pill>
           {e.minTier !== 'CLUB' && <TierBadge tier={e.minTier} />}
@@ -141,7 +155,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
     return (
       <div className="mx-auto max-w-5xl">
-        <PageHeader title={VIP_COPY.events.title} intro={VIP_COPY.events.intro} />
+        <PageHeader art={art('hdr-events')} title={VIP_COPY.events.title} intro={VIP_COPY.events.intro} />
         {tabs}
         <div className="vip-surface overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2 sm:px-4">
@@ -234,10 +248,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={VIP_COPY.events.title} intro={VIP_COPY.events.intro} />
+      <PageHeader art={art('hdr-events')} title={VIP_COPY.events.title} intro={VIP_COPY.events.intro} />
       {tabs}
       {events.length === 0 ? (
-        <EmptyState title={VIP_COPY.empty.events.title}>{VIP_COPY.empty.events.body}</EmptyState>
+        <EmptyState art={art('event-qa')} title={VIP_COPY.empty.events.title}>{VIP_COPY.empty.events.body}</EmptyState>
       ) : (
         <ul className="space-y-3">
           {events.map((e) => (

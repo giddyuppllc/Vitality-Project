@@ -8,6 +8,7 @@ import { suggestedMembers } from '@/lib/vip/social'
 import { SOCIAL_COPY } from '@/lib/vip/social-copy'
 import { EmptyState, PageHeader } from '@/components/vip/ui'
 import { FeedTabs, MemberRow, SuggestedMembers, TagList } from '@/components/vip/social'
+import { art } from '@/lib/vip/art'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Discover' }
@@ -37,7 +38,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title={C.title} intro={C.intro} />
+      <PageHeader art={art('hdr-members')} title={C.title} intro={C.intro} />
       <FeedTabs current="discover" />
       <form action="/discover" method="get" role="search" className="mb-5">
         <label className="relative block">

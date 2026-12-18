@@ -7,6 +7,8 @@ import { VIP_COPY } from '@/lib/vip/copy'
 import { EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
 import { FitnessTabs } from '@/components/vip/fitness/tabs'
 import { Tag, WellnessNote } from '@/components/vip/fitness/bits'
+import { art, artForProgram } from '@/lib/vip/art'
+import { ArtCover } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Programs' }
@@ -16,26 +18,26 @@ export default async function ProgramsPage() {
   const programs = await listPrograms(viewer.userId, viewer.accessTier)
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={FIT_COPY.programs.title} intro={FIT_COPY.programs.intro} />
+      <PageHeader art={art('hdr-programs')} title={FIT_COPY.programs.title} intro={FIT_COPY.programs.intro} />
       <FitnessTabs />
       {programs.length === 0 ? (
-        <EmptyState title={FIT_COPY.programs.empty.title}>{FIT_COPY.programs.empty.body}</EmptyState>
+        <EmptyState art={art('hdr-programs')} title={FIT_COPY.programs.empty.title}>{FIT_COPY.programs.empty.body}</EmptyState>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {programs.map((p) => {
             const pct = p.enrollment && p.dayCount ? Math.round((p.enrollment.completed / p.dayCount) * 100) : 0
             return (
               <li key={p.id}>
-                <Link href={`/fitness/programs/${p.slug}`} className="vip-surface vip-focus block h-full overflow-hidden transition-colors hover:bg-white/[0.04]">
+                <Link href={`/fitness/programs/${p.slug}`} className="vip-surface vip-focus group block h-full overflow-hidden transition-colors hover:bg-white/[0.04]">
                   {p.coverImage ? (
                     // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
                     <img src={p.coverImage} alt="" className="h-36 w-full object-cover" />
                   ) : (
-                    <div className="relative h-24 w-full bg-gradient-to-br from-brand-900/70 via-dark-700/40 to-transparent" aria-hidden="true">
-                      <span className="vip-kicker absolute bottom-3 left-5">
+                    <ArtCover art={artForProgram(p)}>
+                      <span className="vip-kicker text-white/80" aria-hidden="true">
                         {p.weekCount} {p.weekCount === 1 ? 'week' : 'weeks'} · {p.trainingDays} sessions
                       </span>
-                    </div>
+                    </ArtCover>
                   )}
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">

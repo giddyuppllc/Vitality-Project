@@ -9,6 +9,8 @@ import { TierBadge } from '@/components/vip/ui'
 import { FitnessTabs } from '@/components/vip/fitness/tabs'
 import { BackLink, LockedNotice, Tag, WellnessNote } from '@/components/vip/fitness/bits'
 import { ProgramAction, StartWorkoutButton } from '@/components/vip/fitness/actions'
+import { artForProgram } from '@/lib/vip/art'
+import { ArtTop } from '@/components/vip/art-image'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Program' }
@@ -29,9 +31,11 @@ export default async function ProgramPage({ params }: { params: Promise<{ slug: 
       <FitnessTabs />
       <BackLink href="/fitness/programs">All programs</BackLink>
       <article className="vip-surface-strong overflow-hidden">
-        {program.coverImage && (
+        {program.coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
           <img src={program.coverImage} alt="" className="h-44 w-full object-cover sm:h-56" />
+        ) : (
+          <ArtTop art={artForProgram(program)} />
         )}
         <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-1.5">
