@@ -88,7 +88,7 @@ describe('account adjustments (admin)', () => {
     expect(preview.sample.map((s: { email: string }) => s.email)).toEqual(expect.arrayContaining([a.email, b.email]))
     expect(await prisma.loyaltyAccount.findUnique({ where: { userId: a.id } })).toBeNull()
     const applied = await (await bulkPOST(req('http://x', { body: { ...body, apply: true } }))).json()
-    expect(applied.applied).toBe(preview.count)
+    expect(applied.applied, JSON.stringify(applied.failed)).toBe(preview.count)
     const again = await (await bulkPOST(req('http://x', { body: { ...body, apply: true } }))).json()
     expect(again.applied).toBe(0)
     for (const u of [a, b]) expect((await prisma.loyaltyAccount.findUniqueOrThrow({ where: { userId: u.id } })).points).toBe(40)
