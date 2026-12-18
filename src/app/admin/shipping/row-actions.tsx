@@ -4,6 +4,13 @@ import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Power, Trash2 } from 'lucide-react'
 
+/** A failed save must say so — it used to do nothing, which looked like success. */
+async function failText(res: Response) {
+  if (res.status === 401) return 'Not saved — your admin session expired. Reload and sign in again.'
+  const d = await res.json().catch(() => null)
+  return typeof d?.error === 'string' ? `Not saved — ${d.error}` : `Not saved (${res.status}).`
+}
+
 export function ToggleZoneActiveButton({ id, active }: { id: string; active: boolean }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -15,6 +22,7 @@ export function ToggleZoneActiveButton({ id, active }: { id: string; active: boo
       body: JSON.stringify({ active: !active }),
     })
     if (res.ok) startTransition(() => router.refresh())
+    else window.alert(await failText(res))
   }
 
   return (
@@ -51,6 +59,7 @@ export function DeleteZoneButton({
     if (!confirm(confirmMsg)) return
     const res = await fetch(`/api/admin/shipping/zones/${id}`, { method: 'DELETE' })
     if (res.ok) startTransition(() => router.refresh())
+    else window.alert(await failText(res))
   }
 
   return (
@@ -73,6 +82,7 @@ export function DeleteRateButton({ id, name }: { id: string; name: string }) {
     if (!confirm(`Delete rate "${name}"?`)) return
     const res = await fetch(`/api/admin/shipping/rates/${id}`, { method: 'DELETE' })
     if (res.ok) startTransition(() => router.refresh())
+    else window.alert(await failText(res))
   }
 
   return (
