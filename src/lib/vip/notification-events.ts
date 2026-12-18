@@ -293,10 +293,11 @@ export async function sweepEvents(o: SweepOpts, filter: { eventId?: string } = {
 
   // Follow-up 2–26 hours after the end.
   const ended = await prisma.vipEvent.findMany({
-    where: { ...only, published: true, cancelledAt: null, startsAt: { gte: floor, lt: o.now } },
+    where: { ...only, published: true, cancelledAt: null, startsAt: { gte: new Date(o.now.getTime() - 30 * 3600e3), lt: o.now } },
   })
   for (const e of ended) {
     const end = endOf(e).getTime()
+    if (end < floor.getTime()) continue // ended before the notification centre went live
     if (o.now.getTime() < end + 2 * 3600e3 || o.now.getTime() > end + 26 * 3600e3) continue
     const next = await prisma.vipEvent.findFirst({ where: { published: true, cancelledAt: null, startsAt: { gt: o.now } }, orderBy: { startsAt: 'asc' } })
     for (const userId of await rsvpUserIds(e.id, 'going')) {

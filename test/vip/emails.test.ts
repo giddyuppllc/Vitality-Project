@@ -253,7 +253,17 @@ describe('email preferences', () => {
     setSession(u)
     const r = await prefsApi.PATCH(req('/api/vip/email-prefs', { method: 'PATCH', body: { emailDigest: false } }))
     expect(r.status).toBe(200)
-    expect((await r.json()).prefs).toEqual({ emailDigest: false, emailEvents: true, emailRewards: true })
+    // Every email group comes back (the notification groups were added in migration 006).
+    expect((await r.json()).prefs).toEqual({
+      emailDigest: false,
+      emailEvents: true,
+      emailRewards: true,
+      emailLearning: true,
+      emailFitness: true,
+      emailWeekly: true,
+      emailTips: true,
+      emailStaff: true,
+    })
     const outsider = await makeUser({ tag: 'em-prefs-out' })
     setSession(outsider)
     expect((await prefsApi.PATCH(req('/api/vip/email-prefs', { method: 'PATCH', body: { emailDigest: false } }))).status).toBe(403)
