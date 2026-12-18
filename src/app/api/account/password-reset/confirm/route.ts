@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { notifyEmail } from '@/lib/notify'
+import { passwordChanged } from '@/lib/email-templates'
 
 // Same regex as register API. Lives here too so the reset-password flow
 // (used by tenant + admin invites for first-time activation) can let
@@ -68,6 +70,19 @@ export async function POST(req: NextRequest) {
         ...(usernameLower && !user.username ? { username: usernameLower } : {}),
       },
     })
+
+    // Security notice — only when a password is REPLACED. First-time
+    // activation (invite / wholesale approval link) had no password before.
+    if (user.passwordHash) {
+      const changedAt = new Date()
+      void notifyEmail({
+        key: 'account.password_changed',
+        dedupeKey: `${user.id}:reset:${token}`,
+        to: user.email,
+        userId: user.id,
+        content: () => passwordChanged({ name: user.name || 'there', changedAt, via: 'reset' }),
+      })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

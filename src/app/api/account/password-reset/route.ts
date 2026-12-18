@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { randomBytes } from 'crypto'
 import { z } from 'zod'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { passwordReset } from '@/lib/email-templates'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 
@@ -57,22 +57,13 @@ export async function POST(req: NextRequest) {
       const resetUrl = `${baseUrl}/auth/reset-password/${token}`
 
       // Fire-and-forget — don't block response or reveal delivery status
-      void (async () => {
-        try {
-          const tpl = passwordReset({
-            name: user.name || 'there',
-            resetUrl,
-          })
-          await sendEmail({
-            to: user.email,
-            subject: tpl.subject,
-            html: tpl.html,
-            text: tpl.text,
-          })
-        } catch (err) {
-          console.error('Password reset email failed:', err)
-        }
-      })()
+      void notifyEmail({
+        key: 'account.password_reset',
+        dedupeKey: `${user.id}:${token}`,
+        to: user.email,
+        userId: user.id,
+        content: () => passwordReset({ name: user.name || 'there', resetUrl }),
+      })
     }
 
     return genericResponse()

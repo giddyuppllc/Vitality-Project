@@ -6,7 +6,7 @@ import { generateOrderNumber, formatPrice } from '@/lib/utils'
 import { processPayment, validateCard, type CardDetails } from '@/lib/payments'
 import { sendOwnerSms } from '@/lib/sms'
 import { resolveTenantFromHost } from '@/lib/tenant'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import {
   orderConfirmation,
   newOrderAlert,
@@ -534,41 +534,46 @@ export async function POST(req: NextRequest) {
     // Fire-and-forget transactional emails (do not block the response / do not break checkout on failure)
     void (async () => {
       try {
-        const confirmation = orderConfirmation({
-          orderNumber: order.orderNumber,
-          customerName: data.shippingAddress.name || session.user.name || 'there',
-          items: orderItems.map((it) => ({
-            name: it.name,
-            quantity: it.quantity,
-            price: it.price,
-            total: it.total,
-          })),
-          subtotal,
-          total,
-          shippingAddress: data.shippingAddress,
-        })
-        await sendEmail({
+        await notifyEmail({
+          key: 'order.confirmation',
+          dedupeKey: order.id,
           to: data.email,
-          subject: confirmation.subject,
-          html: confirmation.html,
-          text: confirmation.text,
+          userId: session.user.id,
+          content: () =>
+            orderConfirmation({
+              orderNumber: order.orderNumber,
+              customerName: data.shippingAddress.name || session.user.name || 'there',
+              items: orderItems.map((it) => ({
+                name: it.name,
+                quantity: it.quantity,
+                price: it.price,
+                total: it.total,
+              })),
+              subtotal,
+              total,
+              shippingAddress: data.shippingAddress,
+            }),
         })
 
-        const adminEmail = process.env.ADMIN_EMAIL
-        if (adminEmail) {
-          const alert = newOrderAlert({
-            adminEmail,
-            orderNumber: order.orderNumber,
-            total,
-            customerEmail: data.email,
-          })
-          await sendEmail({
-            to: adminEmail,
-            subject: alert.subject,
-            html: alert.html,
-            text: alert.text,
-          })
-        }
+        await notifyAdmin({
+          key: 'admin.order_new',
+          dedupeKey: order.id,
+          inapp: {
+            type: 'ORDER_NEW',
+            title: `New order #${order.orderNumber} — ${formatPrice(total)}`,
+            body: `${data.email} · ${orderItems.length} item${orderItems.length === 1 ? '' : 's'}`,
+            link: `/admin/orders/${order.id}`,
+            entityType: 'Order',
+            entityId: order.id,
+          },
+          email: () =>
+            newOrderAlert({
+              adminEmail: process.env.ADMIN_EMAIL ?? '',
+              orderNumber: order.orderNumber,
+              total,
+              customerEmail: data.email,
+            }),
+        })
 
         // Text the business owner — best-effort, never blocks the response.
         void sendOwnerSms(

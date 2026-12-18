@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs'
 import { randomBytes } from 'crypto'
 import { z } from 'zod'
 import { cookies } from 'next/headers'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { welcomeEmail, emailVerification } from '@/lib/email-templates'
 import { TRAINER_ATTRIBUTION_COOKIE, attributeUserToTrainer } from '@/lib/trainer'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
@@ -83,20 +83,19 @@ export async function POST(req: NextRequest) {
         const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
         const verifyUrl = `${baseUrl}/api/account/verify-email?token=${verifyToken}`
 
-        const welcome = welcomeEmail({ name })
-        await sendEmail({
+        await notifyEmail({
+          key: 'account.welcome',
+          dedupeKey: user.id,
           to: user.email,
-          subject: welcome.subject,
-          html: welcome.html,
-          text: welcome.text,
+          userId: user.id,
+          content: () => welcomeEmail({ name }),
         })
-
-        const verify = emailVerification({ name, verifyUrl })
-        await sendEmail({
+        await notifyEmail({
+          key: 'account.verify_email',
+          dedupeKey: `${user.id}:${verifyToken}`,
           to: user.email,
-          subject: verify.subject,
-          html: verify.html,
-          text: verify.text,
+          userId: user.id,
+          content: () => emailVerification({ name, verifyUrl }),
         })
       } catch (err) {
         console.error('Registration email send failed:', err)

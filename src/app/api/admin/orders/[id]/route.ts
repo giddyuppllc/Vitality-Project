@@ -2,14 +2,18 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
 import {
   orderShipped,
   orderDelivered,
   orderRefunded,
+  orderCancelled,
+  orderProcessing,
+  zellePaymentConfirmed,
+  commissionEarned,
+  adminAlertEmail,
 } from '@/lib/email-templates'
 import { logAudit } from '@/lib/audit'
-import { createAdminNotification } from '@/lib/notifications'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { z } from 'zod'
 import { decrementStock } from '@/lib/inventory'
 import { outstandingOrderCredit, restoreOrderCredit } from '@/lib/order-credit'
@@ -105,7 +109,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       // commission or earn loyalty points — same rule as mark-paid.
       const isWholesale = order?.salesChannel === 'WHOLESALE'
       if (order?.affiliateId && !isWholesale) {
-        const affiliate = await prisma.affiliate.findUnique({ where: { id: order.affiliateId } })
+        const affiliate = await prisma.affiliate.findUnique({
+          where: { id: order.affiliateId },
+          include: { user: { select: { name: true, email: true } } },
+        })
         if (affiliate) {
           // Gross product value (subtotal), not post-discount total — see
           // mark-paid route. Idempotent: exactly one commission per
@@ -125,6 +132,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               where: { id: affiliate.id },
               data: { totalEarned: { increment: commission } },
             })
+            // Same email mark-paid sends; keyed on the order so the two paths
+            // can never both send it.
+            const orderNumber = order.orderNumber
+            void notifyEmail({
+              key: 'affiliate.commission_earned',
+              dedupeKey: order.id,
+              to: affiliate.user?.email,
+              userId: affiliate.userId,
+              content: () => commissionEarned({ name: affiliate.user?.name ?? 'there', amount: commission, orderNumber }),
+            })
           }
         }
       }
@@ -142,13 +159,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               include: { product: { select: { name: true } } },
             })
             if (v && res.remaining <= LOW_STOCK_THRESHOLD) {
-              await createAdminNotification({
-                type: 'LOW_STOCK',
-                title: `Low stock: ${v.product.name} (${v.name})`,
-                body: `Variant inventory is at ${res.remaining}.`,
-                link: `/admin/products/${v.productId}/edit`,
-                entityType: 'ProductVariant',
-                entityId: v.id,
+              await notifyAdmin({
+                key: 'admin.low_stock',
+                dedupeKey: `variant:${v.id}:order:${order.id}`,
+                inapp: {
+                  type: 'LOW_STOCK',
+                  title: `Low stock: ${v.product.name} (${v.name})`,
+                  body: `Variant inventory is at ${res.remaining}.`,
+                  link: `/admin/products/${v.productId}/edit`,
+                  entityType: 'ProductVariant',
+                  entityId: v.id,
+                },
               })
             }
           } else {
@@ -158,13 +179,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
             )
             const p = await prisma.product.findUnique({ where: { id: item.productId } })
             if (p && res.remaining <= LOW_STOCK_THRESHOLD) {
-              await createAdminNotification({
-                type: 'LOW_STOCK',
-                title: `Low stock: ${p.name}`,
-                body: `Product inventory is at ${res.remaining}.`,
-                link: `/admin/products/${p.id}/edit`,
-                entityType: 'Product',
-                entityId: p.id,
+              await notifyAdmin({
+                key: 'admin.low_stock',
+                dedupeKey: `product:${p.id}:order:${order.id}`,
+                inapp: {
+                  type: 'LOW_STOCK',
+                  title: `Low stock: ${p.name}`,
+                  body: `Product inventory is at ${res.remaining}.`,
+                  link: `/admin/products/${p.id}/edit`,
+                  entityType: 'Product',
+                  entityId: p.id,
+                },
               })
             }
           }
@@ -185,13 +210,60 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     // A cancelled/refunded Zelle order gives back the store credit it spent
     // (exactly once — lib/order-credit.ts). Card orders are untouched.
+    let creditReturned = 0
     if (
       (data.status === 'CANCELLED' && prev.status !== 'CANCELLED') ||
       (data.status === 'REFUNDED' && prev.status !== 'REFUNDED')
     ) {
-      await restoreOrderCredit(id, data.status === 'CANCELLED' ? 'cancelled' : 'refunded').catch((err) =>
-        console.error('[admin/orders] store-credit restore failed:', err),
-      )
+      const r = await restoreOrderCredit(id, data.status === 'CANCELLED' ? 'cancelled' : 'refunded').catch((err) => {
+        console.error('[admin/orders] store-credit restore failed:', err)
+        return null
+      })
+      creditReturned = r?.restored ?? 0
+    }
+
+    // Payment confirmed from this screen (not the Mark-paid button): the same
+    // customer + owner notices mark-paid sends, keyed on the order so the two
+    // paths can never both send them.
+    if (runPaidPipeline && !prev.notes?.startsWith('MEMBERSHIP:') && !isTrainingInvoice(prev.notes)) {
+      const name = prev.user?.name || 'there'
+      void notifyEmail({
+        key: prev.salesChannel === 'WHOLESALE' ? 'wholesale.payment_received' : 'order.payment_received',
+        dedupeKey: id,
+        to: prev.email,
+        userId: prev.userId,
+        content: () =>
+          zellePaymentConfirmed({
+            orderNumber: prev.orderNumber,
+            customerName: name,
+            total: prev.total,
+            wholesale: prev.salesChannel === 'WHOLESALE',
+          }),
+      })
+      void notifyAdmin({
+        key: 'admin.payment_received',
+        dedupeKey: id,
+        inapp: {
+          type: 'PAYMENT_RECEIVED',
+          title: `Paid — ship #${prev.orderNumber}`,
+          body: `$${(prev.total / 100).toFixed(2)} from ${prev.email}`,
+          link: `/admin/orders/${id}`,
+          entityType: 'Order',
+          entityId: id,
+        },
+        email: () =>
+          adminAlertEmail({
+            subject: `[ship] #${prev.orderNumber} paid — $${(prev.total / 100).toFixed(2)}`,
+            heading: `Order #${prev.orderNumber} is paid — ready to ship`,
+            intro: 'Payment was confirmed from the order screen.',
+            rows: [
+              ['Order', `#${prev.orderNumber}`],
+              ['Total', `$${(prev.total / 100).toFixed(2)}`],
+              ['Customer', prev.email],
+            ],
+            linkPath: `/admin/orders/${id}`,
+          }),
+      })
     }
 
     // Detect status transitions that should trigger customer emails
@@ -208,51 +280,80 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const becameRefunded =
       data.status === 'REFUNDED' && prev.status !== 'REFUNDED'
 
-    if (becameShipped || becameDelivered || becameRefunded) {
-      void (async () => {
-        try {
-          if (becameShipped) {
-            const tpl = orderShipped({
-              orderNumber: updated.orderNumber,
-              customerName,
-              trackingNumber: updated.trackingNumber,
-              trackingUrl: updated.trackingUrl,
-              carrier: null,
-            })
-            await sendEmail({
-              to: customerEmail,
-              subject: tpl.subject,
-              html: tpl.html,
-              text: tpl.text,
-            })
-          } else if (becameDelivered) {
-            const tpl = orderDelivered({
-              orderNumber: updated.orderNumber,
-              customerName,
-            })
-            await sendEmail({
-              to: customerEmail,
-              subject: tpl.subject,
-              html: tpl.html,
-              text: tpl.text,
-            })
-          } else if (becameRefunded) {
-            const tpl = orderRefunded({
-              orderNumber: updated.orderNumber,
-              customerName,
-              amount: updated.total,
-            })
-            await sendEmail({
-              to: customerEmail,
-              subject: tpl.subject,
-              html: tpl.html,
-              text: tpl.text,
-            })
-          }
-        } catch (err) {
-          console.error('Order status email failed:', err)
-        }
-      })()
+    const becameCancelled =
+      data.status === 'CANCELLED' && prev.status !== 'CANCELLED'
+    // "Preparing your order" only for an order that was ALREADY paid — the
+    // payment-received email covers orders paid in this same save.
+    const becameProcessing =
+      data.status === 'PROCESSING' && prev.status !== 'PROCESSING' && prev.paymentStatus === 'PAID'
+
+    // Each transition is keyed on the order, so saving the same status twice,
+    // or the fulfilment screen shipping it too, never sends a second email.
+    if (becameShipped) {
+      void notifyEmail({
+        key: 'order.shipped',
+        dedupeKey: id,
+        to: customerEmail,
+        userId: prev.userId,
+        content: () =>
+          orderShipped({
+            orderNumber: updated.orderNumber,
+            customerName,
+            trackingNumber: updated.trackingNumber,
+            trackingUrl: updated.trackingUrl,
+            carrier: null,
+          }),
+      })
+    } else if (becameDelivered) {
+      void notifyEmail({
+        key: 'order.delivered',
+        dedupeKey: id,
+        to: customerEmail,
+        userId: prev.userId,
+        content: () => orderDelivered({ orderNumber: updated.orderNumber, customerName }),
+      })
+    } else if (becameRefunded) {
+      void notifyEmail({
+        key: 'order.refunded',
+        dedupeKey: `${id}:status`,
+        to: customerEmail,
+        userId: prev.userId,
+        content: () => orderRefunded({ orderNumber: updated.orderNumber, customerName, amount: updated.total }),
+      })
+    } else if (becameCancelled) {
+      void notifyEmail({
+        key: 'order.cancelled',
+        dedupeKey: id,
+        to: customerEmail,
+        userId: prev.userId,
+        content: () =>
+          orderCancelled({
+            orderNumber: updated.orderNumber,
+            customerName,
+            wasPaid: prev.paymentStatus === 'PAID',
+            creditReturnedCents: creditReturned,
+          }),
+      })
+      void notifyAdmin({
+        key: 'admin.order_cancelled',
+        dedupeKey: id,
+        inapp: {
+          type: 'ORDER_CANCELLED',
+          title: `Order #${updated.orderNumber} cancelled`,
+          body: `Cancelled by ${session.user.email ?? 'an admin'}${prev.paymentStatus === 'PAID' ? ' — it was PAID; record a refund if money is owed.' : '.'}`,
+          link: `/admin/orders/${id}`,
+          entityType: 'Order',
+          entityId: id,
+        },
+      })
+    } else if (becameProcessing) {
+      void notifyEmail({
+        key: 'order.processing',
+        dedupeKey: id,
+        to: customerEmail,
+        userId: prev.userId,
+        content: () => orderProcessing({ orderNumber: updated.orderNumber, customerName }),
+      })
     }
 
     await logAudit({

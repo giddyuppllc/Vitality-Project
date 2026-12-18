@@ -2,12 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
-import { commissionEarned, membershipActivated, membershipCycleCredits, zellePaymentConfirmed } from '@/lib/email-templates'
+import { commissionEarned, membershipActivated, membershipCycleCredits, membershipTierChanged, zellePaymentConfirmed } from '@/lib/email-templates'
 import { TIER_BENEFITS } from '@/lib/membership'
 import { routeOrderToFacilities } from '@/lib/fulfillment'
 import { awardPointsForOrder } from '@/lib/loyalty'
-import { createAdminNotification } from '@/lib/notifications'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { decrementStock } from '@/lib/inventory'
 import { outstandingOrderCredit } from '@/lib/order-credit'
 import { sendClubhouseWelcome } from '@/lib/vip/mailer'
@@ -92,42 +91,71 @@ async function activateMembershipFromOrder(order: {
     )
   }
 
-  void (async () => {
-    try {
-      const planLabel = TIER_LABELS[tier] ?? 'Membership'
-      const name = order.user?.name ?? 'there'
-      // First payment → welcome (with this month's credits called out).
-      // Renewal with credits → "your credits refreshed". Renewal with no
-      // credits (Club) → nothing extra; the payment-confirmed email covers it.
-      const tpl = isFirstActivation
-        ? membershipActivated({
-            name,
-            plan: planLabel,
-            discountPct: benefits.permanentDiscountPct,
-            peptideCredits: benefits.freePeptideCreditsPerPeriod,
-            includesSupplies: benefits.freeBacAndSyringes,
-            freeShipping: benefits.freeShipping,
-          })
-        : benefits.freePeptideCreditsPerPeriod > 0
-          ? membershipCycleCredits({
-              name,
-              planLabel,
-              peptideCredits: benefits.freePeptideCreditsPerPeriod,
-              includesSupplies: benefits.freeBacAndSyringes,
-            })
-          : null
-      if (tpl) {
-        await sendEmail({
-          to: order.email,
-          subject: tpl.subject,
-          html: tpl.html,
-          text: tpl.text,
-        })
-      }
-    } catch (err) {
-      console.error('[mark-paid] membership activation email failed:', err)
-    }
-  })()
+  const planLabel = TIER_LABELS[tier] ?? 'Membership'
+  const name = order.user?.name ?? 'there'
+  // A paying member moved to a different plan (an upgrade/downgrade invoice).
+  const tierChanged = !isFirstActivation && !!tierKey && tierKey !== membership.tier
+  // First payment → welcome (with this month's credits called out).
+  // Plan change → "you're now on X". Renewal with credits → "your credits
+  // refreshed". Renewal with no credits (Club) → nothing extra; the
+  // payment-confirmed email covers it. Each keyed on this invoice.
+  if (isFirstActivation) {
+    void notifyEmail({
+      key: 'membership.activated',
+      dedupeKey: order.id,
+      to: order.email,
+      userId: membership.userId,
+      content: () =>
+        membershipActivated({
+          name,
+          plan: planLabel,
+          discountPct: benefits.permanentDiscountPct,
+          peptideCredits: benefits.freePeptideCreditsPerPeriod,
+          includesSupplies: benefits.freeBacAndSyringes,
+          freeShipping: benefits.freeShipping,
+        }),
+    })
+    void notifyAdmin({
+      key: 'admin.membership_new',
+      dedupeKey: membership.id,
+      inapp: {
+        type: 'MEMBERSHIP',
+        title: `New member: ${order.user?.name ?? order.email} (${planLabel})`,
+        body: `First invoice paid — $${(order.subtotal / 100).toFixed(2)}.`,
+        link: '/admin/members',
+        entityType: 'Membership',
+        entityId: membership.id,
+      },
+    })
+  } else if (tierChanged) {
+    void notifyEmail({
+      key: 'membership.tier_changed',
+      dedupeKey: order.id,
+      to: order.email,
+      userId: membership.userId,
+      content: () =>
+        membershipTierChanged({
+          name,
+          fromPlan: TIER_LABELS[membership.tier] ?? 'your previous plan',
+          toPlan: planLabel,
+          peptideCredits: benefits.freePeptideCreditsPerPeriod,
+        }),
+    })
+  } else if (benefits.freePeptideCreditsPerPeriod > 0) {
+    void notifyEmail({
+      key: 'membership.credits_ready',
+      dedupeKey: order.id,
+      to: order.email,
+      userId: membership.userId,
+      content: () =>
+        membershipCycleCredits({
+          name,
+          planLabel,
+          peptideCredits: benefits.freePeptideCreditsPerPeriod,
+          includesSupplies: benefits.freeBacAndSyringes,
+        }),
+    })
+  }
 }
 
 // Admin-only. Flips a Zelle order from UNPAID → PAID, fires fulfillment
@@ -291,13 +319,17 @@ export async function POST(
             include: { product: { select: { name: true } } },
           })
           if (v && res.remaining <= LOW_STOCK_THRESHOLD) {
-            await createAdminNotification({
-              type: 'LOW_STOCK',
-              title: `Low stock: ${v.product.name} (${v.name})`,
-              body: `Variant inventory is at ${res.remaining}.`,
-              link: `/admin/products/${v.productId}/edit`,
-              entityType: 'ProductVariant',
-              entityId: v.id,
+            await notifyAdmin({
+              key: 'admin.low_stock',
+              dedupeKey: `variant:${v.id}:order:${order.id}`,
+              inapp: {
+                type: 'LOW_STOCK',
+                title: `Low stock: ${v.product.name} (${v.name})`,
+                body: `Variant inventory is at ${res.remaining}.`,
+                link: `/admin/products/${v.productId}/edit`,
+                entityType: 'ProductVariant',
+                entityId: v.id,
+              },
             })
           }
         } else {
@@ -307,13 +339,17 @@ export async function POST(
           )
           const p = await prisma.product.findUnique({ where: { id: item.productId } })
           if (p && res.remaining <= LOW_STOCK_THRESHOLD) {
-            await createAdminNotification({
-              type: 'LOW_STOCK',
-              title: `Low stock: ${p.name}`,
-              body: `Product inventory is at ${res.remaining}.`,
-              link: `/admin/products/${p.id}/edit`,
-              entityType: 'Product',
-              entityId: p.id,
+            await notifyAdmin({
+              key: 'admin.low_stock',
+              dedupeKey: `product:${p.id}:order:${order.id}`,
+              inapp: {
+                type: 'LOW_STOCK',
+                title: `Low stock: ${p.name}`,
+                body: `Product inventory is at ${res.remaining}.`,
+                link: `/admin/products/${p.id}/edit`,
+                entityType: 'Product',
+                entityId: p.id,
+              },
             })
           }
         }
@@ -375,21 +411,17 @@ export async function POST(
               data: { totalEarned: { increment: amount } },
             })
             // Tell the affiliate they earned — this relay was missing entirely.
-            if (aff.user?.email) {
-              const tpl = commissionEarned({
-                name: aff.user.name ?? 'there',
-                amount,
-                orderNumber: order.orderNumber,
-              })
-              void sendEmail({
-                to: aff.user.email,
-                subject: tpl.subject,
-                html: tpl.html,
-                text: tpl.text,
-              }).catch((err) =>
-                console.error('[mark-paid] commission email failed:', err),
-              )
-            }
+            void notifyEmail({
+              key: 'affiliate.commission_earned',
+              dedupeKey: order.id,
+              to: aff.user?.email,
+              content: () =>
+                commissionEarned({
+                  name: aff.user?.name ?? 'there',
+                  amount,
+                  orderNumber: order.orderNumber,
+                }),
+            })
           }
         }
       } catch (err) {
@@ -398,27 +430,25 @@ export async function POST(
     }
   }
 
-  // Customer "we got your payment" email — fire-and-forget.
-  void (async () => {
-    try {
-      const customerName =
-        order.shippingAddress?.name || order.user?.name || 'there'
-      const tpl = zellePaymentConfirmed({
-        orderNumber: order.orderNumber,
-        customerName,
-        total: order.total,
-        wholesale: order.salesChannel === 'WHOLESALE',
-      })
-      await sendEmail({
-        to: order.email,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
-      })
-    } catch (err) {
-      console.error('[mark-paid] payment-confirmed email failed:', err)
-    }
-  })()
+  // Customer "we got your payment" email — fire-and-forget, once per order
+  // (the order-screen PATCH path uses the same key).
+  // (Membership invoices get it too — a Club renewal has no other email.)
+  {
+    const isWholesaleOrder = order.salesChannel === 'WHOLESALE'
+    void notifyEmail({
+      key: isWholesaleOrder ? 'wholesale.payment_received' : 'order.payment_received',
+      dedupeKey: order.id,
+      to: order.email,
+      userId: order.userId,
+      content: () =>
+        zellePaymentConfirmed({
+          orderNumber: order.orderNumber,
+          customerName: order.shippingAddress?.name || order.user?.name || 'there',
+          total: order.total,
+          wholesale: isWholesaleOrder,
+        }),
+    })
+  }
 
   // Admin "go ship this" email — only for physical orders (not memberships).
   // Manual fulfillment phase: this is the trigger telling the owner the
@@ -426,8 +456,7 @@ export async function POST(
   if (!order.notes?.startsWith(MEMBERSHIP_NOTE_PREFIX) && !isTrainingInvoice(order.notes)) {
     void (async () => {
       try {
-        const adminEmail = process.env.ADMIN_EMAIL
-        if (!adminEmail || !order.shippingAddress) return
+        if (!order.shippingAddress) return
         const itemsList = order.items
           .map(
             (it) =>
@@ -492,11 +521,22 @@ Open in admin: ${process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.glo
   </div>
   <p style="margin:0;font-size:12px;color:#94a3b8;">Manual-fulfillment phase: paste the address above into your label tool and ship.</p>
 </div></body></html>`
-        await sendEmail({
-          to: adminEmail,
-          subject: `[ship] #${order.orderNumber} paid — $${(order.total / 100).toFixed(2)} — ${order.shippingAddress.city}, ${order.shippingAddress.state}`,
-          html,
-          text,
+        await notifyAdmin({
+          key: 'admin.payment_received',
+          dedupeKey: order.id,
+          inapp: {
+            type: 'PAYMENT_RECEIVED',
+            title: `Paid — ship #${order.orderNumber}`,
+            body: `$${(order.total / 100).toFixed(2)} · ${a.name}, ${a.city}, ${a.state}`,
+            link: `/admin/orders/${order.id}`,
+            entityType: 'Order',
+            entityId: order.id,
+          },
+          email: {
+            subject: `[ship] #${order.orderNumber} paid — $${(order.total / 100).toFixed(2)} — ${order.shippingAddress.city}, ${order.shippingAddress.state}`,
+            html,
+            text,
+          },
         })
       } catch (err) {
         console.error('[mark-paid] admin ship-alert email failed:', err)

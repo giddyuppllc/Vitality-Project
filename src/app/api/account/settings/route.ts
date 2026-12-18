@@ -4,6 +4,8 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { notifyEmail } from '@/lib/notify'
+import { emailChanged, passwordChanged } from '@/lib/email-templates'
 
 const settingsSchema = z.object({
   name: z.string().optional(),
@@ -80,10 +82,35 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ message: 'No changes' })
     }
 
-    await prisma.user.update({
+    const saved = await prisma.user.update({
       where: { id: session.user.id },
       data: updateData,
+      select: { updatedAt: true },
     })
+
+    // Security notices. The email-change one goes to the OLD address — the
+    // inbox that would otherwise never learn the account was moved.
+    const stamp = saved.updatedAt.getTime()
+    const name = user.name || 'there'
+    if (updateData.passwordHash) {
+      void notifyEmail({
+        key: 'account.password_changed',
+        dedupeKey: `${user.id}:settings:${stamp}`,
+        to: updateData.email ?? user.email,
+        userId: user.id,
+        content: () => passwordChanged({ name, changedAt: saved.updatedAt, via: 'settings' }),
+      })
+    }
+    if (updateData.email) {
+      const newEmail = updateData.email
+      void notifyEmail({
+        key: 'account.email_changed',
+        dedupeKey: `${user.id}:${stamp}`,
+        to: user.email,
+        userId: user.id,
+        content: () => emailChanged({ name, oldEmail: user.email, newEmail }),
+      })
+    }
 
     return NextResponse.json({ message: 'Settings updated' })
   } catch (error) {

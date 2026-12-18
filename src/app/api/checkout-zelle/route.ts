@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { generateOrderNumber, formatPrice } from '@/lib/utils'
 import { resolveTenantFromHost } from '@/lib/tenant'
 import { sendOwnerSms } from '@/lib/sms'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import {
   zelleOrderInstructions,
   zelleOrderAdminAlert,
@@ -502,80 +502,82 @@ export async function POST(req: NextRequest) {
     // so send a plain order confirmation instead of payment instructions.
     const isFree = total <= 0
 
+    const lineItems = orderItems.map((it) => ({
+      name: it.name,
+      quantity: it.quantity,
+      price: it.price,
+      total: it.total,
+    }))
     void (async () => {
       try {
         if (isFree) {
-          const conf = orderConfirmation({
-            orderNumber: order.orderNumber,
-            customerName,
-            items: orderItems.map((it) => ({
-              name: it.name,
-              quantity: it.quantity,
-              price: it.price,
-              total: it.total,
-            })),
-            subtotal,
-            total,
-            shippingAddress: data.shippingAddress,
-          })
-          await sendEmail({
+          await notifyEmail({
+            key: 'order.confirmation',
+            dedupeKey: order.id,
             to: data.email,
-            subject: conf.subject,
-            html: conf.html,
-            text: conf.text,
+            userId,
+            content: () =>
+              orderConfirmation({
+                orderNumber: order.orderNumber,
+                customerName,
+                items: lineItems,
+                subtotal,
+                total,
+                shippingAddress: data.shippingAddress,
+              }),
           })
         } else {
-          const instructions = zelleOrderInstructions({
-            orderNumber: order.orderNumber,
-            customerName,
-            items: orderItems.map((it) => ({
-              name: it.name,
-              quantity: it.quantity,
-              price: it.price,
-              total: it.total,
-            })),
-            subtotal,
-            total,
-            shippingAddress: data.shippingAddress,
-            zelleEmail: zelleConfig.email,
-            zelleDisplayName: zelleConfig.displayName,
-            zellePhone: zelleConfig.phone,
-            storeCreditUsed: creditToUse,
-          })
-          await sendEmail({
+          await notifyEmail({
+            key: 'order.zelle_instructions',
+            dedupeKey: order.id,
             to: data.email,
-            subject: instructions.subject,
-            html: instructions.html,
-            text: instructions.text,
+            userId,
+            content: () =>
+              zelleOrderInstructions({
+                orderNumber: order.orderNumber,
+                customerName,
+                items: lineItems,
+                subtotal,
+                total,
+                shippingAddress: data.shippingAddress,
+                zelleEmail: zelleConfig.email,
+                zelleDisplayName: zelleConfig.displayName,
+                zellePhone: zelleConfig.phone,
+                storeCreditUsed: creditToUse,
+              }),
           })
         }
 
-        const adminEmail = process.env.ADMIN_EMAIL
-        if (adminEmail) {
-          const alert = zelleOrderAdminAlert({
-            orderNumber: order.orderNumber,
-            orderId: order.id,
-            customerName,
-            customerEmail: data.email,
-            total,
-            itemCount: orderItems.length,
-            items: orderItems.map((it) => ({
-              name: it.name,
-              quantity: it.quantity,
-              price: it.price,
-              total: it.total,
-            })),
-            shippingAddress: data.shippingAddress,
-          })
-          await sendEmail({
-            to: adminEmail,
-            subject: isFree
-              ? `[Free member order] #${order.orderNumber} — ready to ship`
-              : alert.subject,
-            html: alert.html,
-            text: alert.text,
-          })
-        }
+        await notifyAdmin({
+          key: 'admin.order_new',
+          dedupeKey: order.id,
+          inapp: {
+            type: 'ORDER_NEW',
+            title: isFree
+              ? `Free member order #${order.orderNumber} — ready to ship`
+              : `New Zelle order #${order.orderNumber} — ${formatPrice(total)}`,
+            body: `${customerName} · ${data.email} · ${orderItems.length} item${orderItems.length === 1 ? '' : 's'}${isFree ? ' · covered by credits' : ' · awaiting payment'}`,
+            link: `/admin/orders/${order.id}`,
+            entityType: 'Order',
+            entityId: order.id,
+          },
+          email: () => {
+            const alert = zelleOrderAdminAlert({
+              orderNumber: order.orderNumber,
+              orderId: order.id,
+              customerName,
+              customerEmail: data.email,
+              total,
+              itemCount: orderItems.length,
+              items: lineItems,
+              shippingAddress: data.shippingAddress,
+            })
+            return {
+              ...alert,
+              subject: isFree ? `[Free member order] #${order.orderNumber} — ready to ship` : alert.subject,
+            }
+          },
+        })
 
         // Text the business owner — Zelle orders need a manual "mark paid";
         // free member orders just need shipping.

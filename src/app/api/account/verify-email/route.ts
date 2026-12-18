@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { randomBytes } from 'crypto'
 import { z } from 'zod'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { emailVerification } from '@/lib/email-templates'
 
 const postSchema = z.object({ email: z.string().email() })
@@ -38,22 +38,13 @@ export async function POST(req: NextRequest) {
         process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
       const verifyUrl = `${baseUrl}/api/account/verify-email?token=${token}`
 
-      void (async () => {
-        try {
-          const tpl = emailVerification({
-            name: user.name || 'there',
-            verifyUrl,
-          })
-          await sendEmail({
-            to: user.email,
-            subject: tpl.subject,
-            html: tpl.html,
-            text: tpl.text,
-          })
-        } catch (err) {
-          console.error('Verification email failed:', err)
-        }
-      })()
+      void notifyEmail({
+        key: 'account.verify_email',
+        dedupeKey: `${user.id}:${token}`,
+        to: user.email,
+        userId: user.id,
+        content: () => emailVerification({ name: user.name || 'there', verifyUrl }),
+      })
     }
 
     return generic
