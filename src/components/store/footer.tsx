@@ -56,6 +56,7 @@ export function Footer() {
               <li><Link href="/contact" className="hover:text-white transition-colors">Contact</Link></li>
               <li><Link href="/shipping" className="hover:text-white transition-colors">Shipping Policy</Link></li>
               <li><Link href="/affiliate" className="hover:text-white transition-colors">Affiliates</Link></li>
+              <li><Link href="/wholesale" className="hover:text-white transition-colors">Wholesale</Link></li>
               <li><Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
               <li><Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link></li>
             </ul>

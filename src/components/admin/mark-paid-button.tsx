@@ -16,7 +16,7 @@ export function MarkPaidButton({ orderId }: { orderId: string }) {
 
     if (
       !window.confirm(
-        'Confirm Zelle deposit was received for this order? This will mark the order paid, route fulfillment, and email the customer.',
+        'Confirm payment was received for this order (Zelle deposit or pay link)? This will mark the order paid, route fulfillment, and email the customer.',
       )
     ) {
       return

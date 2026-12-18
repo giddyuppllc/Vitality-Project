@@ -9,7 +9,7 @@ import {
   Settings, Tag, Truck, Link2, LogOut, Building2, Sparkles, Factory,
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
-  Menu, X, Calculator,
+  Menu, X, Calculator, Store,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
@@ -43,6 +43,7 @@ const MORE: NavItem[] = [
   { href: '/admin/facilities', label: 'Facilities', icon: Factory },
   { href: '/admin/leads', label: 'Leads', icon: UserSquare },
   { href: '/admin/organizations', label: 'Organizations', icon: Building2 },
+  { href: '/admin/wholesale', label: 'Wholesale', icon: Store },
   { href: '/admin/campaigns', label: 'Campaigns', icon: Send },
   { href: '/admin/segments', label: 'Segments', icon: Filter },
   { href: '/admin/affiliates', label: 'Affiliates', icon: Link2 },

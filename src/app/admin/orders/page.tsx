@@ -11,7 +11,7 @@ const ORDER_STATUSES: OrderStatus[] = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELI
 const PAYMENT_STATUSES: PaymentStatus[] = ['UNPAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED']
 
 type Props = {
-  searchParams: Promise<{ q?: string; status?: string; payment?: string; page?: string }>
+  searchParams: Promise<{ q?: string; status?: string; payment?: string; page?: string; channel?: string }>
 }
 
 // The list used to be the newest 100 orders with no search, filter or paging
@@ -21,11 +21,13 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
   const q = (sp.q ?? '').trim()
   const status = ORDER_STATUSES.find((s) => s === sp.status)
   const payment = PAYMENT_STATUSES.find((s) => s === sp.payment)
+  const channel = sp.channel === 'WHOLESALE' ? ('WHOLESALE' as const) : undefined
   const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1)
 
   const where: Prisma.OrderWhereInput = {
     ...(status ? { status } : {}),
     ...(payment ? { paymentStatus: payment } : {}),
+    ...(channel ? { salesChannel: channel } : {}),
     ...(q
       ? {
           OR: [
@@ -56,11 +58,12 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
     if (q) usp.set('q', q)
     if (status) usp.set('status', status)
     if (payment) usp.set('payment', payment)
+    if (channel) usp.set('channel', channel)
     if (n > 1) usp.set('page', String(n))
     const qs = usp.toString()
     return `/admin/orders${qs ? `?${qs}` : ''}`
   }
-  const filtered = Boolean(q || status || payment)
+  const filtered = Boolean(q || status || payment || channel)
 
   const statusVariant = (s: string) =>
     s === 'DELIVERED' ? 'success' :
@@ -120,6 +123,15 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
             <option key={s} value={s}>{s.replace('_', ' ')}</option>
           ))}
         </select>
+        <select
+          name="channel"
+          defaultValue={channel ?? ''}
+          aria-label="Filter by channel"
+          className="bg-dark-700 border border-white/10 rounded-lg text-sm px-2 py-1.5"
+        >
+          <option value="">All channels</option>
+          <option value="WHOLESALE">Wholesale</option>
+        </select>
         <button type="submit" className="text-xs uppercase tracking-wider text-brand-300 hover:text-brand-200 px-2 py-1">
           Search
         </button>
@@ -163,12 +175,18 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                     {order.paymentMethod === 'zelle' && (
                       <span className="text-[10px] uppercase tracking-wider text-white/40">via Zelle</span>
                     )}
+                    {order.paymentMethod === 'paylink' && (
+                      <span className="text-[10px] uppercase tracking-wider text-amber-300/80">pay link</span>
+                    )}
+                    {order.salesChannel === 'WHOLESALE' && (
+                      <span className="text-[10px] uppercase tracking-wider text-brand-300">Wholesale</span>
+                    )}
                   </div>
                 </td>
                 <td className="px-5 py-4 text-sm text-white/40">{formatDate(order.createdAt)}</td>
                 <td className="px-5 py-4">
                   <div className="flex items-center justify-end gap-2">
-                    {order.paymentMethod === 'zelle' && order.paymentStatus === 'UNPAID' && (
+                    {(order.paymentMethod === 'zelle' || order.paymentMethod === 'paylink') && order.paymentStatus === 'UNPAID' && (
                       <MarkPaidButton orderId={order.id} />
                     )}
                     <Link href={`/admin/orders/${order.id}`} className="p-1.5 text-white/30 hover:text-white transition-colors">
