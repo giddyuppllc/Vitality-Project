@@ -12,7 +12,7 @@ interface OrderOption {
   orderNumber: string
 }
 
-export default function NewTicketPage() {
+export function NewTicketForm() {
   const router = useRouter()
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')

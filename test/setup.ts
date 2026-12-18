@@ -1,4 +1,13 @@
-import { vi } from 'vitest'
+import { afterAll, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+// Uploaded CoA files go to a temp dir, never into public/coa (tests used to
+// leave *-coa-photo.png / *-first.png files there, served on the live site).
+const coaDir = mkdtempSync(path.join(tmpdir(), 'vp-test-coa-'))
+process.env.COA_FILES_DIR = coaDir
+afterAll(() => rmSync(coaDir, { recursive: true, force: true }))
 
 // Fixed, obviously-fake secrets for the test process only.
 process.env.NEXTAUTH_SECRET = 'test-nextauth-secret-not-real'

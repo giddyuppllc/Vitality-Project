@@ -10,7 +10,6 @@ import {
   Check,
   AlertCircle,
   Mail,
-  MessageSquareText,
   Phone,
 } from 'lucide-react'
 
@@ -239,13 +238,7 @@ export default function SettingsPage() {
             checked={commPrefs.marketingEmail}
             onChange={(v) => updateCommPref('marketingEmail', v)}
           />
-          <PrefRow
-            icon={<MessageSquareText className="w-4 h-4 text-purple-400" />}
-            label="SMS"
-            desc="Text message updates. Placeholder — not yet wired."
-            checked={commPrefs.sms}
-            onChange={(v) => updateCommPref('sms', v)}
-          />
+          {/* SMS updates are not offered until text messaging is set up. */}
           <PrefRow
             icon={<Phone className="w-4 h-4 text-amber-400" />}
             label="Phone contact OK"

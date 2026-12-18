@@ -11,7 +11,9 @@ import { prisma } from '@/lib/prisma'
  * Files live in public/coa, which docker-compose mounts from the host
  * (./public/coa) so they survive rebuilds; nginx serves them directly.
  */
-export const COA_DIR = path.resolve(process.cwd(), 'public', 'coa')
+export const COA_DIR = process.env.COA_FILES_DIR
+  ? path.resolve(process.env.COA_FILES_DIR) // tests: a temp dir, never public/coa
+  : path.resolve(process.cwd(), 'public', 'coa')
 
 // Served from the store's own origin (/coa/...), so only document/image types:
 // an uploaded .html or .svg would be stored XSS on vitalityproject.global.
@@ -54,7 +56,7 @@ export async function saveCoaFile(file: File): Promise<SavedFile> {
 /** Best-effort removal of a stored file — only ever inside public/coa. */
 export async function removeCoaFile(documentUrl: string | null | undefined): Promise<void> {
   if (!documentUrl?.startsWith('/coa/')) return
-  const filePath = path.resolve(process.cwd(), 'public', documentUrl.replace(/^\//, ''))
+  const filePath = path.resolve(COA_DIR, documentUrl.slice('/coa/'.length))
   if (path.dirname(filePath) !== COA_DIR) return
   await fs.unlink(filePath).catch(() => {})
 }

@@ -174,7 +174,13 @@ export async function notifySince(now = new Date()): Promise<Date> {
   const row = await prisma.siteSetting.findUnique({ where: { key: SINCE_KEY } })
   const d = row ? new Date(row.value) : null
   if (d && !Number.isNaN(d.getTime())) return d
-  await prisma.siteSetting.upsert({ where: { key: SINCE_KEY }, update: {}, create: { key: SINCE_KEY, value: now.toISOString() } })
+  // Create-or-ignore, then read: two first runs at once (two events in the
+  // same moment) both try to create the row. An upsert there raised P2002 in
+  // the loser and its event notification was dropped; ON CONFLICT DO NOTHING
+  // never throws, and both then read the one row that won.
+  await prisma.$executeRaw`
+    INSERT INTO site_settings (key, value, "updatedAt") VALUES (${SINCE_KEY}, ${now.toISOString()}, now())
+    ON CONFLICT (key) DO NOTHING`
   const again = await prisma.siteSetting.findUniqueOrThrow({ where: { key: SINCE_KEY } })
   return new Date(again.value)
 }

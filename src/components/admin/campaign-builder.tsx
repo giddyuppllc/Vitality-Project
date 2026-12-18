@@ -324,9 +324,9 @@ export function CampaignBuilder({
               type="button"
               disabled
               className="px-4 py-3 rounded-xl border border-white/5 bg-dark-800 text-white/30 flex items-center gap-2 cursor-not-allowed"
-              title="SMS channel coming soon"
+              title="Text messaging is not set up for campaigns"
             >
-              <MessageSquare className="w-4 h-4" /> SMS (coming soon)
+              <MessageSquare className="w-4 h-4" /> SMS (not set up)
             </button>
           </div>
         </div>
