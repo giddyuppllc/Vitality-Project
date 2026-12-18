@@ -42,3 +42,6 @@ scripts/out/
 .dev-db-*/
 private-uploads/
 .dev-db-fit/
+
+# test artifacts written by the COA tests
+public/coa/*-first.png
