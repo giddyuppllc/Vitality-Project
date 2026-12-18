@@ -1,5 +1,6 @@
 import library from '@/content/peptide-library.json'
 import { prisma } from '@/lib/prisma'
+import { catalogCached } from '@/lib/catalog-cache'
 import { TIER_BENEFITS } from '@/lib/membership-tiers'
 import { memberDisplay } from '@/lib/member-price'
 import type { MembershipTier } from '@prisma/client'
@@ -59,16 +60,24 @@ export interface StoreOffer {
 
 /** Live store prices for these slugs, as this member would pay them. */
 export async function storeOffers(slugs: string[], accessTier: MembershipTier): Promise<Map<string, StoreOffer>> {
-  const products = await prisma.product.findMany({
-    where: { slug: { in: slugs }, status: 'ACTIVE' },
-    select: {
-      slug: true,
-      price: true,
-      memberPrice: true,
-      images: { take: 1, orderBy: { position: 'asc' }, select: { url: true } },
-      variants: { select: { name: true, price: true, memberPrice: true }, orderBy: { price: 'asc' } },
-    },
-  })
+  // Every ACTIVE product's public price data, from the shared catalogue cache
+  // (lib/catalog-cache — invalidated by every product/price/stock write);
+  // the member's own price is worked out below, never cached.
+  const wanted = new Set(slugs)
+  const products = (
+    await catalogCached('vip:offers', () =>
+      prisma.product.findMany({
+        where: { status: 'ACTIVE' },
+        select: {
+          slug: true,
+          price: true,
+          memberPrice: true,
+          images: { take: 1, orderBy: { position: 'asc' }, select: { url: true } },
+          variants: { select: { name: true, price: true, memberPrice: true }, orderBy: { price: 'asc' } },
+        },
+      }),
+    )
+  ).filter((p) => wanted.has(p.slug))
   const isMember = accessTier !== 'NONE'
   const pricing = { isMember, discountPct: TIER_BENEFITS[accessTier].permanentDiscountPct }
   const out = new Map<string, StoreOffer>()

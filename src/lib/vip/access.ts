@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
 import type { MembershipTier } from '@prisma/client'
@@ -57,19 +58,22 @@ export interface VipViewer {
 }
 
 export async function loadVipViewer(userId: string): Promise<VipViewer | null> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      username: true,
-      role: true,
-      vipProfile: { select: { displayName: true, avatarUrl: true, suspendedAt: true, welcomeEmailAt: true, onboardedAt: true } },
-    },
-  })
+  // Independent reads, run together (they ran one after the other).
+  const [user, { tier, membership }] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        username: true,
+        role: true,
+        vipProfile: { select: { displayName: true, avatarUrl: true, suspendedAt: true, welcomeEmailAt: true, onboardedAt: true } },
+      },
+    }),
+    getUserMembership(userId),
+  ])
   if (!user) return null
-  const { tier, membership } = await getUserMembership(user.id)
   const isAdmin = user.role === 'ADMIN'
   return {
     userId: user.id,
@@ -91,12 +95,18 @@ export async function loadVipViewer(userId: string): Promise<VipViewer | null> {
   }
 }
 
-export async function getVipViewer(): Promise<VipViewer | null> {
+/**
+ * The signed-in clubhouse viewer. Wrapped in React cache(): the members'
+ * layout and the page both gate on it, and within one page render they now
+ * share one lookup instead of repeating it (per request only — never shared
+ * between requests or users).
+ */
+export const getVipViewer = cache(async (): Promise<VipViewer | null> => {
   const session = await getServerSession(authOptions)
   const id = session?.user?.id
   if (!id) return null
   return loadVipViewer(id)
-}
+})
 
 /** Every clubhouse API response is private and never cached by a CDN. */
 export function vipJson(data: unknown, init: { status?: number } = {}) {
