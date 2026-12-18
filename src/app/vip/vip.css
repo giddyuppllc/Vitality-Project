@@ -302,10 +302,11 @@ body.vip-theme::after {
 }
 
 /* ── Cards: lift, accent edge glow, pointer spotlight, tilt, image pan ── */
-@layer components {
-  a.vip-surface,
-  a.vip-surface-strong,
-  .vip-card {
+/* Unlayered on purpose: a card's own `transition-colors` utility must not
+   switch off the lift and tilt easing. */
+a.vip-surface,
+a.vip-surface-strong,
+.vip-card {
     transition:
       translate var(--vip-dur) var(--vip-ease-out),
       scale var(--vip-dur-fast) var(--vip-ease-out),
@@ -313,7 +314,6 @@ body.vip-theme::after {
       box-shadow var(--vip-dur) var(--vip-ease-out),
       border-color var(--vip-dur) var(--vip-ease-out),
       background-color var(--vip-dur-fast) ease;
-  }
 }
 @media (hover: hover) {
   a.vip-surface:hover,
@@ -345,7 +345,7 @@ a.vip-surface-strong:active,
    a quieter lift on hover. */
 @media (hover: hover) {
   li.vip-surface:hover,
-  article.vip-surface.group:hover {
+  article.vip-surface:hover {
     border-color: rgb(var(--vip-accent-rgb) / 0.28);
     box-shadow: 0 22px 46px -28px rgb(var(--vip-accent-rgb) / 0.5);
   }
@@ -486,6 +486,14 @@ a.vip-surface-strong:active,
   background: currentColor;
   animation: vip-pulse-ring 1.6s var(--vip-ease-out) infinite;
 }
+
+/* A streak flame that flickers. */
+@keyframes vip-flame {
+  0%, 100% { transform: scale(1) rotate(0); }
+  30% { transform: scale(1.12, 1.18) rotate(-4deg); }
+  60% { transform: scale(0.96, 1.06) rotate(3deg); }
+}
+.vip-flame { transform-origin: 50% 90%; filter: drop-shadow(0 0 6px rgba(212, 178, 106, 0.7)); animation: vip-flame 1.8s ease-in-out infinite; }
 
 /* Notification bell + unread badge. */
 @keyframes vip-bell {
@@ -685,6 +693,28 @@ a.vip-surface-strong:active,
   }
 }
 
+/* A hairline of the area's accent under the top bar; a soft light runs along it. */
+@keyframes vip-line-run {
+  from { transform: translate3d(-60%, 0, 0); }
+  to { transform: translate3d(160%, 0, 0); }
+}
+.vip-header-line {
+  pointer-events: none;
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1px;
+  overflow: hidden;
+  background: linear-gradient(90deg, transparent, rgb(var(--vip-accent-rgb) / 0.55) 30%, rgb(var(--vip-accent-rgb) / 0.55) 70%, transparent);
+}
+.vip-header-line::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, var(--vip-accent-soft), transparent);
+  animation: vip-line-run 7s var(--vip-ease-io) infinite;
+}
+
 /* FAQ / disclosure answers ease in when opened. */
 details[open] > :not(summary) { animation: vip-enter 420ms var(--vip-ease-out); }
 
@@ -724,6 +754,8 @@ details[open] > :not(summary) { animation: vip-enter 420ms var(--vip-ease-out); 
   .vip-tab-on .vip-nav-icon,
   .vip-tab-bar-glow,
   .vip-float,
+  .vip-flame,
+  .vip-header-line::after,
   details[open] > :not(summary) {
     animation: none !important;
   }

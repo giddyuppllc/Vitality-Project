@@ -12,6 +12,7 @@ import { MessageButton, ProfileMenu, UnblockButton } from '@/components/vip/prof
 import { PostGrid } from '@/components/vip/post-grid'
 import { MemberRow } from '@/components/vip/social'
 import { cn } from '@/lib/utils'
+import { CountUp } from '@/components/vip/motion/count-up'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Member' }
@@ -64,7 +65,7 @@ export default async function MemberProfilePage({
   const stat = (n: number, label: string, t: Tab | null) => {
     const inner = (
       <>
-        <span className="block text-lg font-bold text-white">{n}</span>
+        <span className="block text-lg font-bold text-white"><CountUp value={n} /></span>
         <span className="block text-xs text-white/65">{label}</span>
       </>
     )

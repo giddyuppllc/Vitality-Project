@@ -110,9 +110,11 @@ export function VipShell({
   }
 
   return (
-    <div className="min-h-screen">
+    // Each area has its own accent (lib/vip/motion.ts): nav glow, header line, cards.
+    <div className="min-h-screen" style={accentStyle(accentForPath(pathname))}>
       {/* Top bar */}
       <header className="vip-no-print sticky top-0 z-40 border-b border-white/[0.07] bg-[#070b14]/85 backdrop-blur-xl">
+        <span className="vip-header-line" aria-hidden="true" />
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href="/dashboard" className="vip-focus rounded-xl" aria-label="Clubhouse home">
             <span className="sm:hidden"><Wordmark compact /></span>
@@ -209,9 +211,7 @@ export function VipShell({
           </div>
         </aside>
 
-        <main id="main" className="vip-safe-bottom min-w-0 flex-1" style={accentStyle(accentForPath(pathname))}>
-          {children}
-        </main>
+        <main id="main" className="vip-safe-bottom min-w-0 flex-1">{children}</main>
       </div>
 
       {/* Mobile tab bar */}
