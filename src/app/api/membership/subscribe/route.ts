@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { TIER_BENEFITS } from '@/lib/membership'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { generateOrderNumber } from '@/lib/utils'
@@ -238,11 +238,12 @@ Amount: ${amount}
 Membership turns on the moment funds arrive — usually same day.
 
 — The Vitality Project`
-        await sendEmail({
-          to: session.user.email!,
-          subject: `Activate your ${TIER_LABELS[tier]} membership — Zelle ${amount}`,
-          html,
-          text,
+        await notifyEmail({
+          key: 'membership.invoice',
+          dedupeKey: order.id,
+          to: session.user.email,
+          userId: session.user.id,
+          content: { subject: `Activate your ${TIER_LABELS[tier]} membership — Zelle ${amount}`, html, text },
         })
       } catch (err) {
         console.error('[membership/subscribe] email send failed:', err)

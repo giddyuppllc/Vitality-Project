@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { TIER_BENEFITS } from '@/lib/membership'
@@ -209,11 +209,12 @@ Amount: ${amountStr}
 
 — The Vitality Project`
 
-      await sendEmail({
+      await notifyEmail({
+        key: 'membership.renewal_invoice',
+        dedupeKey: `${m.id}:${orderNumber}`,
         to: m.user.email,
-        subject: `${planLabel} renewal — ${amountStr} via Zelle (memo ${orderNumber})`,
-        html,
-        text,
+        userId: m.userId,
+        content: { subject: `${planLabel} renewal — ${amountStr} via Zelle (memo ${orderNumber})`, html, text },
       })
 
       invoiced += 1

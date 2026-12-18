@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { membershipRenewalOverdue, membershipSuspended } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { TIER_BENEFITS } from '@/lib/membership'
@@ -147,7 +147,13 @@ async function doRun(dryRun: boolean) {
           daysLeftInGrace: decision.daysLeftInGrace,
           zelle,
         })
-        await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text })
+        await notifyEmail({
+          key: 'membership.overdue',
+          dedupeKey: `${m.id}:${invoiceNumber}:d${decision.daysOverdue}`,
+          to: email,
+          userId: m.userId,
+          content: tpl,
+        })
         await prisma.membership.update({
           where: { id: m.id },
           data: { lastOverdueNoticeAt: now },
@@ -182,7 +188,25 @@ async function doRun(dryRun: boolean) {
         daysOverdue: decision.daysOverdue,
         zelle,
       })
-      await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text })
+      await notifyEmail({
+        key: 'membership.paused',
+        dedupeKey: `${m.id}:${invoiceNumber}`,
+        to: email,
+        userId: m.userId,
+        content: tpl,
+      })
+      await notifyAdmin({
+        key: 'admin.membership_lapsed',
+        dedupeKey: `${m.id}:${invoiceNumber}`,
+        inapp: {
+          type: 'MEMBERSHIP',
+          title: `Membership paused: ${m.user?.name ?? email}`,
+          body: `${planLabel} renewal ${decision.daysOverdue} days overdue — benefits paused until invoice ${invoiceNumber} is paid.`,
+          link: '/admin/members',
+          entityType: 'Membership',
+          entityId: m.id,
+        },
+      })
     }
     suspended += 1
   }

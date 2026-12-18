@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { abandonedCart } from '@/lib/email-templates'
 import { trackCronRun } from '@/lib/cron-tracker'
 
@@ -54,6 +54,7 @@ async function runJob(): Promise<{ scanned: number; sent: number; skipped: numbe
     {
       email: string
       name: string
+      latest: number
       items: Array<{ name: string; quantity: number; price: number }>
     }
   >()
@@ -62,8 +63,10 @@ async function runJob(): Promise<{ scanned: number; sent: number; skipped: numbe
     const bucket = byUser.get(ci.user.id) ?? {
       email: ci.user.email,
       name: ci.user.name ?? 'there',
+      latest: 0,
       items: [],
     }
+    bucket.latest = Math.max(bucket.latest, ci.updatedAt.getTime())
     bucket.items.push({
       name: ci.product.name,
       quantity: ci.quantity,
@@ -113,15 +116,24 @@ async function runJob(): Promise<{ scanned: number; sent: number; skipped: numbe
         name: bundle.name,
         items: bundle.items,
         cartUrl: `${APP_URL}/cart`,
-        unsubscribeUrl: `${APP_URL}/account/settings`,
+        unsubscribeUrl: `${APP_URL}/account/notifications`,
       })
 
-      await sendEmail({
+      // Marketing: respects the owner's switch and the customer's own
+      // "cart reminders" opt-out. Keyed on this cart's last change, so the
+      // same cart is never reminded twice.
+      const res = await notifyEmail({
+        key: 'cart.abandoned',
+        dedupeKey: `${userId}:${bundle.latest}`,
         to: bundle.email,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
+        userId,
+        content: tpl,
       })
+      if (res.outcome !== 'sent') {
+        if (res.outcome === 'failed') errors += 1
+        else skipped += 1
+        continue
+      }
 
       // Log so the next run dedupes us, and so admins can audit who got
       // pestered when. Status SENT is optimistic; bounces/opens flow back

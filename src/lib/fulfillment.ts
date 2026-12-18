@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { orderShipped, fulfillmentRequest } from '@/lib/email-templates'
 import {
   createNetSuiteOrder,
@@ -426,26 +427,22 @@ export async function shipFulfillment(
         },
       })
 
-      // Fire-and-forget customer notification
-      void (async () => {
-        try {
-          const tpl = orderShipped({
+      // Fire-and-forget customer notification — keyed on the order, the
+      // same key the order screen uses, so it is sent exactly once.
+      void notifyEmail({
+        key: 'order.shipped',
+        dedupeKey: order.id,
+        to: order.email,
+        userId: order.userId,
+        content: () =>
+          orderShipped({
             orderNumber: order.orderNumber,
             customerName: order.user?.name || 'there',
             trackingNumber: tracking.number,
             trackingUrl: tracking.url ?? null,
             carrier: tracking.carrier ?? null,
-          })
-          await sendEmail({
-            to: order.email,
-            subject: tpl.subject,
-            html: tpl.html,
-            text: tpl.text,
-          })
-        } catch (err) {
-          console.error('Shipping email failed:', err)
-        }
-      })()
+          }),
+      })
     }
   }
 

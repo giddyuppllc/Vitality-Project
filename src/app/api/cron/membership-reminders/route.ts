@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { membershipSignupReminder } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { TIER_BENEFITS } from '@/lib/membership'
@@ -173,13 +173,14 @@ async function doRun() {
     })
 
     try {
-      const r = await sendEmail({
+      const r = await notifyEmail({
+        key: 'membership.signup_reminder',
+        dedupeKey: `${m.id}:${invoice.orderNumber}:day${nextDue}`,
         to: m.user.email,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
+        userId: m.userId,
+        content: tpl,
       })
-      if (r.success) {
+      if (r.outcome !== 'failed' && r.outcome !== 'disabled') {
         await prisma.membership.update({
           where: { id: m.id },
           data: { lastReminderSentAt: new Date() },
@@ -196,7 +197,7 @@ async function doRun() {
           membershipId: m.id,
           email: m.user.email,
           status: 'failed',
-          error: r.error,
+          error: r.error ?? r.outcome,
         })
       }
     } catch (err) {

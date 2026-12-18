@@ -11,7 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendEmail } from "@/lib/email";
+import { notifyEmail } from "@/lib/notify";
 import { paymentReminder } from "@/lib/email-templates";
 import { getZelleIdentity } from "@/lib/zelle";
 import { trackCronRun } from "@/lib/cron-tracker";
@@ -116,16 +116,24 @@ async function doRun() {
         zelle,
       });
 
-      const result = await sendEmail({
+      const result = await notifyEmail({
+        key: "order.payment_reminder",
+        dedupeKey: order.id,
         to: order.email,
-        subject: `Reminder — Zelle payment for order ${order.orderNumber}`,
-        html,
+        content: { subject: `Reminder — Zelle payment for order ${order.orderNumber}`, html },
         tags: [{ name: "type", value: "payment_reminder" }],
       });
 
-      if (!result.success) {
+      if (result.outcome === "failed") {
         failed++;
         results.push({ orderNumber: order.orderNumber, status: "failed", error: result.error });
+        continue;
+      }
+      if (result.outcome === "disabled") {
+        // Switched off in /admin/notifications/settings — leave the order
+        // unmarked so it is reminded if the owner switches it back on.
+        alreadySent++;
+        results.push({ orderNumber: order.orderNumber, status: "already-sent", error: "switched off" });
         continue;
       }
 

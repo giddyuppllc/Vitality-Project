@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { grantStoreCredit, processRefund } from '@/lib/store-credit'
 import { restoreOrderCredit } from '@/lib/order-credit'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { orderRefunded } from '@/lib/email-templates'
 import { z } from 'zod'
 
@@ -211,24 +211,31 @@ export async function POST(
       },
     })
 
-    // Notify customer
-    void (async () => {
-      try {
-        const tpl = orderRefunded({
+    // Notify customer (once per refund row) and leave a record for the other admins.
+    void notifyEmail({
+      key: 'order.refunded',
+      dedupeKey: refundRow.id,
+      to: order.email,
+      userId: order.userId,
+      content: () =>
+        orderRefunded({
           orderNumber: order.orderNumber,
           customerName: order.user?.name ?? 'there',
           amount,
-        })
-        await sendEmail({
-          to: order.email,
-          subject: tpl.subject,
-          html: tpl.html,
-          text: tpl.text,
-        })
-      } catch (err) {
-        console.error('Refund email failed:', err)
-      }
-    })()
+        }),
+    })
+    void notifyAdmin({
+      key: 'admin.refund_issued',
+      dedupeKey: refundRow.id,
+      inapp: {
+        type: 'ORDER_REFUND_REQUEST',
+        title: `Refund $${(amount / 100).toFixed(2)} on #${order.orderNumber}`,
+        body: `${fullyRefunded ? 'Full' : 'Partial'} refund via ${refundMethod === 'store_credit' ? 'store credit' : 'original payment'} by ${session.user.email ?? 'an admin'}: ${reason}`.slice(0, 1000),
+        link: `/admin/orders/${order.id}`,
+        entityType: 'Order',
+        entityId: order.id,
+      },
+    })
 
     return NextResponse.json({
       ok: true,

@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { sendEmail } from "@/lib/email";
+import { notifyEmail } from "@/lib/notify";
 import { membershipInvoice } from "@/lib/email-templates";
 import { getZelleIdentity } from "@/lib/zelle";
 
@@ -70,16 +70,19 @@ export async function POST(req: NextRequest) {
       zelle,
     });
 
-    sendEmail({
+    // Keyed on the signup + plan: re-submitting the same form never re-mails.
+    void notifyEmail({
+      key: "membership.invoice",
+      dedupeKey: `signup:${signup.id}:${plan}`,
       to: email,
-      subject: `Activate your ${planDetails.label} membership — Zelle ${(planDetails.cents / 100).toFixed(2)}`,
-      html,
+      content: {
+        subject: `Activate your ${planDetails.label} membership — Zelle ${(planDetails.cents / 100).toFixed(2)}`,
+        html,
+      },
       tags: [
         { name: "type", value: "membership_invoice" },
         { name: "plan", value: plan },
       ],
-    }).catch((err) => {
-      console.error("[/api/membership] invoice send failed:", err);
     });
 
     return NextResponse.json(

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin } from '@/lib/notify'
 import { trackCronRun } from '@/lib/cron-tracker'
 import { expireUnpaidZelleOrders } from '@/lib/zelle-expiry'
 
@@ -88,12 +88,6 @@ async function doRun() {
       continue
     }
 
-    const adminEmail = process.env.ADMIN_EMAIL
-    if (!adminEmail) {
-      failed += 1
-      results.push({ orderNumber: order.orderNumber, status: 'failed', error: 'ADMIN_EMAIL not set' })
-      continue
-    }
 
     const ageDays = Math.floor((Date.now() - new Date(order.createdAt).getTime()) / 86400e3)
     const customer = order.shippingAddress?.name || order.email
@@ -120,13 +114,26 @@ async function doRun() {
     const text = `Stale Zelle order #${order.orderNumber}\n\n${ageDays} days unpaid.\nCustomer: ${customer}\nEmail: ${order.email}\nTotal: $${(order.total / 100).toFixed(2)}\nPlaced: ${order.createdAt}\n\nOpen: ${process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'}/admin/orders/${order.id}\n`
 
     try {
-      const result = await sendEmail({
-        to: adminEmail,
-        subject: `[stale Zelle] #${order.orderNumber} — ${ageDays} days unpaid — $${(order.total / 100).toFixed(2)}`,
-        html,
-        text,
+      const result = await notifyAdmin({
+        key: 'admin.zelle_stale',
+        dedupeKey: order.id,
+        inapp: {
+          type: 'FULFILLMENT_DELAYED',
+          title: `Zelle order #${order.orderNumber} unpaid ${ageDays} days`,
+          body: `${customer} · ${order.email} · $${(order.total / 100).toFixed(2)}. Nudge, mark paid, or cancel.`,
+          link: `/admin/orders/${order.id}`,
+          entityType: 'Order',
+          entityId: order.id,
+        },
+        email: {
+          subject: `[stale Zelle] #${order.orderNumber} — ${ageDays} days unpaid — $${(order.total / 100).toFixed(2)}`,
+          html,
+          text,
+        },
       })
-      if (result.success) {
+      // Done when the email went (or was already sent / switched off / has no
+      // address) and the bell entry exists — only a real failure retries.
+      if (result.email !== 'failed' && result.inapp !== 'failed') {
         await prisma.siteSetting.create({
           data: {
             key: markerKey,
@@ -141,7 +148,7 @@ async function doRun() {
         results.push({ orderNumber: order.orderNumber, status: 'nudged' })
       } else {
         failed += 1
-        results.push({ orderNumber: order.orderNumber, status: 'failed', error: result.error })
+        results.push({ orderNumber: order.orderNumber, status: 'failed', error: `email=${result.email} inapp=${result.inapp}` })
       }
     } catch (err) {
       failed += 1
