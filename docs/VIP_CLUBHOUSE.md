@@ -59,6 +59,8 @@ Every email carries signed one-click preference links (`/email?u&k&t`, HMAC with
 
 **Held until the domain resolves.** Every clubhouse email links to vitalityproject.vip, so `sendVipEmail` sends nothing until the domain has an A or AAAA record on public DNS (1.1.1.1 / 8.8.8.8, checked from the app; a "not yet" is re-checked every 5 minutes, a "yes" is remembered; `lib/vip/live.ts`). A held welcome releases its claim and goes out on the member's next trigger. A held reward notice stays pending (`vip_reward_grants.noticeAt` null) and the daily rewards run sends it on a later day of the same month; a month's notice is never sent after that month ends. The store credit itself is never held. `VIP_MAIL_REQUIRE_DNS=0` turns the check off.
 
+**Notification centre (12-17):** 61 automated notification types (email + in-app) — membership lifecycle, events, rewards, referrals, Academy, fitness, Library, weekly digest, security, team alerts — each with an admin switch at `/admin/vip/notifications` (new emails start off for review), member email groups on `/settings`, one-click unsubscribe and exactly-once delivery. Cron `/api/cron/vip-lifecycle` every 15 min; migration `006_vip_notifications.sql`. Full table: **docs/NOTIFICATIONS_VIP.md**.
+
 New cron `/api/cron/vip-notify` (every 15 min): event reminders, the digest, and the next date of each **monthly event series** (`VipEvent.repeatMonthly`: when the latest occurrence starts, the next one — same weekday-of-month, same local time — is published; untick "Repeats monthly" on the latest to end a series).
 
 ## Content
