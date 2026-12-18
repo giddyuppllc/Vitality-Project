@@ -9,7 +9,7 @@ import {
   Settings, Tag, Truck, Link2, LogOut, Building2, Sparkles, Factory,
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
-  Menu, X,
+  Menu, X, Calculator,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
@@ -30,6 +30,7 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/customers', label: 'Customers', icon: Users },
   { href: '/admin/members', label: 'Members', icon: Crown },
   { href: '/admin/products', label: 'Products', icon: Package },
+  { href: '/admin/pricing', label: 'Pricing & margins', icon: Calculator },
   { href: '/admin/support', label: 'Support', icon: MessageSquare },
 ]
 

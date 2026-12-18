@@ -1,0 +1,53 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { logAudit } from '@/lib/audit'
+import { PricingError, applyPricing, loadPricingRows, pricingPatchSchema } from '@/lib/admin/pricing-grid'
+import { pricingCsv } from '@/lib/admin/pricing-csv'
+
+export const dynamic = 'force-dynamic'
+
+async function admin() {
+  const s = await getServerSession(authOptions)
+  return s && s.user.role === 'ADMIN' ? s : null
+}
+
+/** GET /api/admin/pricing — every row; ?format=csv downloads the sheet. */
+export async function GET(req: NextRequest) {
+  if (!(await admin())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const rows = await loadPricingRows()
+  if (req.nextUrl.searchParams.get('format') === 'csv') {
+    return new NextResponse(pricingCsv(rows), {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="vitality-pricing-${new Date().toISOString().slice(0, 10)}.csv"`,
+        'Cache-Control': 'no-store',
+      },
+    })
+  }
+  return NextResponse.json({ rows }, { headers: { 'Cache-Control': 'no-store' } })
+}
+
+/** PATCH /api/admin/pricing — { rows: [...] } applied in one transaction. */
+export async function PATCH(req: NextRequest) {
+  const session = await admin()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const parsed = pricingPatchSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: 'Some prices are not valid amounts.' }, { status: 400 })
+  try {
+    const result = await applyPricing(parsed.data.rows)
+    if (result.changed) {
+      await logAudit({
+        userId: session.user.id ?? undefined,
+        userEmail: session.user.email ?? undefined,
+        action: 'pricing.update',
+        entityType: 'Product',
+        metadata: JSON.stringify(result.changes.slice(0, 500)),
+      }).catch(() => {})
+    }
+    return NextResponse.json(result)
+  } catch (err) {
+    if (err instanceof PricingError) return NextResponse.json({ error: err.message }, { status: 400 })
+    throw err
+  }
+}
