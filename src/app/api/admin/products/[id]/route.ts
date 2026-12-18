@@ -3,12 +3,12 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
-import { setProductStatus } from '@/lib/products'
+import { notifyIfHidden, productStatusAuditRow, setProductStatus } from '@/lib/products'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { z } from 'zod'
 import { hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
-import { recordPriceChanges, staleFields, staleMessage } from '@/lib/product-price'
+import { staleFields, staleMessage } from '@/lib/product-price'
 
 const updateSchema = z.object({
   name: z.string().min(1).max(255).optional(),
@@ -111,44 +111,39 @@ export async function PATCH(
       delete (rest as { price?: number }).price
     }
     void hasVariants
-    let product = await prisma.$transaction(async (tx) => {
-      const updated = await tx.product.update({
-        where: { id },
-        data: rest,
-        include: { images: true, category: true },
-      })
-      await recordPriceChanges(
-        tx,
-        (['comparePrice', 'salePrice'] as const)
-          .filter((f) => rest[f] !== undefined)
-          .map((f) => ({ productId: id, variantId: null, field: f, from: before[f], to: updated[f] })),
-        { userId: session.user.id, userEmail: session.user.email },
-        'admin/products edit',
-      )
-      return updated
-    })
-
-    // Status changes go through the central helper so they get an
-    // AuditLog row with before/after + an AdminNotification when an
-    // ACTIVE product is being hidden from the storefront. Done AFTER the
-    // field update so a failed save never leaves a lone status change.
-    if (data.status !== undefined) {
-      const r = await setProductStatus(id, data.status, {
-        userId: session.user.id,
-        userEmail: session.user.email,
-        source: 'admin/products PATCH',
-      })
-      product = { ...product, status: r.status }
-    }
-
-    await logAudit({
-      userId: session.user.id,
-      userEmail: session.user.email,
-      action: 'product.update',
-      entityType: 'Product',
-      entityId: id,
-      metadata: { changes: Object.keys(data) },
-    })
+    // ONE batched transaction: the field update (status included), the
+    // price-history rows and the audit rows go out together — a status-only
+    // save used to be ~12 sequential round trips (1.7–3.3 s on the live DB).
+    const actor = { userId: session.user.id, userEmail: session.user.email }
+    const statusChange = data.status !== undefined && data.status !== before.status ? data.status : null
+    const update = { ...rest, ...(statusChange ? { status: statusChange } : {}) }
+    const priceRows = (['comparePrice', 'salePrice'] as const)
+      .filter((f) => rest[f] !== undefined && rest[f] !== before[f])
+      .map((f) => ({ productId: id, variantId: null, field: f, from: before[f], to: rest[f] ?? null }))
+    const auditRows = [
+      ...priceRows.map((c) => ({
+        userId: actor.userId ?? undefined,
+        userEmail: actor.userEmail ?? undefined,
+        action: 'price.change',
+        entityType: 'Product',
+        entityId: id,
+        metadata: JSON.stringify({ variantId: null, field: c.field, from: c.from, to: c.to, source: 'admin/products edit' }),
+      })),
+      ...(statusChange ? [productStatusAuditRow(before, statusChange, { ...actor, source: 'admin/products PATCH' })] : []),
+      {
+        userId: actor.userId ?? undefined,
+        userEmail: actor.userEmail ?? undefined,
+        action: 'product.update',
+        entityType: 'Product',
+        entityId: id,
+        metadata: JSON.stringify({ changes: Object.keys(data) }),
+      },
+    ]
+    const [product] = await prisma.$transaction([
+      Object.keys(update).length ? prisma.product.update({ where: { id }, data: update }) : prisma.product.findUniqueOrThrow({ where: { id } }),
+      prisma.auditLog.createMany({ data: auditRows }),
+    ])
+    if (statusChange) await notifyIfHidden(before, statusChange, { ...actor, source: 'admin/products PATCH' })
 
     // Purge Cloudflare edge cache so the new product data is visible to
     // every visitor immediately, not whenever the edge TTL expires.

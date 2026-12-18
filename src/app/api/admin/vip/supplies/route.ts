@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -61,8 +62,14 @@ export async function POST(req: NextRequest) {
       if (j >= 0 && j < peers.length) {
         const order = peers.map((p) => p.id)
         ;[order[i], order[j]] = [order[j], order[i]]
-        // Renumber the category in steps of 10 so later inserts fit between.
-        await prisma.$transaction(order.map((pid, k) => prisma.vipSupply.update({ where: { id: pid }, data: { sortOrder: (k + 1) * 10 } })))
+        // Renumber the category in steps of 10 so later inserts fit between —
+        // in ONE statement, only for the rows whose position changes (was an
+        // UPDATE per item in a row).
+        const moves = order.map((pid, k) => ({ pid, sortOrder: (k + 1) * 10 })).filter((m) => peers.find((p) => p.id === m.pid)?.sortOrder !== m.sortOrder)
+        if (moves.length) {
+          await prisma.$executeRaw`UPDATE vip_supplies AS s SET "sortOrder" = d.sort, "updatedAt" = now()
+            FROM (VALUES ${Prisma.join(moves.map((m) => Prisma.sql`(${m.pid}::text, ${m.sortOrder}::int)`))}) AS d(id, sort) WHERE s.id = d.id`
+        }
       }
     } else {
       const data = {
