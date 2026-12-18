@@ -129,6 +129,8 @@ export const NOTIFICATIONS = [
   { key: 'support.ticket_received', label: 'Ticket / contact received', group: 'Support', audience: 'customer', kind: T, channels: ['email'], subject: 'Support ticket received — #{ticketNumber}', trigger: 'Contact form or support ticket submitted.', status: 'existing' },
   { key: 'support.ticket_reply', label: 'Reply on ticket', group: 'Support', audience: 'customer', kind: T, channels: ['email'], subject: 'Reply on ticket #{ticketNumber}', trigger: 'Admin replies (non-internal) on a ticket.', status: 'existing' },
 
+  { key: 'newsletter.confirm', label: 'Newsletter confirmation (double opt-in)', group: 'Support', audience: 'customer', kind: T, channels: ['email'], subject: 'Confirm your subscription — The Vitality Project', trigger: 'Someone signs up for the newsletter and is not yet confirmed.', status: 'existing' },
+
   // ─── Admin alerts (to the owner) ─────────────────────────────────────────
   { key: 'admin.order_new', label: 'New order', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['email', 'inapp'], subject: '[Zelle pending] Order #{orderNumber} — {total}', trigger: 'Any store order is placed.', status: 'existing' },
   { key: 'admin.payment_received', label: 'Payment received — ready to ship', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['email', 'inapp'], subject: '[ship] #{orderNumber} paid — {total}', trigger: 'An order is marked paid.', status: 'existing' },

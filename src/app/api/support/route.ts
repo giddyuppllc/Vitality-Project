@@ -3,9 +3,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
-import { sendEmail } from '@/lib/email'
-import { supportTicketCreated } from '@/lib/email-templates'
-import { createAdminNotification } from '@/lib/notifications'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
+import { supportTicketCreated, adminAlertEmail } from '@/lib/email-templates'
 import { sendOwnerSms } from '@/lib/sms'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 
@@ -124,31 +123,46 @@ export async function POST(req: NextRequest) {
       })()
     }
 
-    // Fire-and-forget emails + notifications
+    // Fire-and-forget emails + notifications (once per ticket)
     void (async () => {
-      try {
-        const tpl = supportTicketCreated({
-          name,
-          ticketNumber: ticket.number,
-          subject: ticket.subject,
-        })
-        await sendEmail({
-          to: email,
-          subject: tpl.subject,
-          html: tpl.html,
-          text: tpl.text,
-        })
-      } catch (err) {
-        console.error('Support ticket email failed:', err)
-      }
+      await notifyEmail({
+        key: 'support.ticket_received',
+        dedupeKey: ticket.id,
+        to: email,
+        userId: session?.user?.id ?? null,
+        content: () =>
+          supportTicketCreated({
+            name,
+            ticketNumber: ticket.number,
+            subject: ticket.subject,
+          }),
+      })
 
-      await createAdminNotification({
-        type: 'SUPPORT_TICKET_NEW',
-        title: `New ticket ${ticket.number}`,
-        body: ticket.subject,
-        link: `/admin/support/${ticket.id}`,
-        entityType: 'SupportTicket',
-        entityId: ticket.id,
+      await notifyAdmin({
+        key: 'admin.contact_new',
+        dedupeKey: ticket.id,
+        inapp: {
+          type: 'SUPPORT_TICKET_NEW',
+          title: `New ticket ${ticket.number}`,
+          body: ticket.subject,
+          link: `/admin/support/${ticket.id}`,
+          entityType: 'SupportTicket',
+          entityId: ticket.id,
+        },
+        email: () =>
+          adminAlertEmail({
+            subject: `[Contact] ${ticket.number} — ${ticket.subject}`.slice(0, 200),
+            heading: `New ${session?.user?.id ? 'support ticket' : 'contact form message'} — ${ticket.number}`,
+            intro: data.message.slice(0, 600),
+            rows: [
+              ['From', `${name} · ${email}`],
+              ['Subject', ticket.subject],
+              ['Priority', data.priority ?? null],
+            ],
+            linkPath: `/admin/support/${ticket.id}`,
+            linkLabel: 'Reply in admin',
+          }),
+        replyTo: email,
       })
 
       // Text the business owner about the new contact-form message.

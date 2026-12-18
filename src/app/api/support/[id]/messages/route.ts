@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { supportTicketResponse } from '@/lib/email-templates'
 import { z } from 'zod'
 
@@ -63,23 +63,18 @@ export async function POST(
 
     // If admin replied (non-internal), email the customer
     if (isAdmin && !data.internal) {
-      void (async () => {
-        try {
-          const tpl = supportTicketResponse({
+      void notifyEmail({
+        key: 'support.ticket_reply',
+        dedupeKey: message.id,
+        to: ticket.email,
+        userId: ticket.userId,
+        content: () =>
+          supportTicketResponse({
             name: ticket.user?.name ?? 'there',
             ticketNumber: ticket.number,
             message: data.body,
-          })
-          await sendEmail({
-            to: ticket.email,
-            subject: tpl.subject,
-            html: tpl.html,
-            text: tpl.text,
-          })
-        } catch (err) {
-          console.error('Support reply email failed:', err)
-        }
-      })()
+          }),
+      })
     }
 
     return NextResponse.json(message, { status: 201 })

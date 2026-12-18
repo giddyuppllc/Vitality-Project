@@ -3,6 +3,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
+import { notifyAdmin } from '@/lib/notify'
+import { adminAlertEmail } from '@/lib/email-templates'
 
 const schema = z.object({
   productId: z.string(),
@@ -58,6 +60,35 @@ export async function POST(req: NextRequest) {
         body: data.body,
         approved: false,
       },
+    })
+
+    // Reviews are held for approval — tell the owner one is waiting.
+    const product = await prisma.product.findUnique({ where: { id: data.productId }, select: { name: true } })
+    const productName = product?.name ?? 'a product'
+    void notifyAdmin({
+      key: 'admin.review_new',
+      dedupeKey: review.id,
+      inapp: {
+        type: 'REVIEW_NEW',
+        title: `New ${data.rating}★ review on ${productName} — needs approval`,
+        body: [data.title, data.body].filter(Boolean).join(' — ').slice(0, 300) || 'No text, rating only.',
+        link: '/admin/reviews',
+        entityType: 'Review',
+        entityId: review.id,
+      },
+      email: () =>
+        adminAlertEmail({
+          subject: `New ${data.rating}★ review on ${productName} — needs approval`,
+          heading: 'A review is waiting for approval',
+          intro: [data.title, data.body].filter(Boolean).join(' — ').slice(0, 600) || 'Rating only, no text.',
+          rows: [
+            ['Product', productName],
+            ['Rating', `${data.rating} / 5`],
+            ['From', session.user.email ?? null],
+          ],
+          linkPath: '/admin/reviews',
+          linkLabel: 'Moderate reviews',
+        }),
     })
 
     return NextResponse.json(review, { status: 201 })

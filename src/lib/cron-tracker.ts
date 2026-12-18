@@ -77,6 +77,25 @@ export async function trackCronRun<T extends Record<string, unknown>>(
         .catch((err2) => console.error('[cron-tracker] failure update failed:', err2))
     }
     console.error(`[cron-tracker] ${job} failed:`, err)
+    // Ring the admin bell (once per failed run). Imported lazily so this
+    // module keeps no static dependency on the notification engine.
+    try {
+      const { notifyAdmin } = await import('@/lib/notify')
+      await notifyAdmin({
+        key: 'admin.cron_failed',
+        dedupeKey: runId ?? `${job}:${startedAt.toISOString()}`,
+        inapp: {
+          type: 'SYSTEM',
+          title: `Scheduled job failed: ${job}`,
+          body: msg.slice(0, 500),
+          link: '/admin/cron-status',
+          entityType: 'CronRun',
+          entityId: runId ?? undefined,
+        },
+      })
+    } catch (notifyErr) {
+      console.error('[cron-tracker] could not raise admin alert:', notifyErr)
+    }
     return new Response(JSON.stringify({ ok: false, error: msg }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

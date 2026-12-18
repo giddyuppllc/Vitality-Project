@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { slugify } from '@/lib/utils'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin } from '@/lib/notify'
 import { sendOwnerSms } from '@/lib/sms'
 import { newBusinessApplication } from '@/lib/email-templates'
-import { createAdminNotification } from '@/lib/notifications'
 import { generateUniqueTrainerCode } from '@/lib/trainer'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { verifyTurnstile } from '@/lib/turnstile'
@@ -155,33 +154,28 @@ export async function POST(req: NextRequest) {
     // Notify admin (fire-and-forget) — email + in-app
     void (async () => {
       try {
-        await createAdminNotification({
-          type: 'APPLICATION_NEW',
-          title: `New business application: ${businessName}`,
-          body: `${contactName} (${user.email}) applied — ${type.toLowerCase()}`,
-          link: '/admin/organizations',
-          entityType: 'Organization',
-          entityId: organization.id,
-        })
-
-        // Text the business owner — before the email early-return so SMS is
-        // independent of email config.
+        // Text the business owner — independent of the email switch.
         void sendOwnerSms(
           `Vitality: new business application — ${businessName} (${type.toLowerCase()}) from ${contactName}. Review in admin.`,
         )
 
-        const adminEmail = process.env.ADMIN_EMAIL
-        if (!adminEmail) return
-        const tpl = newBusinessApplication({
-          adminEmail,
-          businessName,
-          contactEmail: user.email,
-        })
-        await sendEmail({
-          to: adminEmail,
-          subject: tpl.subject,
-          html: tpl.html,
-          text: tpl.text,
+        await notifyAdmin({
+          key: 'admin.business_application',
+          dedupeKey: organization.id,
+          inapp: {
+            type: 'APPLICATION_NEW',
+            title: `New business application: ${businessName}`,
+            body: `${contactName} (${user.email}) applied — ${type.toLowerCase()}`,
+            link: '/admin/organizations',
+            entityType: 'Organization',
+            entityId: organization.id,
+          },
+          email: () =>
+            newBusinessApplication({
+              adminEmail: process.env.ADMIN_EMAIL ?? '',
+              businessName,
+              contactEmail: user.email,
+            }),
         })
       } catch (err) {
         console.error('Admin application email failed:', err)

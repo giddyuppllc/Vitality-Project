@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyEmail } from '@/lib/notify'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import crypto from 'crypto'
 
@@ -48,8 +48,12 @@ export async function POST(req: NextRequest) {
     if (!subscriber.confirmed && subscriber.confirmToken) {
       const confirmUrl = `${APP_URL}/api/newsletter/confirm/${subscriber.confirmToken}`
       const unsubUrl = `${APP_URL}/api/newsletter/unsubscribe/${subscriber.confirmToken}`
-      await sendEmail({
+      // Keyed on the confirm token: one confirmation email per token.
+      await notifyEmail({
+        key: 'newsletter.confirm',
+        dedupeKey: `${subscriber.id}:${subscriber.confirmToken}`,
         to: email,
+        content: {
         subject: 'Confirm your subscription — The Vitality Project',
         html: `<!DOCTYPE html>
 <html><body style="margin:0;padding:0;background:#0c0e1a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
@@ -72,6 +76,7 @@ export async function POST(req: NextRequest) {
   </table>
 </body></html>`,
         text: `Confirm your subscription: ${confirmUrl}\nUnsubscribe: ${unsubUrl}`,
+        },
       })
     }
 
