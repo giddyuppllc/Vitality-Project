@@ -107,7 +107,7 @@ export default async function NotificationsPage() {
                       <p className="text-white/85">{account.text}</p>
                       <p className="mt-0.5 text-xs text-white/45">{timeAgo(n.createdAt)}</p>
                     </div>
-                    {!n.readAt && <span className="h-2 w-2 rounded-full bg-brand-400" aria-label="unread" />}
+                    {!n.readAt && <span className="vip-pulse-dot shrink-0 text-brand-400" aria-label="unread" />}
                   </Link>
                 </li>
               )
@@ -130,7 +130,7 @@ export default async function NotificationsPage() {
                     <p className="mt-0.5 text-xs text-white/45">{timeAgo(n.createdAt)}</p>
                   </div>
                   <kind.icon className="h-4 w-4 text-white/35" aria-hidden="true" />
-                  {!n.readAt && <span className="h-2 w-2 rounded-full bg-brand-400" aria-label="unread" />}
+                  {!n.readAt && <span className="vip-pulse-dot shrink-0 text-brand-400" aria-label="unread" />}
                 </Link>
               </li>
             )

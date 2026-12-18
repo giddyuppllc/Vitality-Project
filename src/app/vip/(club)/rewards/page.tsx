@@ -10,6 +10,8 @@ import { formatPrice } from '@/lib/utils'
 import { EmptyState, TierBadge } from '@/components/vip/ui'
 import { MemberCard } from '@/components/vip/rewards/member-card'
 import { CopyLink } from '@/components/vip/rewards/copy-link'
+import { CountUp } from '@/components/vip/motion/count-up'
+import { accentStyle } from '@/lib/vip/motion'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Rewards' }
@@ -31,10 +33,11 @@ export default async function RewardsPage() {
   return (
     <div className="space-y-8">
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <section className="vip-surface-strong p-5 sm:p-6" aria-labelledby="pts">
+        <section className="vip-surface-strong vip-shimmer p-5 sm:p-6" aria-labelledby="pts" style={accentStyle('gold')}>
+          <span className="vip-aurora -z-10" aria-hidden="true" />
           <p id="pts" className="vip-kicker">{C.pointsLabel}</p>
           <p className="mt-2 text-5xl font-extrabold tracking-tight" data-testid="points-balance">
-            {hub.points.toLocaleString('en-US')}
+            <CountUp value={hub.points} />
             <span className="ml-2 text-lg font-semibold text-white/55">pts</span>
           </p>
           <p className="mt-1 text-sm text-white/65">
@@ -98,13 +101,19 @@ export default async function RewardsPage() {
         </div>
       </section>
 
-      <section aria-labelledby="badges">
+      <section aria-labelledby="badges" style={accentStyle('gold')}>
         <h2 id="badges" className="mb-3 text-lg font-semibold">{C.badgesTitle}</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {hub.badges.map((b) => (
-            <li key={b.key} className={b.earned ? 'vip-surface vip-premium p-4' : 'vip-surface p-4 opacity-75'}>
+            <li key={b.key} className={b.earned ? 'vip-surface vip-premium vip-card vip-shimmer p-4' : 'vip-surface vip-card p-4 opacity-75'}>
               <div className="flex items-center gap-2">
-                {b.earned ? <Award className="vip-gold h-5 w-5" aria-hidden="true" /> : <Lock className="h-4 w-4 text-white/50" aria-hidden="true" />}
+                {b.earned ? (
+                  <span className="vip-earned-icon grid h-7 w-7 place-items-center bg-[#d4b26a]/15" aria-hidden="true">
+                    <Award className="vip-gold h-5 w-5" />
+                  </span>
+                ) : (
+                  <Lock className="h-4 w-4 text-white/50" aria-hidden="true" />
+                )}
                 <p className="text-sm font-semibold">{b.label}</p>
               </div>
               <p className="mt-1.5 text-xs text-white/60">{b.earned && b.awardedAt ? `Earned ${day(b.awardedAt)}` : b.hint}</p>

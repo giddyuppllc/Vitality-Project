@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { isActive, navSections, visibleNav, type VipNavBadge, type VipNavItem } from '@/lib/vip/nav'
 import { Avatar, TierBadge, Wordmark } from './ui'
 import { MessagesNavLink, useUnreadMessages } from './messages-nav-link'
+import { accentForPath, accentStyle } from '@/lib/vip/motion'
 
 export interface ShellViewer {
   displayName: string
@@ -24,7 +25,8 @@ function Count({ n, className }: { n: number | undefined; className?: string }) 
   if (!n) return null
   return (
     <span
-      className={cn('grid min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[10px] font-bold leading-[18px] text-white', className)}
+      key={n}
+      className={cn('vip-badge grid min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[10px] font-bold leading-[18px] text-white', className)}
       aria-hidden="true"
     >
       {n > 99 ? '99+' : n}
@@ -98,11 +100,11 @@ export function VipShell({
         aria-current={on ? 'page' : undefined}
         aria-label={navLabel(n, badges, railText(n))}
         className={cn(
-          'vip-focus group flex min-h-[34px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
-          on ? 'bg-brand-500/15 text-white ring-1 ring-inset ring-brand-400/25' : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
+          'vip-focus group relative flex min-h-[34px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
+          on ? 'vip-nav-on bg-brand-500/15 text-white ring-1 ring-inset ring-brand-400/25' : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
         )}
       >
-        <n.icon className={cn('h-[18px] w-[18px] shrink-0', on ? 'text-brand-300' : 'text-white/50 group-hover:text-white/80')} aria-hidden="true" />
+        <n.icon className={cn('vip-nav-icon h-[18px] w-[18px] shrink-0', on ? 'text-brand-300' : 'text-white/50 group-hover:text-white/80')} aria-hidden="true" />
         <span className="flex-1">{railText(n)}</span>
         <Count n={n.badge ? badges[n.badge] : 0} />
       </Link>
@@ -110,9 +112,11 @@ export function VipShell({
   }
 
   return (
-    <div className="min-h-screen">
+    // Each area has its own accent (lib/vip/motion.ts): nav glow, header line, cards.
+    <div className="min-h-screen" style={accentStyle(accentForPath(pathname))}>
       {/* Top bar */}
       <header className="vip-no-print sticky top-0 z-40 border-b border-white/[0.07] bg-[#070b14]/85 backdrop-blur-xl">
+        <span className="vip-header-line" aria-hidden="true" />
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href="/dashboard" className="vip-focus rounded-xl" aria-label="Clubhouse home">
             <span className="sm:hidden"><Wordmark compact /></span>
@@ -142,7 +146,7 @@ export function VipShell({
                 className="vip-focus relative grid h-11 w-11 place-items-center rounded-xl text-white/70 hover:bg-white/[0.06] hover:text-white"
                 aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
               >
-                <Bell className="h-5 w-5" aria-hidden="true" />
+                <Bell className={cn('vip-bell h-5 w-5', unread > 0 && 'vip-bell-ring')} aria-hidden="true" />
                 <Count n={unread} className="absolute right-1 top-1" />
               </Link>
             )}
@@ -238,10 +242,10 @@ export function VipShell({
                 href={n.href}
                 aria-current={on ? 'page' : undefined}
                 aria-label={navLabel(n, badges)}
-                className={cn('vip-focus relative flex min-h-[56px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium', on ? 'text-brand-200' : 'text-white/60')}
+                className={cn('vip-focus relative flex min-h-[56px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium', on ? 'vip-tab-on text-brand-200' : 'text-white/60')}
               >
-                {on && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-brand-400" aria-hidden="true" />}
-                <n.icon className="h-5 w-5" aria-hidden="true" />
+                {on && <span className="vip-tab-bar-glow absolute inset-x-5 top-0 h-0.5 rounded-full bg-brand-400" aria-hidden="true" />}
+                <n.icon className="vip-nav-icon h-5 w-5" aria-hidden="true" />
                 {n.label}
               </Link>
             )
@@ -252,10 +256,10 @@ export function VipShell({
             aria-haspopup="dialog"
             aria-expanded={moreOpen}
             aria-label={moreBadge ? `More, ${moreBadge} unread` : 'More'}
-            className={cn('vip-focus relative flex min-h-[56px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium', moreActive ? 'text-brand-200' : 'text-white/60')}
+            className={cn('vip-focus relative flex min-h-[56px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium', moreActive ? 'vip-tab-on text-brand-200' : 'text-white/60')}
           >
-            {moreActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-brand-400" aria-hidden="true" />}
-            <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+            {moreActive && <span className="vip-tab-bar-glow absolute inset-x-5 top-0 h-0.5 rounded-full bg-brand-400" aria-hidden="true" />}
+            <LayoutGrid className="vip-nav-icon h-5 w-5" aria-hidden="true" />
             More
             <Count n={moreBadge} className="absolute right-3 top-1.5" />
           </button>
@@ -372,7 +376,7 @@ function MoreSheet({
                       aria-current={on ? 'page' : undefined}
                       aria-label={navLabel(n, badges, railText(n))}
                       className={cn(
-                        'vip-focus relative flex h-full min-h-[76px] flex-col justify-between gap-2 rounded-2xl border p-3.5',
+                        'vip-focus vip-card relative flex h-full min-h-[76px] flex-col justify-between gap-2 rounded-2xl border p-3.5',
                         on ? 'border-brand-400/40 bg-brand-500/15' : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06]',
                       )}
                     >

@@ -5,6 +5,7 @@ import { formatPrice } from '@/lib/utils'
 import { TierBadge } from './ui'
 import { ArtCover } from './art-image'
 import { artForCourse } from '@/lib/vip/art'
+import { accentFor, accentStyle } from '@/lib/vip/motion'
 import { Bar, LEVEL_LABEL, Pill, formatPoints, minutesLabel } from './academy-ui'
 
 /** Course tile for the Academy hub and learning-path pages. */
@@ -14,12 +15,13 @@ export function CourseTile({ c, index }: { c: CourseCard; index?: number }) {
   return (
     <Link
       href={`/classroom/${c.slug}`}
+      style={accentStyle(accentFor(c.slug))}
       className="vip-surface vip-focus group flex h-full flex-col overflow-hidden transition-colors hover:bg-white/[0.04]"
       data-testid={`course-${c.slug}`}
     >
       {c.coverImage ? (
         // eslint-disable-next-line @next/next/no-img-element -- admin-entered cover URL
-        <img src={c.coverImage} alt="" className="h-32 w-full object-cover" loading="lazy" />
+        <img src={c.coverImage} alt="" className="h-32 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none" loading="lazy" />
       ) : (
         <ArtCover art={artForCourse(c)} className="h-36">
           <span className="flex items-end justify-between gap-3" aria-hidden="true">

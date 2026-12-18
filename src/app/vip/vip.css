@@ -51,8 +51,13 @@ body.vip-theme::before {
     radial-gradient(circle 800px at 70% 105%, rgba(212, 178, 106, 0.07), transparent);
   filter: blur(60px);
 }
+/* No dot grid in the clubhouse (owner rule): the store's ::after layer
+   becomes a fine film grain instead — texture, not pattern. */
 body.vip-theme::after {
-  opacity: 0.05;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+  mix-blend-mode: overlay;
 }
 
 .vip-surface {
@@ -194,4 +199,588 @@ body.vip-theme::after {
 }
 @media (prefers-reduced-motion: reduce) {
   .vip-kenburns { animation: none; transform: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MOTION LAYER (vip/motion). Tokens mirror src/lib/vip/motion.ts.
+
+   Rules of the road:
+   - transform / opacity / translate / scale only for anything that runs per
+     frame; box-shadow and background-position only on hover of ONE element;
+   - broad defaults live in `@layer components`, so any Tailwind utility on an
+     element (absolute, transition-colors, shadow-*) still wins over them;
+   - scroll-linked effects use CSS scroll-driven animations (no JS) inside
+     @supports, so a browser without them simply shows the static page;
+   - everything is switched off under prefers-reduced-motion (bottom of file),
+     and nothing here hides content that the static page would show.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.vip-theme {
+  --vip-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --vip-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --vip-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --vip-dur-tap: 120ms;
+  --vip-dur-fast: 180ms;
+  --vip-dur: 320ms;
+  --vip-dur-slow: 600ms;
+  /* Default accent (vital blue). Pages, sections and cards override these
+     three with accentStyle() from lib/vip/motion.ts. */
+  --vip-accent: #4aa3f7;
+  --vip-accent-rgb: 74 163 247;
+  --vip-accent-soft: #b6dbff;
+}
+
+/* ── Ambient light: the navy field drifts very slowly (desktop only). ── */
+@keyframes vip-ambient {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2.5%, -2%, 0) scale(1.05); }
+  100% { transform: translate3d(-2%, 1.5%, 0) scale(1.02); }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  body.vip-theme::before { animation: vip-ambient 42s var(--vip-ease-io) infinite alternate; }
+}
+
+/* ── Page transitions: every club page enters with a soft rise; its top-level
+   blocks follow in a short stagger. `backwards` fill: nothing is left
+   transformed afterwards (fixed dialogs inside a page stay fixed). ── */
+@keyframes vip-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes vip-enter-soft {
+  from { transform: translate3d(0, 8px, 0) scale(0.99); }
+  to { transform: none; }
+}
+@keyframes vip-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.vip-page > * > * { animation: vip-enter 620ms var(--vip-ease-out) backwards; }
+/* The banner is usually the LCP element: it never starts invisible. */
+.vip-page > * > :first-child { animation-name: vip-enter-soft; }
+.vip-page > * > :nth-child(2) { animation-delay: 70ms; }
+.vip-page > * > :nth-child(3) { animation-delay: 130ms; }
+.vip-page > * > :nth-child(4) { animation-delay: 180ms; }
+.vip-page > * > :nth-child(5) { animation-delay: 220ms; }
+.vip-page > * > :nth-child(n + 6) { animation-delay: 250ms; }
+/* A block that holds a fixed bar or sheet (the workout logger) never animates:
+   a transform on an ancestor would re-anchor the fixed element mid-entrance. */
+.vip-page > * > :has(.fixed) { animation: none; }
+
+/* Generic entrance helpers for the public pages (landing, sign-in). */
+.vip-rise { animation: vip-enter 720ms var(--vip-ease-out) backwards; animation-delay: calc(var(--i, 0) * 80ms + 60ms); }
+.vip-rise-soft { animation: vip-enter-soft 900ms var(--vip-ease-out) backwards; }
+
+/* ── Scroll reveals: cards, rows and opt-in `.vip-reveal` blocks rise into
+   place as they enter the viewport. Pure CSS (view timelines). Items already
+   on screen at load are past the range, so they render final — no flash.
+   Anything holding a menu/popover is skipped: an animated opacity makes a
+   stacking context that would trap the menu under the next card. ── */
+@keyframes vip-reveal {
+  from { opacity: 0; transform: translate3d(0, 34px, 0) scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes vip-reveal-x {
+  from { opacity: 0; transform: translate3d(-18px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.vip-page, .vip-landing) :is(ul, ol).grid > li:not(:has([aria-haspopup], [aria-expanded], details)),
+    :is(.vip-page, .vip-landing) :is(.space-y-2, .space-y-3) > li:has(> a.vip-surface),
+    :is(.vip-page, .vip-landing) .vip-reveal {
+      animation: vip-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 150px;
+    }
+    /* A little stagger across a row of a grid. */
+    :is(.vip-page, .vip-landing) :is(ul, ol).grid > li:nth-child(3n + 2) { animation-range: entry 0% entry 190px; }
+    :is(.vip-page, .vip-landing) :is(ul, ol).grid > li:nth-child(3n + 3) { animation-range: entry 0% entry 230px; }
+    :is(.vip-page, .vip-landing) .divide-y > li:not(:has([aria-haspopup], [aria-expanded], details)) {
+      animation: vip-reveal-x linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90px;
+    }
+  }
+}
+
+/* ── Cards: lift, accent edge glow, pointer spotlight, tilt, image pan ── */
+/* Unlayered on purpose: a card's own `transition-colors` utility must not
+   switch off the lift and tilt easing. */
+a.vip-surface,
+a.vip-surface-strong,
+.vip-card {
+    transition:
+      translate var(--vip-dur) var(--vip-ease-out),
+      scale var(--vip-dur-fast) var(--vip-ease-out),
+      transform 420ms var(--vip-ease-out),
+      box-shadow var(--vip-dur) var(--vip-ease-out),
+      border-color var(--vip-dur) var(--vip-ease-out),
+      background-color var(--vip-dur-fast) ease;
+}
+@media (hover: hover) {
+  a.vip-surface:hover,
+  a.vip-surface-strong:hover,
+  .vip-card:hover {
+    translate: 0 -3px;
+    border-color: rgb(var(--vip-accent-rgb) / 0.38);
+    box-shadow:
+      0 0 0 1px rgb(var(--vip-accent-rgb) / 0.10) inset,
+      0 24px 50px -26px rgb(var(--vip-accent-rgb) / 0.6),
+      0 12px 28px -18px rgba(0, 0, 0, 0.85);
+    background-image: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgb(var(--vip-accent-rgb) / 0.11), transparent 62%);
+  }
+}
+a.vip-surface:active,
+a.vip-surface-strong:active,
+.vip-card:active { scale: 0.985; transition-duration: var(--vip-dur-tap); }
+
+/* Pointer tilt (set by components/vip/motion/motion-runtime.tsx on fine
+   pointers only). */
+.vip-tilt-on {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition-duration: var(--vip-dur), var(--vip-dur-fast), 90ms, var(--vip-dur), var(--vip-dur), var(--vip-dur-fast);
+}
+.vip-tilt-on img { translate: calc(var(--px, 0) * -7px) calc(var(--py, 0) * -5px); }
+:is(a.vip-surface, .vip-card) img { transition: scale 700ms var(--vip-ease-out), translate 500ms var(--vip-ease-out); }
+
+/* Cards that aren't links but hold one action (event cards, catalogue items):
+   a quieter lift on hover. */
+@media (hover: hover) {
+  li.vip-surface:hover,
+  article.vip-surface:hover {
+    border-color: rgb(var(--vip-accent-rgb) / 0.28);
+    box-shadow: 0 22px 46px -28px rgb(var(--vip-accent-rgb) / 0.5);
+  }
+}
+@layer components {
+  li.vip-surface, article.vip-surface { transition: border-color var(--vip-dur) ease, box-shadow var(--vip-dur) ease; }
+}
+
+/* ── Buttons: a light sheen sweeps across solid buttons on hover; every
+   button presses in on tap. The sheen is a background-image, so it never
+   needs extra markup or positioning. ── */
+.vip-theme :is(a, button):is([class*='bg-brand-500'], [class*='bg-emerald-500'], .vip-bg-gold):not([class*='bg-brand-500/']):not([class*='bg-emerald-500/']) {
+  background-image: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.3) 50%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 135% 0;
+  background-repeat: no-repeat;
+  transition:
+    background-position 800ms var(--vip-ease-out),
+    background-color var(--vip-dur-fast) ease,
+    color var(--vip-dur-fast) ease,
+    border-color var(--vip-dur-fast) ease,
+    box-shadow var(--vip-dur) var(--vip-ease-out),
+    scale var(--vip-dur-tap) var(--vip-ease-out),
+    opacity var(--vip-dur-fast) ease;
+}
+@media (hover: hover) {
+  .vip-theme :is(a, button):is([class*='bg-brand-500'], [class*='bg-emerald-500'], .vip-bg-gold):not([class*='bg-brand-500/']):not([class*='bg-emerald-500/']):hover {
+    background-position: -35% 0;
+    box-shadow: 0 12px 32px -12px rgb(var(--vip-accent-rgb) / 0.7);
+  }
+  .vip-theme .vip-bg-gold:hover { box-shadow: 0 12px 32px -12px rgba(212, 178, 106, 0.75); }
+}
+@layer components {
+  .vip-theme button,
+  .vip-theme a[class*='rounded'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate;
+    transition-duration: var(--vip-dur-fast);
+    transition-timing-function: var(--vip-ease-out);
+  }
+}
+.vip-theme button:not(:disabled):active,
+.vip-theme a[class*='rounded']:not(.vip-surface):not(.vip-surface-strong):active,
+.vip-theme summary:active { scale: 0.965; }
+
+/* Focus stays obvious: the outline plus a soft accent halo. */
+.vip-focus:focus-visible { box-shadow: 0 0 0 5px rgb(var(--vip-accent-rgb) / 0.22); }
+
+/* Fields light up in the page accent while you type. */
+@layer components {
+  .vip-theme :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) {
+    transition: border-color var(--vip-dur-fast) ease, box-shadow var(--vip-dur) var(--vip-ease-out), background-color var(--vip-dur-fast) ease;
+  }
+}
+.vip-theme :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):focus {
+  border-color: rgb(var(--vip-accent-rgb) / 0.6);
+  box-shadow: 0 0 0 4px rgb(var(--vip-accent-rgb) / 0.14), 0 12px 30px -16px rgb(var(--vip-accent-rgb) / 0.7);
+}
+
+/* ── Banners (ArtHeader / landing hero) ── */
+@keyframes vip-kenburns-slow {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to { transform: scale(1.12) translate3d(-2%, -1.2%, 0); }
+}
+.vip-kenburns-slow {
+  animation: vip-kenburns-slow 38s ease-in-out infinite alternate;
+  transform-origin: 70% 40%;
+}
+
+/* Ambient accent light drifting behind a header's text. */
+@keyframes vip-aurora {
+  0% { transform: translate3d(-8%, 0, 0) scale(1); opacity: 0.55; }
+  50% { transform: translate3d(6%, -6%, 0) scale(1.15); opacity: 0.85; }
+  100% { transform: translate3d(14%, 4%, 0) scale(1.05); opacity: 0.6; }
+}
+.vip-aurora {
+  pointer-events: none;
+  position: absolute;
+  inset: -40% -10% auto -20%;
+  height: 160%;
+  background:
+    radial-gradient(closest-side at 22% 60%, rgb(var(--vip-accent-rgb) / 0.32), transparent),
+    radial-gradient(closest-side at 62% 72%, rgba(29, 111, 214, 0.22), transparent);
+  mix-blend-mode: screen;
+  animation: vip-aurora 22s var(--vip-ease-io) infinite alternate;
+}
+
+/* Plain (picture-less) page headers: a smaller pool of light behind the title. */
+.vip-aurora.vip-aurora-soft { inset: -90% 35% -90% -12%; height: auto; }
+
+/* Scroll parallax: the picture drifts slower than the page, the title rises
+   and fades a little faster — depth with no JS. */
+@keyframes vip-parallax-img { to { transform: translate3d(0, 90px, 0); } }
+@keyframes vip-parallax-text { to { transform: translate3d(0, -26px, 0); opacity: 0.35; } }
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .vip-parallax-img { animation: vip-parallax-img linear both; animation-timeline: scroll(root); animation-range: 0 380px; }
+    .vip-parallax-text { animation: vip-parallax-text linear both; animation-timeline: scroll(root); animation-range: 0 320px; }
+  }
+  /* Landing hero copy: a gentler lift, desktop only (on phones the call to
+     action is still on screen while the page scrolls). */
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .vip-parallax-hero { animation: vip-parallax-hero linear both; animation-timeline: scroll(root); animation-range: 0 640px; }
+  }
+}
+@keyframes vip-parallax-hero { to { transform: translate3d(0, -48px, 0); opacity: 0.55; } }
+
+/* ── Living data ── */
+/* Progress bars and rings draw in. */
+@keyframes vip-bar-grow { from { transform: scaleX(0); } }
+.vip-bar-fill { transform-origin: left center; animation: vip-bar-grow 1.1s var(--vip-ease-out) 220ms backwards; }
+@keyframes vip-ring-draw { from { stroke-dashoffset: var(--vip-ring-c); } }
+.vip-ring-draw { animation: vip-ring-draw 1.2s var(--vip-ease-out) 200ms backwards; }
+
+/* Count-up numerals keep their final width (no layout shift while counting). */
+.vip-count { display: inline-grid; font-variant-numeric: tabular-nums; }
+.vip-count > * { grid-area: 1 / 1; }
+
+/* Live: a breathing glow and a pulse dot. */
+@keyframes vip-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(0.98); }
+  50% { opacity: 0.9; transform: scale(1.04); }
+}
+.vip-live-glow { position: relative; isolation: isolate; }
+.vip-live-glow::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(closest-side, rgba(16, 185, 129, 0.65), rgba(16, 185, 129, 0));
+  filter: blur(6px);
+  animation: vip-breathe 2.2s ease-in-out infinite;
+}
+@keyframes vip-pulse-ring {
+  0% { transform: scale(1); opacity: 0.75; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.vip-pulse-dot { position: relative; display: inline-flex; width: 8px; height: 8px; border-radius: 9999px; background: currentColor; }
+.vip-pulse-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: vip-pulse-ring 1.6s var(--vip-ease-out) infinite;
+}
+
+/* A streak flame that flickers. */
+@keyframes vip-flame {
+  0%, 100% { transform: scale(1) rotate(0); }
+  30% { transform: scale(1.12, 1.18) rotate(-4deg); }
+  60% { transform: scale(0.96, 1.06) rotate(3deg); }
+}
+.vip-flame { transform-origin: 50% 90%; filter: drop-shadow(0 0 6px rgba(212, 178, 106, 0.7)); animation: vip-flame 1.8s ease-in-out infinite; }
+
+/* Notification bell + unread badge. */
+@keyframes vip-bell {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+.vip-bell { transform-origin: 50% 8%; }
+.vip-bell-ring { animation: vip-bell 1.1s var(--vip-ease-out) 700ms 2; }
+@media (hover: hover) {
+  a:hover > .vip-bell { animation: vip-bell 900ms var(--vip-ease-out); }
+}
+@keyframes vip-badge-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@layer components {
+  .vip-badge { position: relative; }
+}
+.vip-badge { isolation: isolate; }
+.vip-badge { animation: vip-badge-pop 520ms var(--vip-ease-spring) 300ms backwards; }
+.vip-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: vip-pulse-ring 2.4s var(--vip-ease-out) 900ms 3;
+  background: rgb(var(--vip-accent-rgb) / 0.35);
+  z-index: -1;
+}
+
+/* Like: the heart pops and throws a small burst. */
+@keyframes vip-heart-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.38); }
+  65% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+.vip-heart-pop { animation: vip-heart-pop 480ms var(--vip-ease-spring); }
+@keyframes vip-burst {
+  0% { transform: scale(0.2); opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.vip-burst {
+  pointer-events: none;
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 50% 0%, #fda4af 0 2px, transparent 3px),
+    radial-gradient(circle at 100% 50%, #fda4af 0 2px, transparent 3px),
+    radial-gradient(circle at 50% 100%, #fecdd3 0 2px, transparent 3px),
+    radial-gradient(circle at 0% 50%, #fecdd3 0 2px, transparent 3px),
+    radial-gradient(circle at 15% 15%, #fb7185 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 85% 15%, #fb7185 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 85% 85%, #fb7185 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 15% 85%, #fb7185 0 1.5px, transparent 2.5px),
+    radial-gradient(closest-side, rgba(251, 113, 133, 0.35), transparent);
+  animation: vip-burst 600ms var(--vip-ease-out) forwards;
+}
+
+/* State morph (follow / RSVP): the new state slides in. */
+@keyframes vip-swap-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.vip-swap { display: inline-flex; align-items: center; gap: inherit; animation: vip-swap-in 380ms var(--vip-ease-spring); }
+
+/* Badges earned: a celebratory pop + a gold glow + a sheen that crosses now
+   and then. Rewards shimmer the same way. */
+@keyframes vip-earned-pop {
+  0% { transform: scale(0.6) rotate(-8deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(3deg); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes vip-glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 178, 106, 0), 0 0 18px -4px rgba(212, 178, 106, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(212, 178, 106, 0.08), 0 0 28px -2px rgba(212, 178, 106, 0.6); }
+}
+.vip-earned-icon { animation: vip-earned-pop 700ms var(--vip-ease-spring) 250ms backwards, vip-glow-pulse 3.2s ease-in-out 1s 3; border-radius: 9999px; }
+@keyframes vip-shimmer-sweep {
+  0%, 62% { transform: translate3d(-130%, 0, 0) skewX(-18deg); }
+  100% { transform: translate3d(230%, 0, 0) skewX(-18deg); }
+}
+.vip-shimmer { position: relative; overflow: hidden; isolation: isolate; }
+.vip-shimmer::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  z-index: 1;
+  background: linear-gradient(90deg, transparent, rgba(234, 215, 168, 0.16), transparent);
+  animation: vip-shimmer-sweep 6.5s var(--vip-ease-io) 1.2s infinite;
+}
+
+/* Skeleton shimmer for loading pages. */
+@keyframes vip-skel {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+.vip-skel { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.05); border-radius: 14px; }
+.vip-skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+  animation: vip-skel 1.4s ease-in-out infinite;
+}
+
+/* ── Colour that moves: tiles each glow in their own accent ── */
+@layer components {
+  .vip-hue {
+    transition: border-color var(--vip-dur) ease, box-shadow var(--vip-dur) var(--vip-ease-out), translate var(--vip-dur) var(--vip-ease-out), scale var(--vip-dur-tap) ease;
+  }
+}
+.vip-hue::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgb(var(--vip-accent-rgb) / 0.55), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--vip-dur) ease;
+  mix-blend-mode: soft-light;
+}
+@media (hover: hover) {
+  .vip-hue:hover {
+    translate: 0 -3px;
+    border-color: rgb(var(--vip-accent-rgb) / 0.7);
+    box-shadow: 0 0 0 1px rgb(var(--vip-accent-rgb) / 0.3), 0 16px 36px -14px rgb(var(--vip-accent-rgb) / 0.65);
+  }
+  .vip-hue:hover::before { opacity: 1; }
+}
+.vip-hue[aria-current='page'] {
+  border-color: rgb(var(--vip-accent-rgb) / 0.85);
+  box-shadow: 0 0 0 2px rgb(var(--vip-accent-rgb) / 0.45), 0 14px 34px -14px rgb(var(--vip-accent-rgb) / 0.7);
+}
+.vip-hue[aria-current='page']::before { opacity: 1; }
+.vip-hue-label { transition: color var(--vip-dur) ease; }
+.vip-hue:hover .vip-hue-label,
+.vip-hue[aria-current='page'] .vip-hue-label { color: var(--vip-accent-soft); }
+
+/* Accent text/ink helpers (read the current accent). */
+.vip-accent-ink { color: var(--vip-accent-soft); }
+.vip-accent-dot { background: var(--vip-accent); box-shadow: 0 0 12px rgb(var(--vip-accent-rgb) / 0.8); }
+
+/* ── Shell: navigation ── */
+@keyframes vip-indicator-in {
+  from { transform: scaleY(0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.vip-nav-on::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 9999px;
+  background: var(--vip-accent);
+  box-shadow: 0 0 14px 1px rgb(var(--vip-accent-rgb) / 0.75);
+  animation: vip-indicator-in 420ms var(--vip-ease-spring);
+}
+.vip-nav-icon { transition: transform 360ms var(--vip-ease-spring), color var(--vip-dur-fast) ease; }
+@media (hover: hover) {
+  .group:hover > .vip-nav-icon { transform: scale(1.14) rotate(-4deg); }
+}
+@keyframes vip-tab-pop {
+  0% { transform: scale(0.8) translate3d(0, 3px, 0); }
+  60% { transform: scale(1.15) translate3d(0, -2px, 0); }
+  100% { transform: none; }
+}
+.vip-tab-on .vip-nav-icon { animation: vip-tab-pop 460ms var(--vip-ease-spring); filter: drop-shadow(0 0 8px rgb(var(--vip-accent-rgb) / 0.7)); }
+.vip-tab-bar-glow { box-shadow: 0 0 12px 1px rgb(var(--vip-accent-rgb) / 0.8); animation: vip-indicator-in 380ms var(--vip-ease-spring); }
+
+/* Landing scroll stage (components/vip/motion/feature-stage.tsx): on desktop
+   the feature in focus lights up in its accent; the others rest dimmed. */
+@media (min-width: 1024px) {
+  [data-stage-ready] [data-scene] {
+    transition: opacity 600ms var(--vip-ease-out), border-color 600ms ease, box-shadow 600ms ease;
+    opacity: 0.5;
+    animation: none;
+  }
+  [data-stage-ready] [data-scene][data-active],
+  [data-stage-ready] [data-scene]:hover,
+  [data-stage-ready] [data-scene]:focus-within { opacity: 1; }
+  [data-scene][data-active]:is(article),
+  [data-scene][data-active] > .vip-surface-strong {
+    border-color: rgb(var(--vip-accent-rgb) / 0.45);
+    box-shadow: 0 0 0 1px rgb(var(--vip-accent-rgb) / 0.12) inset, 0 30px 70px -40px rgb(var(--vip-accent-rgb) / 0.75);
+  }
+}
+
+/* A hairline of the area's accent under the top bar; a soft light runs along it. */
+@keyframes vip-line-run {
+  from { transform: translate3d(-60%, 0, 0); }
+  to { transform: translate3d(160%, 0, 0); }
+}
+.vip-header-line {
+  pointer-events: none;
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1px;
+  overflow: hidden;
+  background: linear-gradient(90deg, transparent, rgb(var(--vip-accent-rgb) / 0.55) 30%, rgb(var(--vip-accent-rgb) / 0.55) 70%, transparent);
+}
+.vip-header-line::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, var(--vip-accent-soft), transparent);
+  animation: vip-line-run 7s var(--vip-ease-io) infinite;
+}
+
+/* FAQ / disclosure answers ease in when opened. */
+details[open] > :not(summary) { animation: vip-enter 420ms var(--vip-ease-out); }
+
+/* Gentle float for showcase objects (landing illustration). */
+@keyframes vip-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+.vip-float { animation: vip-float 7s ease-in-out infinite; }
+
+/* Mobile swipe rows (horizontal snap lists). */
+.vip-swipe { scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.vip-swipe::-webkit-scrollbar { display: none; }
+
+/* ── Reduced motion: same content, no movement. ── */
+@media (prefers-reduced-motion: reduce) {
+  body.vip-theme::before,
+  .vip-page > * > *,
+  .vip-rise,
+  .vip-rise-soft,
+  .vip-kenburns-slow,
+  .vip-aurora,
+  .vip-bar-fill,
+  .vip-ring-draw,
+  .vip-live-glow::before,
+  .vip-pulse-dot::after,
+  .vip-bell-ring,
+  .vip-badge,
+  .vip-badge::after,
+  .vip-heart-pop,
+  .vip-burst,
+  .vip-swap,
+  .vip-earned-icon,
+  .vip-shimmer::after,
+  .vip-skel::after,
+  .vip-nav-on::before,
+  .vip-tab-on .vip-nav-icon,
+  .vip-tab-bar-glow,
+  .vip-float,
+  .vip-flame,
+  .vip-header-line::after,
+  details[open] > :not(summary) {
+    animation: none !important;
+  }
+  a:hover > .vip-bell { animation: none !important; }
+  .vip-burst { display: none; }
+  .vip-tilt-on { transform: none !important; }
+  .vip-tilt-on img { translate: none !important; }
+  a.vip-surface:hover,
+  a.vip-surface-strong:hover,
+  .vip-card:hover,
+  .vip-hue:hover { translate: none; }
+  .vip-theme :is(a, button):active,
+  .vip-theme summary:active,
+  a.vip-surface:active,
+  .vip-card:active { scale: none; }
+  :is(a.vip-surface, .vip-card) img { transition: none; }
+  .vip-nav-icon { transition: none; }
+  .group:hover > .vip-nav-icon { transform: none; }
 }

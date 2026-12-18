@@ -40,9 +40,11 @@ export function MemberCard({
   return (
     <section
       aria-label="Member card"
-      className="vip-premium relative overflow-hidden rounded-[22px] border p-5"
+      data-tilt="1.4"
+      className="vip-premium vip-card vip-shimmer relative overflow-hidden rounded-[22px] border p-5"
       style={{ background: 'linear-gradient(135deg, #0f1f3d 0%, #0b1220 55%, #1a1608 130%)' }}
     >
+      <div aria-hidden="true" className="vip-aurora pointer-events-none" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand-500/20 blur-3xl" />
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">

@@ -44,7 +44,8 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c - (c * p) / 100}
-          className="vip-ring-value"
+          className="vip-ring-value vip-ring-draw"
+          style={{ ['--vip-ring-c' as string]: c }}
         />
       </svg>
       <span className="absolute inset-0 grid place-items-center text-xs font-bold" aria-hidden="true">
@@ -65,7 +66,7 @@ export function Bar({ pct, label, className }: { pct: number; label: string; cla
       aria-valuenow={p}
       aria-label={label}
     >
-      <div className={cn('h-full rounded-full', p >= 100 ? 'bg-emerald-300' : 'bg-brand-400')} style={{ width: `${p}%` }} />
+      <div className={cn('vip-bar-fill h-full rounded-full', p >= 100 ? 'bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.6)]' : 'bg-brand-400 shadow-[0_0_10px_rgba(74,163,247,0.55)]')} style={{ width: `${p}%` }} />
     </div>
   )
 }
@@ -84,10 +85,13 @@ export function Pill({ children, tone = 'default', className }: { children: Reac
 export function SectionHead({ title, href, linkLabel, id }: { title: string; href?: string; linkLabel?: string; id?: string }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
-      <h2 id={id} className="text-base font-semibold tracking-tight">{title}</h2>
+      <h2 id={id} className="flex items-center gap-2 text-base font-semibold tracking-tight">
+        <span className="vip-accent-dot h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden="true" />
+        {title}
+      </h2>
       {href && (
-        <Link href={href} className="vip-focus inline-flex min-h-[32px] items-center gap-1 rounded-lg text-sm font-medium text-brand-300 hover:text-brand-200">
-          {linkLabel ?? 'See all'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        <Link href={href} className="vip-focus group inline-flex min-h-[32px] items-center gap-1 rounded-lg text-sm font-medium text-brand-300 hover:text-brand-200">
+          {linkLabel ?? 'See all'} <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
         </Link>
       )}
     </div>

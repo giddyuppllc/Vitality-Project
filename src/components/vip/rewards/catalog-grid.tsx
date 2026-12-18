@@ -71,13 +71,13 @@ export function CatalogGrid({ items, balance, address }: { items: CatalogItemVie
           const Icon = meta.icon
           const why = blocker(i, balance)
           return (
-            <li key={i.id} className="vip-surface flex flex-col overflow-hidden">
-              <div className={cn('relative grid h-36 place-items-center bg-gradient-to-br', meta.tone)}>
+            <li key={i.id} className="vip-surface vip-card group flex flex-col overflow-hidden" data-tilt="0.6">
+              <div className={cn('vip-shimmer relative grid h-36 place-items-center overflow-hidden bg-gradient-to-br', meta.tone)}>
                 {i.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- members-only media route
-                  <img src={i.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={i.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05] motion-reduce:transition-none" />
                 ) : (
-                  <Icon className="h-12 w-12 opacity-80" aria-hidden="true" />
+                  <Icon className="h-12 w-12 opacity-80 transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:-translate-y-1 group-hover:scale-110 motion-reduce:transition-none" aria-hidden="true" />
                 )}
                 <span className="absolute left-3 top-3 rounded-full bg-black/45 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur">
                   {meta.label}

@@ -20,6 +20,8 @@ import { Wordmark } from '@/components/vip/ui'
 import { VipLogo } from '@/components/vip/brand/vip-logo'
 import { SignOutButton } from '@/components/vip/sign-out-button'
 import { formatPrice, cn } from '@/lib/utils'
+import { FeatureStage } from '@/components/vip/motion/feature-stage'
+import { accentStyle, type Accent } from '@/lib/vip/motion'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,10 +62,15 @@ export default async function VipLanding() {
   const P = LANDING.pillars
 
   const pillars = [
-    { key: 'community', icon: MessagesSquare, tone: 'text-brand-300', pic: ART['landing-community'], pos: 'object-[center_22%]', ...P.community },
-    { key: 'academy', icon: BookOpen, tone: 'text-[#ead7a8]', pic: ART['landing-library'], pos: 'object-center', ...P.academy },
-    { key: 'training', icon: Dumbbell, tone: 'text-emerald-200', pic: ART['landing-fitness'], pos: 'object-[center_35%]', ...P.training },
-    { key: 'rewards', icon: Gift, tone: 'text-[#ead7a8]', pic: ART['landing-rewards'], pos: 'object-center', ...P.rewards },
+    { key: 'community', icon: MessagesSquare, tone: 'text-brand-300', pic: ART['landing-community'], pos: 'object-[center_22%]', stagePos: 'center 22%', accent: 'blue' as Accent, label: 'Community', ...P.community },
+    { key: 'academy', icon: BookOpen, tone: 'text-[#ead7a8]', pic: ART['landing-library'], pos: 'object-center', stagePos: 'center', accent: 'gold' as Accent, label: 'Academy', ...P.academy },
+    { key: 'training', icon: Dumbbell, tone: 'text-emerald-200', pic: ART['landing-fitness'], pos: 'object-[center_35%]', stagePos: 'center 35%', accent: 'mint' as Accent, label: 'Training', ...P.training },
+    { key: 'rewards', icon: Gift, tone: 'text-[#ead7a8]', pic: ART['landing-rewards'], pos: 'object-center', stagePos: 'center', accent: 'gold' as Accent, label: 'Rewards', ...P.rewards },
+  ]
+  // The landing's scroll stage: one scene per pillar, then live sessions.
+  const scenes = [
+    ...pillars.map((p) => ({ key: p.key, label: p.label, accent: p.accent, image: p.pic.src, position: p.stagePos })),
+    { key: 'live', label: 'Live sessions', accent: 'lavender' as Accent, image: ART['landing-live'].src, position: 'center' },
   ]
 
   type Cell = string | boolean
@@ -95,15 +102,17 @@ export default async function VipLanding() {
     <div className="vip-landing relative isolate overflow-x-clip">
       {/* Full-bleed hero photograph behind the header and hero copy (fades into the page) */}
       <div className="absolute inset-x-0 top-0 -z-10 h-[820px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] sm:h-[860px] lg:h-[900px]" data-testid="landing-hero-art">
-        <Image
-          src={ART['landing-hero'].src}
-          alt={ART['landing-hero'].alt}
-          fill
-          preload
-          sizes="100vw"
-          placeholder="blur"
-          className="vip-kenburns object-cover object-[64%_center]"
-        />
+        <div className="vip-parallax-img absolute inset-0">
+          <Image
+            src={ART['landing-hero'].src}
+            alt={ART['landing-hero'].alt}
+            fill
+            preload
+            sizes="100vw"
+            placeholder="blur"
+            className="vip-kenburns object-cover object-[64%_center]"
+          />
+        </div>
         <div className="absolute inset-0 bg-gradient-to-b from-[#070b14]/70 via-[#070b14]/60 to-[#070b14]/80 lg:bg-gradient-to-r lg:from-[#070b14]/95 lg:via-[#070b14]/75 lg:to-[#070b14]/25" />
         <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#070b14]/80 to-transparent" />
       </div>
@@ -123,15 +132,15 @@ export default async function VipLanding() {
       <main id="main" className="pb-16">
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pt-6 sm:px-6 sm:pt-12 lg:grid-cols-[1.15fr_0.85fr]">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-xs font-semibold text-white/80">
+          <div className="vip-parallax-hero">
+            <span style={{ ['--i' as string]: 0 }} className="vip-rise inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-xs font-semibold text-white/80">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" /> {LANDING.eyebrow}
             </span>
-            <h1 className="mt-5 text-[38px] font-extrabold leading-[1.05] tracking-tight sm:text-[56px]">{LANDING.title}</h1>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/75">{LANDING.intro}</p>
+            <h1 style={{ ['--i' as string]: 1 }} className="vip-rise mt-5 text-[38px] font-extrabold leading-[1.05] tracking-tight sm:text-[56px]">{LANDING.title}</h1>
+            <p style={{ ['--i' as string]: 2 }} className="vip-rise mt-5 max-w-2xl text-lg leading-relaxed text-white/75">{LANDING.intro}</p>
 
             {viewer && !viewer.isMember ? (
-              <div className="vip-surface-strong mt-8 max-w-xl p-5" data-testid="nonmember-box">
+              <div style={{ ['--i' as string]: 3 }} className="vip-rise vip-surface-strong mt-8 max-w-xl p-5" data-testid="nonmember-box">
                 <p className="font-semibold">{viewer.membershipStatus === 'PENDING_PAYMENT' ? VIP_COPY.landing.pendingTitle : VIP_COPY.landing.nonMemberTitle}</p>
                 <p className="mt-1 text-sm leading-relaxed text-white/70">
                   {viewer.membershipStatus === 'PENDING_PAYMENT' ? VIP_COPY.landing.pendingBody : VIP_COPY.landing.nonMemberBody}
@@ -147,7 +156,7 @@ export default async function VipLanding() {
                 </div>
               </div>
             ) : (
-              <div className="mt-8 flex flex-wrap gap-3">
+              <div style={{ ['--i' as string]: 3 }} className="vip-rise mt-8 flex flex-wrap gap-3">
                 <a href="#levels" className="vip-focus inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 hover:bg-brand-600">
                   {LANDING.ctaJoin} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
@@ -157,24 +166,25 @@ export default async function VipLanding() {
               </div>
             )}
 
-            <ul className="mt-8 grid max-w-xl grid-cols-2 gap-x-6 gap-y-2 text-sm text-white/70 sm:grid-cols-4">
+            <ul style={{ ['--i' as string]: 4 }} className="vip-rise mt-8 flex max-w-xl flex-wrap gap-2 text-sm text-white/75">
               {[
-                { icon: MessagesSquare, label: 'Community' },
-                { icon: BookOpen, label: 'Academy' },
-                { icon: Dumbbell, label: 'Training' },
-                { icon: Gift, label: 'Rewards' },
+                { icon: MessagesSquare, label: 'Community', accent: 'blue' as Accent },
+                { icon: BookOpen, label: 'Academy', accent: 'gold' as Accent },
+                { icon: Dumbbell, label: 'Training', accent: 'mint' as Accent },
+                { icon: Gift, label: 'Rewards', accent: 'lavender' as Accent },
               ].map((x) => (
-                <li key={x.label} className="inline-flex items-center gap-2">
-                  <x.icon className="h-4 w-4 text-brand-300" aria-hidden="true" /> {x.label}
+                <li key={x.label} style={accentStyle(x.accent)} className="vip-hue relative isolate inline-flex items-center gap-2 overflow-hidden rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 backdrop-blur-md">
+                  <x.icon className="vip-accent-ink h-4 w-4" aria-hidden="true" /> <span className="vip-hue-label">{x.label}</span>
                 </li>
               ))}
             </ul>
           </div>
 
           {/* Product illustration (feature examples, no member data) */}
-          <div className="relative mx-auto w-full max-w-[380px]" aria-hidden="true">
+          <div className="vip-rise-soft relative mx-auto w-full max-w-[380px]" aria-hidden="true">
             <div className="absolute -inset-8 rounded-[40px] bg-[radial-gradient(closest-side,rgba(29,111,214,0.28),transparent)]" />
-            <div className="vip-surface-strong vip-premium relative space-y-3 p-5">
+            <div className="vip-float">
+            <div className="vip-surface-strong vip-premium vip-card vip-shimmer relative space-y-3 p-5" data-tilt="1.6" style={accentStyle('gold')}>
               <div className="flex items-center gap-3">
                 <VipLogo height={34} />
                 <div className="ml-auto text-right">
@@ -188,7 +198,7 @@ export default async function VipLanding() {
                 </p>
                 <p className="mt-1 font-semibold">How to read a certificate of analysis</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-                  <div className="h-full w-2/3 rounded-full bg-brand-400" />
+                  <div className="vip-bar-fill h-full w-2/3 rounded-full bg-brand-400 shadow-[0_0_10px_rgba(74,163,247,0.6)]" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -213,6 +223,7 @@ export default async function VipLanding() {
                 <ShieldCheck className="ml-auto h-4 w-4 text-emerald-300" />
               </div>
             </div>
+            </div>
           </div>
         </section>
 
@@ -222,10 +233,17 @@ export default async function VipLanding() {
           <h2 id="inside" className="mt-2 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
             Four parts of a healthier life, working together.
           </h2>
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {pillars.map((p) => (
-              <article key={p.key} className="vip-surface group relative overflow-hidden" data-testid={`pillar-${p.key}`}>
-                <div className="relative h-44 overflow-hidden sm:h-52">
+          <div className="mt-8">
+            <FeatureStage scenes={scenes}>
+            {pillars.map((p, i) => (
+              <article
+                key={p.key}
+                data-scene={i}
+                style={accentStyle(p.accent)}
+                className="vip-surface vip-card vip-reveal group relative overflow-hidden lg:flex lg:min-h-[46vh] lg:flex-col lg:justify-center"
+                data-testid={`pillar-${p.key}`}
+              >
+                <div className="relative h-44 overflow-hidden sm:h-52 lg:hidden">
                   <Image
                     src={p.pic.src}
                     alt={p.pic.alt}
@@ -236,8 +254,8 @@ export default async function VipLanding() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-[#0f1729]/35 to-transparent" aria-hidden="true" />
                 </div>
-                <div className="relative -mt-8 p-6 pt-0 sm:p-7 sm:pt-0">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/15 bg-[#0f1729]/85 backdrop-blur-md">
+                <div className="relative -mt-8 p-6 pt-0 sm:p-7 sm:pt-0 lg:mt-0 lg:p-9">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/15 bg-[#0f1729]/85 shadow-[0_0_24px_-6px_var(--vip-accent)] backdrop-blur-md transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:-rotate-6 group-hover:scale-110 motion-reduce:transition-none">
                     <p.icon className={cn('h-5 w-5', p.tone)} aria-hidden="true" />
                   </span>
                   <h3 className="mt-5 text-xl font-bold tracking-tight">{p.title}</h3>
@@ -245,7 +263,7 @@ export default async function VipLanding() {
                   <ul className="mt-4 space-y-2 text-sm">
                     {p.points.map((x) => (
                       <li key={x} className="flex gap-2.5 text-white/80">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" /> {x}
+                        <Check className="vip-accent-ink mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {x}
                       </li>
                     ))}
                   </ul>
@@ -269,13 +287,11 @@ export default async function VipLanding() {
                 </div>
               </article>
             ))}
-          </div>
-        </section>
 
-        {/* Live */}
-        <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6" aria-labelledby="live">
-          <div className="vip-surface-strong group flex flex-col overflow-hidden md:flex-row md:items-stretch" data-testid="landing-live">
-            <div className="relative h-48 shrink-0 overflow-hidden sm:h-56 md:h-auto md:min-h-[240px] md:w-[44%]">
+            {/* Live (the stage's last scene on desktop) */}
+            <section aria-labelledby="live" data-scene={pillars.length} style={accentStyle('lavender')} className="vip-reveal md:col-span-2 lg:col-span-1">
+          <div className="vip-surface-strong vip-card group flex h-full flex-col overflow-hidden md:flex-row md:items-stretch lg:min-h-[40vh] lg:flex-col lg:justify-center" data-testid="landing-live">
+            <div className="relative h-48 shrink-0 overflow-hidden sm:h-56 md:h-auto md:min-h-[240px] md:w-[44%] lg:hidden">
               <Image
                 src={ART['landing-live'].src}
                 alt={ART['landing-live'].alt}
@@ -286,9 +302,10 @@ export default async function VipLanding() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729] via-transparent to-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-[#0f1729]" aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25">
+            <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8 lg:flex-col lg:items-start lg:p-9">
+              <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500/15 ring-1 ring-inset ring-brand-400/25">
                 <CalendarDays className="h-6 w-6 text-brand-300" aria-hidden="true" />
+                <span className="vip-pulse-dot absolute -right-1 -top-1 text-[#a9b4f5]" aria-hidden="true" />
               </span>
               <div>
                 <h2 id="live" className="text-xl font-bold tracking-tight">
@@ -297,6 +314,9 @@ export default async function VipLanding() {
                 <p className="mt-1.5 max-w-3xl leading-relaxed text-white/70">{LANDING.liveBody}</p>
               </div>
             </div>
+          </div>
+            </section>
+            </FeatureStage>
           </div>
         </section>
 
@@ -313,7 +333,13 @@ export default async function VipLanding() {
               const premium = t === 'PREMIUM'
               const popular = t === 'PLUS'
               return (
-                <div key={t} className={cn('vip-surface relative flex flex-col p-6', premium && 'vip-premium', popular && 'border-brand-400/40')} data-testid={`tier-${t}`}>
+                <div
+                  key={t}
+                  style={accentStyle(premium ? 'gold' : popular ? 'blue' : 'lavender')}
+                  data-tilt="0.6"
+                  className={cn('vip-surface vip-card vip-reveal relative flex flex-col p-6', premium && 'vip-premium vip-shimmer', popular && 'border-brand-400/40 shadow-[0_30px_70px_-40px_rgba(74,163,247,0.7)]')}
+                  data-testid={`tier-${t}`}
+                >
                   <div className="flex items-center gap-2">
                     {premium && <Sparkles className="vip-gold h-4 w-4" aria-hidden="true" />}
                     <h3 className={cn('text-lg font-bold', premium && 'vip-gold-soft')}>{VIP_COPY.tiers[t].name}</h3>
@@ -398,8 +424,8 @@ export default async function VipLanding() {
           </h2>
           <ol className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {VIP_COPY.joinSteps.map((s, i) => (
-              <li key={s.title} className="vip-surface p-5">
-                <span className="vip-gold text-sm font-bold">0{i + 1}</span>
+              <li key={s.title} className="vip-surface vip-card group p-5" style={accentStyle(i % 2 ? 'blue' : 'gold')}>
+                <span className="vip-gold inline-block text-sm font-bold transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:scale-125 motion-reduce:transition-none">0{i + 1}</span>
                 <p className="mt-2 font-semibold">{s.title}</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-white/70">{s.body}</p>
               </li>
@@ -415,10 +441,10 @@ export default async function VipLanding() {
           </h2>
           <div className="mt-6 space-y-2">
             {questions.map((f) => (
-              <details key={f.q} className="vip-surface group p-0 [&_summary::-webkit-details-marker]:hidden">
+              <details key={f.q} className="vip-surface group p-0 transition-colors duration-300 open:border-white/20 hover:border-white/15 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="vip-focus flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 rounded-[18px] px-5 py-4 font-semibold">
                   {f.q}
-                  <ChevronDown className="h-4 w-4 shrink-0 text-white/60 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-white/60 transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-open:rotate-180 group-open:text-[#ead7a8] motion-reduce:transition-none" aria-hidden="true" />
                 </summary>
                 <p className="px-5 pb-5 text-sm leading-relaxed text-white/75">{f.a}</p>
               </details>
@@ -434,7 +460,8 @@ export default async function VipLanding() {
 
         {/* Closing */}
         <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
-          <div className="vip-surface-strong vip-premium flex flex-col items-start gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10">
+          <div className="vip-surface-strong vip-premium vip-shimmer vip-reveal flex flex-col items-start gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10" style={accentStyle('gold')}>
+            <span className="vip-aurora -z-10" aria-hidden="true" />
             <div className="flex flex-col items-start gap-4">
               <VipLogo height={56} />
               <div>

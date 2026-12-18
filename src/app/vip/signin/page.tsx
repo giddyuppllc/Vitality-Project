@@ -32,17 +32,19 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           preload
           sizes="100vw"
           placeholder="blur"
-          className="object-cover object-[30%_center] lg:object-center"
+          className="vip-kenburns-slow object-cover object-[30%_center] lg:object-center"
         />
         <div className="absolute inset-0 bg-[#070b14]/75 sm:bg-[#070b14]/60" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(7,11,20,0.55),rgba(7,11,20,0.15)_70%)]" />
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#070b14] to-transparent" />
+        <span className="vip-aurora" aria-hidden="true" />
       </div>
       <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-        <Link href="/" className="vip-focus mb-8 self-start rounded-xl">
+        <Link href="/" style={{ ['--i' as string]: 0 }} className="vip-focus vip-rise mb-8 self-start rounded-xl">
           <Wordmark />
         </Link>
-        <div className="vip-surface-strong p-6 sm:p-7">
+        <div style={{ ['--i' as string]: 1 }} className="vip-surface-strong vip-rise relative overflow-hidden p-6 shadow-[0_40px_90px_-40px_rgba(29,111,214,0.55)] sm:p-7">
+          <span className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#ead7a8]/70 to-transparent" aria-hidden="true" />
           <h1 className="text-xl font-bold">{VIP_COPY.signin.title}</h1>
           <p className="mt-1 text-sm leading-relaxed text-white/60">{VIP_COPY.signin.body}</p>
           {error && ERRORS[error] && (

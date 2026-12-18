@@ -16,6 +16,9 @@ import { ProgramAction, StartWorkoutButton } from '@/components/vip/fitness/acti
 import { prValue } from '@/lib/vip/fitness/format'
 import { Stat } from '@/components/vip/fitness/charts'
 import { art } from '@/lib/vip/art'
+import { cn } from '@/lib/utils'
+import { CountUp } from '@/components/vip/motion/count-up'
+import { accentStyle } from '@/lib/vip/motion'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Fitness' }
@@ -130,13 +133,13 @@ export default async function FitnessTodayPage() {
         </section>
 
         <div className="space-y-4">
-          <section className="vip-surface p-5" aria-labelledby="checkin-h">
+          <section className="vip-surface p-5" aria-labelledby="checkin-h" style={accentStyle('gold')}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="vip-kicker">Daily check-in</p>
                 <h2 id="checkin-h" className="mt-1 flex items-center gap-2 text-xl font-bold">
-                  <Flame className="h-5 w-5 text-[#d4b26a]" aria-hidden="true" />
-                  {streak.current} day{streak.current === 1 ? '' : 's'}
+                  <Flame className={cn('h-5 w-5 text-[#d4b26a]', streak.current > 0 && 'vip-flame')} aria-hidden="true" />
+                  <CountUp value={streak.current} /> day{streak.current === 1 ? '' : 's'}
                 </h2>
                 <p className="text-sm text-white/60">current streak · best {streak.best}</p>
               </div>

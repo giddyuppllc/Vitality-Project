@@ -32,11 +32,14 @@ export function LikeButton({
   const [liked, setLiked] = useState(initialLiked)
   const [count, setCount] = useState(initialCount)
   const [busy, setBusy] = useState(false)
+  // Bumped on every like (not unlike): re-keys the heart + burst so the pop replays.
+  const [pops, setPops] = useState(0)
 
   async function toggle() {
     if (busy) return
     setBusy(true)
     // optimistic
+    if (!liked) setPops((n) => n + 1)
     setLiked(!liked)
     setCount((c) => c + (liked ? -1 : 1))
     try {
@@ -64,14 +67,26 @@ export function LikeButton({
       onClick={toggle}
       aria-pressed={liked}
       className={cn(
-        'vip-focus inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors',
+        'vip-focus group/like inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors',
         size === 'sm' ? 'px-1.5 py-1 text-xs' : 'px-2.5 py-1.5 text-sm',
-        liked ? 'text-rose-300' : 'text-white/55 hover:bg-white/[0.05] hover:text-white',
+        liked ? 'text-rose-300 hover:bg-rose-400/[0.08]' : 'text-white/55 hover:bg-white/[0.05] hover:text-white',
       )}
     >
-      <Heart className={cn(size === 'sm' ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]', liked && 'fill-current')} aria-hidden="true" />
+      <span className="relative inline-grid place-items-center">
+        <Heart
+          key={pops}
+          className={cn(
+            size === 'sm' ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]',
+            'transition-transform duration-300 group-hover/like:scale-110 motion-reduce:transition-none',
+            liked && 'fill-current drop-shadow-[0_0_6px_rgba(251,113,133,0.6)]',
+            liked && pops > 0 && 'vip-heart-pop',
+          )}
+          aria-hidden="true"
+        />
+        {liked && pops > 0 && <span key={`b${pops}`} className="vip-burst" aria-hidden="true" />}
+      </span>
       <span className="sr-only">Like, </span>
-      <span>{count}</span>
+      <span key={count} className={pops > 0 ? 'vip-swap tabular-nums' : 'tabular-nums'}>{count}</span>
     </button>
   )
 }
