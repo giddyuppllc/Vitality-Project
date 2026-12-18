@@ -1,0 +1,1335 @@
+[
+  {
+    "slug": "bpc-157",
+    "name": "BPC-157",
+    "alsoKnownAs": [
+      "Body Protection Compound-157",
+      "PL 14736",
+      "Bepecin",
+      "Pentadecapeptide BPC 157"
+    ],
+    "category": "Recovery & tissue research",
+    "oneLiner": "A 15-amino-acid peptide fragment studied mainly in animal models of tendon, muscle, gut and blood-vessel injury.",
+    "overview": "BPC-157 is a synthetic 15-amino-acid peptide. Its sequence comes from a larger protein first isolated from human gastric juice, which is where the name \"body protection compound\" originated. Unlike many peptides, it is reported to stay stable in gastric juice in laboratory tests.\n\nResearchers think BPC-157 works through several pathways at once. Animal studies link it to new blood-vessel growth (angiogenesis), the nitric oxide system, and growth-factor signalling involved in tissue repair. Nearly all of this work comes from rodent models, and much of it from a single research group in Zagreb, Croatia.",
+    "uniqueFacts": [
+      "The sequence is derived from a protein found in human gastric juice.",
+      "Most published BPC-157 research comes from one research group at the University of Zagreb.",
+      "A 2025 systematic review in orthopaedic sports medicine found the human evidence limited to small, low-level studies.",
+      "Its stability in gastric juice sets it apart from many peptides, which break down quickly in the stomach."
+    ],
+    "researchAreas": [
+      {
+        "area": "Musculoskeletal soft tissue",
+        "summary": "Rodent studies looked at tendon, ligament, muscle and bone injury models and reported faster structural and functional healing.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Blood vessels and the nitric oxide system",
+        "summary": "Animal and cell work suggests BPC-157 interacts with angiogenic growth factors and nitric oxide signalling, which may explain its broad effects.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Gastrointestinal lining",
+        "summary": "The original research focus was protection of the stomach and gut lining in rodent injury models, where protective effects were reported.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Early human reports",
+        "summary": "A small retrospective knee-pain survey and a two-person intravenous safety pilot have been published. Neither was controlled, so neither can show efficacy.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "BPC-157 is not approved for human use by the FDA or any major regulator. No controlled human clinical trials have been published.",
+    "citations": [
+      {
+        "pmid": "30915550",
+        "title": "Gastric pentadecapeptide body protection compound BPC 157 and its role in accelerating musculoskeletal soft tissue healing.",
+        "journal": "Cell and tissue research",
+        "year": 2019
+      },
+      {
+        "pmid": "29998800",
+        "title": "BPC 157 and Standard Angiogenic Growth Factors. Gastrointestinal Tract Healing, Lessons from Tendon, Ligament, Muscle and Bone Healing.",
+        "journal": "Current pharmaceutical design",
+        "year": 2018
+      },
+      {
+        "pmid": "23755725",
+        "title": "Stable gastric pentadecapeptide BPC 157-NO-system relation.",
+        "journal": "Current pharmaceutical design",
+        "year": 2014
+      },
+      {
+        "pmid": "40756949",
+        "title": "Emerging Use of BPC-157 in Orthopaedic Sports Medicine: A Systematic Review.",
+        "journal": "HSS journal : the musculoskeletal journal of Hospital for Special Surgery",
+        "year": 2025
+      },
+      {
+        "pmid": "34324435",
+        "title": "Intra-Articular Injection of BPC 157 for Multiple Types of Knee Pain.",
+        "journal": "Alternative therapies in health and medicine",
+        "year": 2021
+      },
+      {
+        "pmid": "40131143",
+        "title": "Safety of Intravenous Infusion of BPC157 in Humans: A Pilot Study.",
+        "journal": "Alternative therapies in health and medicine",
+        "year": 2025
+      }
+    ]
+  },
+  {
+    "slug": "cjc-1295-no-dac",
+    "name": "CJC-1295 (no DAC)",
+    "alsoKnownAs": [
+      "Modified GRF (1-29)",
+      "Mod GRF 1-29",
+      "Tetrasubstituted GRF(1-29)"
+    ],
+    "category": "Growth hormone axis",
+    "oneLiner": "A modified version of the first 29 amino acids of growth-hormone-releasing hormone, without the albumin-binding add-on.",
+    "overview": "CJC-1295 without DAC is a synthetic analog of GHRH(1-29), the shortest fully active fragment of natural growth-hormone-releasing hormone. Four amino acids are substituted to make the peptide more resistant to the enzyme DPP-4, which rapidly breaks down the natural hormone. The version with DAC adds a chemical group that binds to blood albumin; this version leaves it off.\n\nLike natural GHRH, it is thought to act on GHRH receptors in the pituitary gland, prompting the release of growth hormone in pulses. Without the albumin-binding group it is expected to be much shorter-acting than the DAC form. Most published clinical data describe the DAC form, so evidence for this specific version is indirect.",
+    "uniqueFacts": [
+      "\"DAC\" stands for Drug Affinity Complex, the albumin-binding group this version omits.",
+      "The parent molecule, GHRH(1-29), is the minimum fragment of the 44-amino-acid natural hormone that keeps full activity.",
+      "The original 2005 rat study that named CJC-1295 compared several modified GRF(1-29) designs.",
+      "Published human trials studied the DAC form, which showed a half-life of about 6 to 8 days in healthy adults."
+    ],
+    "researchAreas": [
+      {
+        "area": "Enzyme stability",
+        "summary": "Design work showed the tetrasubstituted GRF(1-29) backbone resists breakdown by DPP-4 better than the natural sequence.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Growth hormone release",
+        "summary": "In rats, modified GRF(1-29) compounds triggered growth hormone secretion from the pituitary.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Related human data (DAC form)",
+        "summary": "Studies in healthy adults of the long-acting DAC form reported sustained rises in growth hormone and IGF-1 with normal pulse patterns kept. These results may not apply to the no-DAC version.",
+        "evidence": "early human"
+      },
+      {
+        "area": "GHRH and GHRP pairing",
+        "summary": "Classic human studies found that GHRH and growth-hormone-releasing peptides together release more growth hormone than either alone.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "CJC-1295 (no DAC) is not approved for human use by the FDA or any major regulator. No published clinical trials have tested this specific version.",
+    "citations": [
+      {
+        "pmid": "15817669",
+        "title": "Human growth hormone-releasing factor (hGRF)1-29-albumin bioconjugates activate the GRF receptor on the anterior pituitary in rats: identification of CJC-1295 as a long-lasting GRF analog.",
+        "journal": "Endocrinology",
+        "year": 2005
+      },
+      {
+        "pmid": "16352683",
+        "title": "Prolonged stimulation of growth hormone (GH) and insulin-like growth factor I secretion by CJC-1295, a long-acting analog of GH-releasing hormone, in healthy adults.",
+        "journal": "The Journal of clinical endocrinology and metabolism",
+        "year": 2006
+      },
+      {
+        "pmid": "17018654",
+        "title": "Pulsatile secretion of growth hormone (GH) persists during continuous stimulation by CJC-1295, a long-acting GH-releasing hormone analog.",
+        "journal": "The Journal of clinical endocrinology and metabolism",
+        "year": 2006
+      },
+      {
+        "pmid": "2108187",
+        "title": "Growth hormone (GH)-releasing peptide stimulates GH release in normal men and acts synergistically with GH-releasing hormone.",
+        "journal": "The Journal of clinical endocrinology and metabolism",
+        "year": 1990
+      }
+    ]
+  },
+  {
+    "slug": "cjc-1295-ipamorelin",
+    "name": "CJC-1295 + Ipamorelin",
+    "alsoKnownAs": [
+      "Mod GRF(1-29) + Ipamorelin",
+      "CJC/Ipa blend"
+    ],
+    "category": "Growth hormone axis",
+    "oneLiner": "A research blend pairing a GHRH analog with a selective ghrelin-receptor agonist, two different routes to growth hormone release.",
+    "overview": "This blend combines two peptides that act on separate receptors. CJC-1295 is a modified GHRH(1-29) analog that acts on the GHRH receptor. Ipamorelin is a five-amino-acid peptide that acts on the ghrelin receptor (also called the growth hormone secretagogue receptor).\n\nThe reason for pairing them comes from 1990s human research. Studies found that GHRH and growth-hormone-releasing peptides (GHRPs) given together released far more growth hormone than either alone, which suggested they work through independent mechanisms. Ipamorelin is of interest because animal work showed it releases growth hormone without the cortisol and ACTH rises seen with older GHRPs. No published trial has tested this exact blend.",
+    "uniqueFacts": [
+      "The two parts act on different receptors: GHRH receptor for CJC-1295, ghrelin receptor for ipamorelin.",
+      "A 1990 study in healthy men found that GHRP and GHRH together released growth hormone synergistically.",
+      "Ipamorelin was described in 1998 as the first selective growth hormone secretagogue.",
+      "No clinical trial of the combined blend has been published; the rationale rests on studies of each class."
+    ],
+    "researchAreas": [
+      {
+        "area": "GHRH plus GHRP synergy",
+        "summary": "Human studies with GHRH and GHRP-type peptides showed combined administration produced larger growth hormone peaks than either alone.",
+        "evidence": "early human"
+      },
+      {
+        "area": "Selectivity of ipamorelin",
+        "summary": "In animal studies, ipamorelin released growth hormone without significant increases in ACTH or cortisol, even at high doses.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Long-acting GHRH analogs",
+        "summary": "Trials of the related DAC form of CJC-1295 in healthy adults reported sustained increases in growth hormone and IGF-1.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "Neither component is approved for human use by the FDA or any major regulator, and the combination has never been tested in a published clinical trial.",
+    "citations": [
+      {
+        "pmid": "2108187",
+        "title": "Growth hormone (GH)-releasing peptide stimulates GH release in normal men and acts synergistically with GH-releasing hormone.",
+        "journal": "The Journal of clinical endocrinology and metabolism",
+        "year": 1990
+      },
+      {
+        "pmid": "8374685",
+        "title": "GH releasing peptides--structure and kinetics.",
+        "journal": "The Journal of pediatric endocrinology",
+        "year": 1993
+      },
+      {
+        "pmid": "9849822",
+        "title": "Ipamorelin, the first selective growth hormone secretagogue.",
+        "journal": "European journal of endocrinology",
+        "year": 1998
+      },
+      {
+        "pmid": "16352683",
+        "title": "Prolonged stimulation of growth hormone (GH) and insulin-like growth factor I secretion by CJC-1295, a long-acting analog of GH-releasing hormone, in healthy adults.",
+        "journal": "The Journal of clinical endocrinology and metabolism",
+        "year": 2006
+      },
+      {
+        "pmid": "15817669",
+        "title": "Human growth hormone-releasing factor (hGRF)1-29-albumin bioconjugates activate the GRF receptor on the anterior pituitary in rats: identification of CJC-1295 as a long-lasting GRF analog.",
+        "journal": "Endocrinology",
+        "year": 2005
+      }
+    ]
+  },
+  {
+    "slug": "dsip",
+    "name": "DSIP",
+    "alsoKnownAs": [
+      "Delta sleep-inducing peptide",
+      "Emideltide"
+    ],
+    "category": "Sleep",
+    "oneLiner": "A nine-amino-acid peptide first isolated in 1977 from rabbits during induced sleep; its natural role is still unclear.",
+    "overview": "DSIP is a nonapeptide (nine amino acids) first isolated in 1977 from the cerebral venous blood of rabbits during electrically induced sleep. It was named for its apparent ability to promote delta (slow-wave) sleep patterns on EEG when given to other animals.\n\nDespite decades of research, how DSIP works remains unresolved. No specific gene or receptor for it has been confirmed, and later studies gave mixed results on sleep. A 2006 review in the Journal of Neurochemistry described it as \"a still unresolved riddle.\"",
+    "uniqueFacts": [
+      "DSIP was isolated in 1977 by a Swiss research group studying sleep in rabbits.",
+      "No dedicated gene, precursor protein or receptor for DSIP has been confirmed.",
+      "Two small double-blind studies in people with chronic insomnia found only weak or clinically minor effects.",
+      "Research has also looked at its links to stress-hormone and pain pathways."
+    ],
+    "researchAreas": [
+      {
+        "area": "Sleep architecture",
+        "summary": "Early animal studies reported increased delta-wave sleep after DSIP. Later work found these effects inconsistent between labs.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Chronic insomnia",
+        "summary": "Two small placebo-controlled studies in insomnia patients found weak effects that the authors judged of little clinical significance.",
+        "evidence": "early human"
+      },
+      {
+        "area": "Stress and neuroendocrine signalling",
+        "summary": "Animal studies explored DSIP's influence on stress responses and hormone release in the brain.",
+        "evidence": "animal"
+      }
+    ],
+    "researchStatus": "DSIP is not approved for human use by the FDA or any major regulator. Human research is limited to small studies from the 1980s and 1990s.",
+    "citations": [
+      {
+        "pmid": "265572",
+        "title": "Characterization of a delta-electroencephalogram (-sleep)-inducing peptide.",
+        "journal": "Proceedings of the National Academy of Sciences of the United States of America",
+        "year": 1977
+      },
+      {
+        "pmid": "16539679",
+        "title": "Delta sleep-inducing peptide (DSIP): a still unresolved riddle.",
+        "journal": "Journal of neurochemistry",
+        "year": 2006
+      },
+      {
+        "pmid": "3583493",
+        "title": "Study of delta sleep-inducing peptide efficacy in improving sleep on short-term administration to chronic insomniacs.",
+        "journal": "International journal of clinical pharmacology research",
+        "year": 1987
+      },
+      {
+        "pmid": "1299794",
+        "title": "Effects of delta sleep-inducing peptide on sleep of chronic insomniac patients. A double-blind study.",
+        "journal": "Neuropsychobiology",
+        "year": 1992
+      },
+      {
+        "pmid": "22432135",
+        "title": "Delta-sleep inducing peptide (DSIP) and ACTH (4-10) analogue influence fos-induction in the limbic structures of the rat brain under emotional stress.",
+        "journal": "Stress (Amsterdam, Netherlands)",
+        "year": 2001
+      }
+    ]
+  },
+  {
+    "slug": "epithalon",
+    "name": "Epithalon (Epitalon)",
+    "alsoKnownAs": [
+      "Epitalon",
+      "Epithalone",
+      "AEDG peptide",
+      "Ala-Glu-Asp-Gly"
+    ],
+    "category": "Longevity & mitochondrial",
+    "oneLiner": "A four-amino-acid synthetic peptide modelled on a pineal gland extract, studied for telomerase activity and ageing markers.",
+    "overview": "Epithalon is a synthetic tetrapeptide (Ala-Glu-Asp-Gly). It was developed in Russia as a defined version of epithalamin, an extract of animal pineal glands studied for decades by the St Petersburg Institute of Bioregulation and Gerontology.\n\nResearchers propose that it acts as a gene regulator, influencing telomerase activity, melatonin production and antioxidant enzymes. Much of the research comes from one research group, and many studies are in cells, fruit flies or rodents. A 2025 cell-line study reported telomere lengthening through telomerase upregulation.",
+    "uniqueFacts": [
+      "Epithalon is a defined synthetic version of epithalamin, a crude pineal gland extract.",
+      "Its sequence is only four amino acids long: alanine, glutamic acid, aspartic acid and glycine.",
+      "A 2025 study found it lengthened telomeres in normal human cells through telomerase, and in cancer cell lines through a different mechanism (ALT).",
+      "Most of the research originates from one Russian gerontology group."
+    ],
+    "researchAreas": [
+      {
+        "area": "Telomeres and telomerase",
+        "summary": "Cell-culture studies reported increased telomerase activity and telomere length in normal human cells.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Pineal function and melatonin",
+        "summary": "Rat and monkey studies reported effects on pineal melatonin secretion, especially in older or stressed animals.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Lifespan and oxidative stress",
+        "summary": "Studies in fruit flies and rodents reported effects on lifespan and antioxidant markers, mostly with the parent extract epithalamin.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Reproductive cells",
+        "summary": "Oocyte studies in mice and cattle reported protection against age-related damage in culture.",
+        "evidence": "in vitro"
+      }
+    ],
+    "researchStatus": "Epithalon is not approved for human use by the FDA or any major Western regulator. Human data are limited and come mainly from older Russian studies.",
+    "citations": [
+      {
+        "pmid": "40141333",
+        "title": "Overview of Epitalon-Highly Bioactive Pineal Tetrapeptide with Promising Properties.",
+        "journal": "International journal of molecular sciences",
+        "year": 2025
+      },
+      {
+        "pmid": "40908429",
+        "title": "Epitalon increases telomere length in human cell lines through telomerase upregulation or ALT activity.",
+        "journal": "Biogerontology",
+        "year": 2025
+      },
+      {
+        "pmid": "12374906",
+        "title": "Peptides and Ageing.",
+        "journal": "Neuro endocrinology letters",
+        "year": 2002
+      },
+      {
+        "pmid": "12500171",
+        "title": "Epitalon influences pineal secretion in stress-exposed rats in the daytime.",
+        "journal": "Neuro endocrinology letters",
+        "year": 2002
+      },
+      {
+        "pmid": "35413689",
+        "title": "Epitalon protects against post-ovulatory aging-related damage of mouse oocytes in vitro.",
+        "journal": "Aging",
+        "year": 2022
+      }
+    ]
+  },
+  {
+    "slug": "ghk-cu",
+    "name": "GHK-Cu",
+    "alsoKnownAs": [
+      "Copper tripeptide-1",
+      "Glycyl-L-histidyl-L-lysine copper",
+      "Copper peptide"
+    ],
+    "category": "Skin & collagen",
+    "oneLiner": "A naturally occurring copper-binding tripeptide in human plasma, studied for collagen production and skin repair.",
+    "overview": "GHK-Cu is a complex of the tripeptide glycine-histidine-lysine with a copper ion. GHK occurs naturally in human plasma, saliva and urine, and it binds copper with high affinity. It was first identified in the 1970s in human plasma.\n\nResearchers think GHK-Cu acts partly by delivering copper to tissues and partly by influencing gene expression. Lab and animal studies show it can raise collagen, elastin and glycosaminoglycan production in fibroblasts. Gene-expression analyses suggest it may shift the activity of many genes involved in tissue repair. It is widely used in topical cosmetic research.",
+    "uniqueFacts": [
+      "GHK was first identified in human plasma by researcher Loren Pickart in the 1970s.",
+      "It is only three amino acids long: glycine, histidine and lysine.",
+      "Plasma GHK levels are reported to fall with age.",
+      "A 1993 rat study found GHK-Cu increased collagen and other matrix components in experimental wounds."
+    ],
+    "researchAreas": [
+      {
+        "area": "Collagen synthesis",
+        "summary": "Fibroblast cultures exposed to GHK-Cu produced more collagen in early laboratory studies.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Wound repair",
+        "summary": "In rat wound-chamber models, GHK-Cu increased collagen, protein and glycosaminoglycan content in a concentration-dependent way.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Gene expression",
+        "summary": "Database analyses suggest GHK influences the expression of many genes linked to repair, inflammation and antioxidant defence.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Skin delivery",
+        "summary": "Studies examined ways to deliver copper peptide through skin, such as microneedles, to improve penetration.",
+        "evidence": "in vitro"
+      }
+    ],
+    "researchStatus": "GHK-Cu is used in cosmetic topical products. It is not approved by the FDA as a drug for any medical condition.",
+    "citations": [
+      {
+        "pmid": "3169264",
+        "title": "Stimulation of collagen synthesis in fibroblast cultures by the tripeptide-copper complex glycyl-L-histidyl-L-lysine-Cu2+.",
+        "journal": "FEBS letters",
+        "year": 1988
+      },
+      {
+        "pmid": "8227353",
+        "title": "In vivo stimulation of connective tissue accumulation by the tripeptide-copper complex glycyl-L-histidyl-L-lysine-Cu2+ in rat experimental wounds.",
+        "journal": "The Journal of clinical investigation",
+        "year": 1993
+      },
+      {
+        "pmid": "26236730",
+        "title": "GHK Peptide as a Natural Modulator of Multiple Cellular Pathways in Skin Regeneration.",
+        "journal": "BioMed research international",
+        "year": 2015
+      },
+      {
+        "pmid": "29986520",
+        "title": "Regenerative and Protective Actions of the GHK-Cu Peptide in the Light of the New Gene Data.",
+        "journal": "International journal of molecular sciences",
+        "year": 2018
+      },
+      {
+        "pmid": "25690343",
+        "title": "Microneedle-Mediated Delivery of Copper Peptide Through Skin.",
+        "journal": "Pharmaceutical research",
+        "year": 2015
+      }
+    ]
+  },
+  {
+    "slug": "glutathione",
+    "name": "Glutathione",
+    "alsoKnownAs": [
+      "GSH",
+      "Reduced glutathione",
+      "γ-L-Glutamyl-L-cysteinylglycine"
+    ],
+    "category": "Antioxidant & cellular",
+    "oneLiner": "The body's most abundant internal antioxidant, a three-amino-acid molecule found in nearly every cell.",
+    "overview": "Glutathione is a tripeptide made from glutamate, cysteine and glycine. Cells make it in two enzyme steps, and it is present at high concentrations inside most cells, especially in the liver.\n\nGlutathione neutralises reactive oxygen species, helps recycle other antioxidants, and plays a role in detoxifying chemicals in the liver. Its ratio of reduced to oxidised forms is used in research as a marker of cellular oxidative stress. Researchers have asked whether supplying it from outside the body raises tissue levels, with mixed results.",
+    "uniqueFacts": [
+      "Glutathione is the most abundant non-protein thiol antioxidant inside cells.",
+      "It has an unusual bond: glutamate links to cysteine through its side chain (a γ-bond), which protects it from ordinary protein-digesting enzymes.",
+      "A 6-month randomised trial found oral glutathione raised blood and tissue stores in healthy adults.",
+      "Its synthesis is limited mainly by the availability of cysteine."
+    ],
+    "researchAreas": [
+      {
+        "area": "Synthesis and regulation",
+        "summary": "Biochemical research mapped the two-step synthesis and the enzymes and nutrients that control cellular glutathione levels.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Body stores in healthy adults",
+        "summary": "A 6-month randomised controlled trial reported dose-dependent increases in glutathione in blood, red cells and other compartments.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Parkinson's disease",
+        "summary": "A small randomised pilot of intravenous glutathione found it well tolerated but showed no significant difference from placebo on symptom scores.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "Glutathione is sold as a dietary supplement and has no FDA approval as a drug for any condition.",
+    "citations": [
+      {
+        "pmid": "22995213",
+        "title": "Glutathione synthesis.",
+        "journal": "Biochimica et biophysica acta",
+        "year": 2013
+      },
+      {
+        "pmid": "24791752",
+        "title": "Randomized controlled trial of oral glutathione supplementation on body stores of glutathione.",
+        "journal": "European journal of nutrition",
+        "year": 2015
+      },
+      {
+        "pmid": "19230029",
+        "title": "Randomized, double-blind, pilot evaluation of intravenous glutathione in Parkinson's disease.",
+        "journal": "Movement disorders : official journal of the Movement Disorder Society",
+        "year": 2009
+      }
+    ]
+  },
+  {
+    "slug": "ipamorelin",
+    "name": "Ipamorelin",
+    "alsoKnownAs": [
+      "NNC 26-0161"
+    ],
+    "category": "Growth hormone axis",
+    "oneLiner": "A five-amino-acid ghrelin-receptor agonist described as the first selective growth hormone secretagogue.",
+    "overview": "Ipamorelin is a synthetic pentapeptide developed in the 1990s. It belongs to the growth-hormone-releasing peptide (GHRP) family and acts on the ghrelin receptor, also called the growth hormone secretagogue receptor.\n\nWhat set it apart in early studies was selectivity. In animal work, older GHRPs such as GHRP-6 and GHRP-2 raised cortisol and ACTH along with growth hormone. Ipamorelin released growth hormone without those increases, even at very high doses. It was later tested in humans for a gut-motility indication.",
+    "uniqueFacts": [
+      "A 1998 paper described ipamorelin as \"the first selective growth hormone secretagogue.\"",
+      "It is a pentapeptide, five amino acids long.",
+      "In a phase 2 trial for postoperative ileus, ipamorelin was well tolerated but did not beat placebo.",
+      "Rat studies found it promoted longitudinal bone growth."
+    ],
+    "researchAreas": [
+      {
+        "area": "Selective growth hormone release",
+        "summary": "Animal studies showed growth hormone release without significant rises in ACTH or cortisol.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Bone growth and bone formation",
+        "summary": "Rat studies reported increased longitudinal bone growth and protection against steroid-induced loss of bone formation.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Gut motility",
+        "summary": "After positive rodent results, a phase 2 trial in bowel-surgery patients found no significant difference from placebo in time to tolerating solid food.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Pharmacokinetics in humans",
+        "summary": "A modelling study in healthy volunteers described its short half-life and dose-dependent growth hormone response.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "Ipamorelin is not approved for human use by the FDA or any major regulator. Its clinical development for postoperative ileus did not lead to approval.",
+    "citations": [
+      {
+        "pmid": "9849822",
+        "title": "Ipamorelin, the first selective growth hormone secretagogue.",
+        "journal": "European journal of endocrinology",
+        "year": 1998
+      },
+      {
+        "pmid": "10373343",
+        "title": "Ipamorelin, a new growth-hormone-releasing peptide, induces longitudinal bone growth in rats.",
+        "journal": "Growth hormone & IGF research : official journal of the Growth Hormone Research Society and the International IGF Research Society",
+        "year": 1999
+      },
+      {
+        "pmid": "11735244",
+        "title": "The growth hormone secretagogue ipamorelin counteracts glucocorticoid-induced decrease in bone formation of adult rats.",
+        "journal": "Growth hormone & IGF research : official journal of the Growth Hormone Research Society and the International IGF Research Society",
+        "year": 2001
+      },
+      {
+        "pmid": "10496658",
+        "title": "Pharmacokinetic-pharmacodynamic modeling of ipamorelin, a growth hormone releasing peptide, in human volunteers.",
+        "journal": "Pharmaceutical research",
+        "year": 1999
+      },
+      {
+        "pmid": "25331030",
+        "title": "Prospective, randomized, controlled, proof-of-concept study of the Ghrelin mimetic ipamorelin for the management of postoperative ileus in bowel resection patients.",
+        "journal": "International journal of colorectal disease",
+        "year": 2014
+      }
+    ]
+  },
+  {
+    "slug": "kpv",
+    "name": "KPV",
+    "alsoKnownAs": [
+      "Lys-Pro-Val",
+      "α-MSH(11-13)"
+    ],
+    "category": "Recovery & tissue research",
+    "oneLiner": "A three-amino-acid fragment from the tail end of α-MSH, studied for anti-inflammatory effects in models of colitis.",
+    "overview": "KPV is the tripeptide lysine-proline-valine. It matches the last three amino acids of alpha-melanocyte-stimulating hormone (α-MSH), a natural hormone with known anti-inflammatory activity.\n\nResearch suggests KPV keeps much of α-MSH's anti-inflammatory effect without its pigment-related activity. In gut cells, KPV appears to enter through the peptide transporter PepT1 and then dampen NF-κB and MAP-kinase inflammatory signalling. Its effects in mouse colitis seem at least partly independent of the classic melanocortin receptor.",
+    "uniqueFacts": [
+      "KPV is the C-terminal tripeptide of α-MSH (positions 11 to 13).",
+      "It enters intestinal and immune cells through the PepT1 peptide transporter.",
+      "In one mouse study, KPV rescued all treated animals lacking a working MC1 receptor from death in a colitis model.",
+      "Researchers have tested nanoparticle and hydrogel carriers to deliver it to the colon."
+    ],
+    "researchAreas": [
+      {
+        "area": "Intestinal inflammation",
+        "summary": "In mouse models of colitis, KPV reduced inflammatory markers, weight loss and tissue damage.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Cellular signalling",
+        "summary": "In cell studies, nanomolar KPV inhibited NF-κB and MAP-kinase activation and reduced inflammatory cytokine release.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Targeted delivery",
+        "summary": "Rodent studies tested hyaluronic-acid nanoparticles and hydrogels to carry KPV to inflamed colon tissue.",
+        "evidence": "animal"
+      }
+    ],
+    "researchStatus": "KPV is not approved for human use by the FDA or any major regulator, and no human clinical trials have been published.",
+    "citations": [
+      {
+        "pmid": "18061177",
+        "title": "PepT1-mediated tripeptide KPV uptake reduces intestinal inflammation.",
+        "journal": "Gastroenterology",
+        "year": 2008
+      },
+      {
+        "pmid": "18092346",
+        "title": "Melanocortin-derived tripeptide KPV has anti-inflammatory potential in murine models of inflammatory bowel disease.",
+        "journal": "Inflammatory bowel diseases",
+        "year": 2008
+      },
+      {
+        "pmid": "17934097",
+        "title": "alpha-MSH related peptides: a new class of anti-inflammatory and immunomodulating drugs.",
+        "journal": "Annals of the rheumatic diseases",
+        "year": 2007
+      },
+      {
+        "pmid": "28143741",
+        "title": "Orally Targeted Delivery of Tripeptide KPV via Hyaluronic Acid-Functionalized Nanoparticles Efficiently Alleviates Ulcerative Colitis.",
+        "journal": "Molecular therapy : the journal of the American Society of Gene Therapy",
+        "year": 2017
+      }
+    ]
+  },
+  {
+    "slug": "mots-c",
+    "name": "MOTS-c",
+    "alsoKnownAs": [
+      "Mitochondrial open reading frame of the 12S rRNA-c"
+    ],
+    "category": "Longevity & mitochondrial",
+    "oneLiner": "A 16-amino-acid peptide encoded in mitochondrial DNA, studied for its role in metabolism, insulin sensitivity and exercise.",
+    "overview": "MOTS-c is a 16-amino-acid peptide encoded by a short reading frame inside the mitochondrial 12S rRNA gene. It was described in 2015 and belongs to a small group of \"mitochondrial-derived peptides\" that suggest mitochondria send signals to the rest of the cell and body.\n\nIn mice, MOTS-c acts mainly on skeletal muscle. It inhibits the folate cycle, which activates AMPK, a central energy sensor. Under metabolic stress it can move into the nucleus and influence the activity of nuclear genes. Exercise raises MOTS-c levels in human muscle and blood.",
+    "uniqueFacts": [
+      "MOTS-c is encoded in mitochondrial DNA, not the nuclear genome.",
+      "It was first reported in Cell Metabolism in 2015.",
+      "Under stress, it moves from the cytoplasm into the nucleus to help regulate gene expression.",
+      "In humans, exercise raises MOTS-c in muscle and in circulation."
+    ],
+    "researchAreas": [
+      {
+        "area": "Insulin sensitivity and obesity",
+        "summary": "In mice, MOTS-c treatment prevented diet-induced obesity and age-related insulin resistance.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Physical capacity and ageing",
+        "summary": "MOTS-c improved physical performance in young, middle-aged and old mice, and late-life treatment improved physical capacity.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Exercise response",
+        "summary": "Human sampling showed exercise increases MOTS-c in skeletal muscle and blood.",
+        "evidence": "early human"
+      },
+      {
+        "area": "Nuclear gene regulation",
+        "summary": "Cell studies found MOTS-c moves to the nucleus under metabolic stress and regulates stress-response genes.",
+        "evidence": "in vitro"
+      }
+    ],
+    "researchStatus": "MOTS-c is not approved for human use by the FDA or any major regulator. Interventional human data are not yet published.",
+    "citations": [
+      {
+        "pmid": "25738459",
+        "title": "The mitochondrial-derived peptide MOTS-c promotes metabolic homeostasis and reduces obesity and insulin resistance.",
+        "journal": "Cell metabolism",
+        "year": 2015
+      },
+      {
+        "pmid": "29983246",
+        "title": "The Mitochondrial-Encoded Peptide MOTS-c Translocates to the Nucleus to Regulate Nuclear Gene Expression in Response to Metabolic Stress.",
+        "journal": "Cell metabolism",
+        "year": 2018
+      },
+      {
+        "pmid": "33473109",
+        "title": "MOTS-c is an exercise-induced mitochondrial-encoded regulator of age-dependent physical decline and muscle homeostasis.",
+        "journal": "Nature communications",
+        "year": 2021
+      },
+      {
+        "pmid": "36761202",
+        "title": "MOTS-c: A promising mitochondrial-derived peptide for therapeutic exploitation.",
+        "journal": "Frontiers in endocrinology",
+        "year": 2023
+      }
+    ]
+  },
+  {
+    "slug": "nad-plus",
+    "name": "NAD+",
+    "alsoKnownAs": [
+      "Nicotinamide adenine dinucleotide",
+      "β-NAD+"
+    ],
+    "category": "Longevity & mitochondrial",
+    "oneLiner": "A coenzyme found in every living cell, central to energy metabolism, DNA repair and sirtuin activity.",
+    "overview": "NAD+ (nicotinamide adenine dinucleotide) is a coenzyme in every living cell. It carries electrons in the reactions that turn food into cellular energy. It is also consumed by enzymes such as sirtuins, PARPs and CD38, which are involved in DNA repair, gene regulation and immune signalling.\n\nTissue NAD+ levels decline with age in animal models and in some human tissues. That observation has driven research into whether raising NAD+ affects ageing biology. Most human trials have tested precursors such as nicotinamide riboside rather than NAD+ itself.",
+    "uniqueFacts": [
+      "NAD+ is required by hundreds of enzymes involved in metabolism.",
+      "Levels fall with age in many tissues, partly because of rising consumption by the enzyme CD38.",
+      "A 2019 pilot found directly infused NAD+ disappeared from plasma for the first 2 hours, suggesting rapid uptake or breakdown.",
+      "Most human research uses precursors such as nicotinamide riboside, which raise NAD+ indirectly."
+    ],
+    "researchAreas": [
+      {
+        "area": "Ageing biology",
+        "summary": "Reviews describe NAD+ decline with age and its links to mitochondrial function, DNA repair and inflammation.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Precursor trials in older adults",
+        "summary": "Randomised trials of nicotinamide riboside showed it is well tolerated and raises NAD+ levels in middle-aged and older adults.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Parkinson's disease",
+        "summary": "A phase 1 trial reported raised brain NAD levels and changes in cerebral metabolism with nicotinamide riboside.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Direct NAD+ infusion",
+        "summary": "A small human pilot tracked plasma and urine metabolites during an intravenous NAD+ infusion.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "NAD+ is not FDA-approved as a drug for any condition. Its precursors are sold as dietary supplements.",
+    "citations": [
+      {
+        "pmid": "33353981",
+        "title": "NAD^+^ metabolism and its roles in cellular processes during ageing.",
+        "journal": "Nature reviews. Molecular cell biology",
+        "year": 2021
+      },
+      {
+        "pmid": "29514064",
+        "title": "Therapeutic Potential of NAD-Boosting Molecules: The In Vivo Evidence.",
+        "journal": "Cell metabolism",
+        "year": 2018
+      },
+      {
+        "pmid": "29599478",
+        "title": "Chronic nicotinamide riboside supplementation is well-tolerated and elevates NAD^+^ in healthy middle-aged and older adults.",
+        "journal": "Nature communications",
+        "year": 2018
+      },
+      {
+        "pmid": "35235774",
+        "title": "The NADPARK study: A randomized phase I trial of nicotinamide riboside supplementation in Parkinson's disease.",
+        "journal": "Cell metabolism",
+        "year": 2022
+      },
+      {
+        "pmid": "31572171",
+        "title": "A Pilot Study Investigating Changes in the Human Plasma and Urine NAD+ Metabolome During a 6 Hour Intravenous Infusion of NAD.",
+        "journal": "Frontiers in aging neuroscience",
+        "year": 2019
+      }
+    ]
+  },
+  {
+    "slug": "pt-141",
+    "name": "PT-141 (Bremelanotide)",
+    "alsoKnownAs": [
+      "Bremelanotide",
+      "Vyleesi"
+    ],
+    "category": "Sexual health research",
+    "oneLiner": "A melanocortin receptor agonist that acts in the brain; approved as Vyleesi for a specific desire disorder in premenopausal women.",
+    "overview": "PT-141 (bremelanotide) is a synthetic cyclic heptapeptide. It is a metabolite of melanotan II, a peptide originally studied for skin tanning, during which effects on sexual arousal were noticed.\n\nBremelanotide activates melanocortin receptors, mainly MC3R and MC4R, in the central nervous system. Unlike PDE5 inhibitors, which act on blood flow, it is thought to act on brain pathways involved in sexual desire. In 2019 the FDA approved it as Vyleesi for acquired, generalised hypoactive sexual desire disorder (HSDD) in premenopausal women.",
+    "uniqueFacts": [
+      "Bremelanotide emerged from research on melanotan II, a tanning peptide.",
+      "It acts on brain melanocortin receptors rather than on blood flow.",
+      "The FDA approved it in 2019 as Vyleesi for HSDD in premenopausal women.",
+      "In phase 3 trials, nausea, flushing and headache were the most common side effects."
+    ],
+    "researchAreas": [
+      {
+        "area": "Hypoactive sexual desire disorder",
+        "summary": "Two phase 3 trials in premenopausal women found statistically significant improvement in desire and related distress compared with placebo.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Long-term safety",
+        "summary": "An open-label extension reported on safety and continued effects over 52 weeks.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Erectile response",
+        "summary": "Early studies in rats, primates and men reported dose-dependent increases in erectile activity.",
+        "evidence": "early human"
+      },
+      {
+        "area": "Critical appraisal",
+        "summary": "An independent 2024 analysis argued that the effect sizes in the trials were small.",
+        "evidence": "clinical trials"
+      }
+    ],
+    "researchStatus": "Bremelanotide is FDA-approved (as Vyleesi) only for acquired, generalised HSDD in premenopausal women. It is not approved for other uses.",
+    "citations": [
+      {
+        "pmid": "12851303",
+        "title": "PT-141: a melanocortin agonist for the treatment of sexual dysfunction.",
+        "journal": "Annals of the New York Academy of Sciences",
+        "year": 2003
+      },
+      {
+        "pmid": "16839319",
+        "title": "An effect on the subjective sexual response in premenopausal women with sexual arousal disorder by bremelanotide (PT-141), a melanocortin receptor agonist.",
+        "journal": "The journal of sexual medicine",
+        "year": 2006
+      },
+      {
+        "pmid": "31599840",
+        "title": "Bremelanotide for the Treatment of Hypoactive Sexual Desire Disorder: Two Randomized Phase 3 Trials.",
+        "journal": "Obstetrics and gynecology",
+        "year": 2019
+      },
+      {
+        "pmid": "31599847",
+        "title": "Long-Term Safety and Efficacy of Bremelanotide for Hypoactive Sexual Desire Disorder.",
+        "journal": "Obstetrics and gynecology",
+        "year": 2019
+      },
+      {
+        "pmid": "36809187",
+        "title": "Small Effects, Questionable Outcomes: Bremelanotide for Hypoactive Sexual Desire Disorder.",
+        "journal": "Journal of sex research",
+        "year": 2024
+      }
+    ]
+  },
+  {
+    "slug": "pinealon",
+    "name": "Pinealon",
+    "alsoKnownAs": [
+      "EDR peptide",
+      "Glu-Asp-Arg"
+    ],
+    "category": "Neuro & cognitive",
+    "oneLiner": "A three-amino-acid synthetic peptide studied in cell and rat models for protection of nerve cells against oxidative stress.",
+    "overview": "Pinealon is the synthetic tripeptide glutamic acid-aspartic acid-arginine (EDR). It was developed in Russia as part of a series of short \"bioregulator\" peptides.\n\nResearchers propose that short peptides like pinealon can enter cells and the nucleus and interact with DNA and histone proteins, changing gene expression. Cell studies found it limited reactive oxygen species and reduced cell death under oxidative stress. Most research comes from a small number of groups, and human data are very limited.",
+    "uniqueFacts": [
+      "Pinealon is only three amino acids long: glutamic acid, aspartic acid and arginine.",
+      "Fluorescence-labelled short peptides of this type were seen entering the nucleus of human cells.",
+      "In rats, pinealon given during pregnancy protected offspring against brain effects of high homocysteine.",
+      "A 2020 review proposed mechanisms linking it to genes involved in Alzheimer's disease."
+    ],
+    "researchAreas": [
+      {
+        "area": "Oxidative stress in nerve cells",
+        "summary": "In cerebellar neurons and other cell types, pinealon reduced reactive oxygen species and necrotic cell death in a dose-dependent way.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Prenatal brain protection",
+        "summary": "Rat offspring of mothers given pinealon during methionine loading showed better learning and more stress-resistant neurons.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Gene regulation",
+        "summary": "Lab studies suggest short peptides can enter the nucleus and interact with DNA, which may explain effects on gene expression.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Ageing markers",
+        "summary": "A small Russian study in older patients with organic brain syndrome reported changes in biological-age markers.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "Pinealon is not approved for human use by the FDA or any major Western regulator. Evidence is mainly from cell and animal studies.",
+    "citations": [
+      {
+        "pmid": "21978084",
+        "title": "Pinealon increases cell viability by suppression of free radical levels and activating proliferative processes.",
+        "journal": "Rejuvenation research",
+        "year": 2011
+      },
+      {
+        "pmid": "22567179",
+        "title": "Pinealon protects the rat offspring from prenatal hyperhomocysteinemia.",
+        "journal": "International journal of clinical and experimental medicine",
+        "year": 2012
+      },
+      {
+        "pmid": "22117547",
+        "title": "Penetration of short fluorescence-labeled peptides into the nucleus in HeLa cells and in vitro specific interaction of the peptides with deoxyribooligonucleotides and DNA.",
+        "journal": "Biochemistry. Biokhimiia",
+        "year": 2011
+      },
+      {
+        "pmid": "33396470",
+        "title": "EDR Peptide: Possible Mechanism of Gene Expression and Protein Synthesis Regulation Involved in the Pathogenesis of Alzheimer's Disease.",
+        "journal": "Molecules (Basel, Switzerland)",
+        "year": 2020
+      },
+      {
+        "pmid": "26390612",
+        "title": "[Effect of synthetic peptides on aging of patients with chronic polymorbidity and organic brain syndrome of the central nervous system in remission].",
+        "journal": "Advances in gerontology = Uspekhi gerontologii",
+        "year": 2015
+      }
+    ]
+  },
+  {
+    "slug": "retatrutide",
+    "name": "Retatrutide",
+    "alsoKnownAs": [
+      "LY3437943",
+      "GGG tri-agonist"
+    ],
+    "category": "Metabolic research",
+    "oneLiner": "An investigational triple agonist of GIP, GLP-1 and glucagon receptors, studied in phase 3 trials for obesity and type 2 diabetes.",
+    "overview": "Retatrutide is a single peptide engineered to activate three hormone receptors: GIP, GLP-1 and glucagon. GLP-1 and GIP agonism are linked to appetite reduction and insulin release. Glucagon receptor activity is thought to add energy expenditure and liver fat reduction.\n\nIn a 2023 phase 2 obesity trial, retatrutide produced substantial, dose-dependent weight reduction over 48 weeks. Phase 3 trials have since reported results in obesity and type 2 diabetes. Gastrointestinal side effects were the most common adverse events, and heart rate rose in a dose-dependent way.",
+    "uniqueFacts": [
+      "Retatrutide activates three receptors at once: GIP, GLP-1 and glucagon.",
+      "Its development code is LY3437943.",
+      "In an 80-week phase 3 obesity trial, the highest dose group lost an average of 25% of body weight versus 3.9% with placebo.",
+      "A phase 2a sub-study looked specifically at liver fat in metabolic dysfunction-associated steatotic liver disease."
+    ],
+    "researchAreas": [
+      {
+        "area": "Obesity",
+        "summary": "Phase 2 and phase 3 trials reported large, dose-dependent reductions in body weight compared with placebo.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Type 2 diabetes",
+        "summary": "A phase 3 trial reported reductions in HbA1c and body weight in people whose diabetes was not controlled by diet and exercise.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Liver fat",
+        "summary": "A randomised phase 2a study found large reductions in liver fat in people with steatotic liver disease.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Discovery and design",
+        "summary": "Preclinical and early clinical work described how balanced activity at the three receptors was engineered.",
+        "evidence": "early human"
+      }
+    ],
+    "researchStatus": "Retatrutide is an investigational drug in phase 3 clinical trials. It is not approved for any use by the FDA or other major regulators.",
+    "citations": [
+      {
+        "pmid": "35985340",
+        "title": "LY3437943, a novel triple glucagon, GIP, and GLP-1 receptor agonist for glycemic control and weight loss: From discovery to clinical proof of concept.",
+        "journal": "Cell metabolism",
+        "year": 2022
+      },
+      {
+        "pmid": "37366315",
+        "title": "Triple-Hormone-Receptor Agonist Retatrutide for Obesity - A Phase 2 Trial.",
+        "journal": "The New England journal of medicine",
+        "year": 2023
+      },
+      {
+        "pmid": "38858523",
+        "title": "Triple hormone receptor agonist retatrutide for metabolic dysfunction-associated steatotic liver disease: a randomized phase 2a trial.",
+        "journal": "Nature medicine",
+        "year": 2024
+      },
+      {
+        "pmid": "42814954",
+        "title": "Retatrutide, a Triple Hormone Receptor Agonist, for Treatment of Obesity.",
+        "journal": "The New England journal of medicine",
+        "year": 2026
+      },
+      {
+        "pmid": "42250575",
+        "title": "Efficacy and safety of retatrutide, a GIP, GLP-1, and glucagon receptor agonist, in people with type 2 diabetes and inadequate glycaemic control with diet and exercise (TRANSCEND-T2D-1): a double-blind, randomised, phase 3 trial.",
+        "journal": "Lancet (London, England)",
+        "year": 2026
+      }
+    ]
+  },
+  {
+    "slug": "ss-31",
+    "name": "SS-31 (Elamipretide)",
+    "alsoKnownAs": [
+      "Elamipretide",
+      "MTP-131",
+      "Bendavia",
+      "Szeto-Schiller peptide 31"
+    ],
+    "category": "Longevity & mitochondrial",
+    "oneLiner": "A mitochondria-targeted tetrapeptide that binds cardiolipin; granted FDA accelerated approval in 2025 for Barth syndrome.",
+    "overview": "SS-31 is a synthetic four-amino-acid peptide, one of the Szeto-Schiller (SS) peptides developed by Hazel Szeto and Peter Schiller. It alternates aromatic and basic amino acids, which lets it cross cell membranes and concentrate in the inner mitochondrial membrane.\n\nThere it binds cardiolipin, a lipid essential to the structure of the energy-producing machinery. Research suggests it stabilises cristae, supports electron transport and reduces reactive oxygen species. In September 2025 the FDA granted elamipretide accelerated approval for Barth syndrome, a rare inherited cardiolipin disorder.",
+    "uniqueFacts": [
+      "SS-31 is named after its developers, Szeto and Schiller.",
+      "It targets cardiolipin, a lipid found almost only in the inner mitochondrial membrane.",
+      "In 2025 it became the first FDA-approved therapy for Barth syndrome, under accelerated approval.",
+      "The phase 3 MMPOWER-3 trial in primary mitochondrial myopathy did not meet its primary endpoints."
+    ],
+    "researchAreas": [
+      {
+        "area": "Cardiolipin binding and bioenergetics",
+        "summary": "Biophysical studies show SS-31 binds cardiolipin-rich membranes and alters surface charge, which may protect mitochondrial function.",
+        "evidence": "in vitro"
+      },
+      {
+        "area": "Ischaemia and organ injury",
+        "summary": "Animal studies of kidney and heart ischaemia reported preserved mitochondrial structure and energy production.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Primary mitochondrial myopathy",
+        "summary": "A phase 3 trial found it well tolerated but without improvement in walking distance or fatigue at 24 weeks.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Barth syndrome",
+        "summary": "Clinical studies in this rare disorder supported an FDA accelerated approval in 2025.",
+        "evidence": "clinical trials"
+      }
+    ],
+    "researchStatus": "Elamipretide received FDA accelerated approval in September 2025 for Barth syndrome only. It is not approved for any other use.",
+    "citations": [
+      {
+        "pmid": "39940712",
+        "title": "Elamipretide: A Review of Its Structure, Mechanism of Action, and Therapeutic Potential.",
+        "journal": "International journal of molecular sciences",
+        "year": 2025
+      },
+      {
+        "pmid": "23813215",
+        "title": "The mitochondrial-targeted compound SS-31 re-energizes ischemic mitochondria by interacting with cardiolipin.",
+        "journal": "Journal of the American Society of Nephrology : JASN",
+        "year": 2013
+      },
+      {
+        "pmid": "32273339",
+        "title": "The mitochondria-targeted peptide SS-31 binds lipid bilayers and modulates surface electrostatics as a key component of its mechanism of action.",
+        "journal": "The Journal of biological chemistry",
+        "year": 2020
+      },
+      {
+        "pmid": "37268435",
+        "title": "Efficacy and Safety of Elamipretide in Individuals With Primary Mitochondrial Myopathy: The MMPOWER-3 Randomized Clinical Trial.",
+        "journal": "Neurology",
+        "year": 2023
+      },
+      {
+        "pmid": "41335372",
+        "title": "Elamipretide: First Approval.",
+        "journal": "Drugs",
+        "year": 2026
+      }
+    ]
+  },
+  {
+    "slug": "selank",
+    "name": "Selank",
+    "alsoKnownAs": [
+      "TP-7",
+      "Thr-Lys-Pro-Arg-Pro-Gly-Pro"
+    ],
+    "category": "Neuro & cognitive",
+    "oneLiner": "A synthetic seven-amino-acid analog of the immune peptide tuftsin, studied in Russia for anxiety-related effects.",
+    "overview": "Selank is a synthetic heptapeptide. It is based on tuftsin, a natural four-amino-acid immune peptide, with three amino acids (Pro-Gly-Pro) added to make it more stable. It was developed at the Institute of Molecular Genetics of the Russian Academy of Sciences.\n\nResearch suggests Selank affects several systems: GABA-related gene expression, enkephalin breakdown, monoamines and immune signalling. Most studies are in rodents. Russian clinical studies compared it with a benzodiazepine in anxiety disorders.",
+    "uniqueFacts": [
+      "Selank is built on tuftsin, a natural immune peptide, plus a stabilising Pro-Gly-Pro tail.",
+      "It was developed at the Russian Academy of Sciences and is registered in Russia.",
+      "A Russian clinical study found its anti-anxiety effects comparable to medazepam in generalised anxiety disorder.",
+      "Rat studies linked it to changes in the expression of genes involved in GABA signalling."
+    ],
+    "researchAreas": [
+      {
+        "area": "Anxiety",
+        "summary": "A Russian clinical study in generalised anxiety disorder and neurasthenia reported anxiety reduction similar to a benzodiazepine comparator.",
+        "evidence": "early human"
+      },
+      {
+        "area": "GABA-related gene expression",
+        "summary": "Rodent studies found Selank changed the expression of genes involved in GABAergic transmission.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Immune signalling",
+        "summary": "Clinical and animal research reported effects on cytokine levels, in line with its tuftsin origin.",
+        "evidence": "early human"
+      },
+      {
+        "area": "Memory under stress",
+        "summary": "Rat studies reported protection against alcohol-related memory impairment, linked to BDNF levels.",
+        "evidence": "animal"
+      }
+    ],
+    "researchStatus": "Selank is registered as a medicine in Russia. It is not approved by the FDA or any major Western regulator.",
+    "citations": [
+      {
+        "pmid": "18454096",
+        "title": "[Efficacy and possible mechanisms of action of a new peptide anxiolytic selank in the therapy of generalized anxiety disorders and neurasthenia].",
+        "journal": "Zhurnal nevrologii i psikhiatrii imeni S.S. Korsakova",
+        "year": 2008
+      },
+      {
+        "pmid": "18577961",
+        "title": "[Immunomodulatory effects of selank in patients with anxiety-asthenic disorders].",
+        "journal": "Zhurnal nevrologii i psikhiatrii imeni S.S. Korsakova",
+        "year": 2008
+      },
+      {
+        "pmid": "26924987",
+        "title": "Selank Administration Affects the Expression of Some Genes Involved in GABAergic Neurotransmission.",
+        "journal": "Frontiers in pharmacology",
+        "year": 2016
+      },
+      {
+        "pmid": "31625062",
+        "title": "Selank, Peptide Analogue of Tuftsin, Protects Against Ethanol-Induced Memory Impairment by Regulating of BDNF Content in the Hippocampus and Prefrontal Cortex in Rats.",
+        "journal": "Bulletin of experimental biology and medicine",
+        "year": 2019
+      },
+      {
+        "pmid": "32342318",
+        "title": "Functional Connectomic Approach to Studying Selank and Semax Effects.",
+        "journal": "Doklady biological sciences : proceedings of the Academy of Sciences of the USSR, Biological sciences sections",
+        "year": 2020
+      }
+    ]
+  },
+  {
+    "slug": "semax",
+    "name": "Semax",
+    "alsoKnownAs": [
+      "ACTH(4-7)-Pro-Gly-Pro",
+      "Met-Glu-His-Phe-Pro-Gly-Pro"
+    ],
+    "category": "Neuro & cognitive",
+    "oneLiner": "A synthetic seven-amino-acid peptide derived from an ACTH fragment, studied for nerve-growth factors and stroke recovery.",
+    "overview": "Semax is a synthetic heptapeptide. It joins the ACTH(4-7) fragment of adrenocorticotropic hormone to a stabilising Pro-Gly-Pro tail. It was developed in Russia and has no hormonal (adrenal-stimulating) activity.\n\nAnimal studies show Semax raises brain-derived neurotrophic factor (BDNF) and its receptor TrkB in the hippocampus, and affects dopamine and serotonin systems. Russian clinical studies examined it in ischaemic stroke and chronic cerebrovascular insufficiency.",
+    "uniqueFacts": [
+      "Semax is based on a fragment of ACTH but does not stimulate the adrenal glands.",
+      "It is registered as a medicine in Russia.",
+      "A single administration in rats raised hippocampal BDNF protein about 1.4-fold.",
+      "Russian stroke studies linked Semax to higher plasma BDNF and better motor recovery."
+    ],
+    "researchAreas": [
+      {
+        "area": "Neurotrophic factors",
+        "summary": "Rat studies found Semax increased BDNF and TrkB expression and activation in the hippocampus.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Ischaemic stroke",
+        "summary": "Russian clinical studies reported faster functional recovery and higher BDNF levels in stroke patients.",
+        "evidence": "early human"
+      },
+      {
+        "area": "Neurotransmitter systems",
+        "summary": "Rodent studies found activation of dopaminergic and serotonergic brain systems.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Stress and mood models",
+        "summary": "Rat studies reported antidepressant-like and anti-stress effects in chronic stress models.",
+        "evidence": "animal"
+      }
+    ],
+    "researchStatus": "Semax is registered as a medicine in Russia. It is not approved by the FDA or any major Western regulator.",
+    "citations": [
+      {
+        "pmid": "16996037",
+        "title": "Semax, an analog of ACTH(4-10) with cognitive effects, regulates BDNF and trkB expression in the rat hippocampus.",
+        "journal": "Brain research",
+        "year": 2006
+      },
+      {
+        "pmid": "16362768",
+        "title": "Semax, an ACTH(4-10) analogue with nootropic properties, activates dopaminergic and serotoninergic brain systems in rodents.",
+        "journal": "Neurochemical research",
+        "year": 2005
+      },
+      {
+        "pmid": "29798983",
+        "title": "[The efficacy of semax in the tretament of patients at different stages of ischemic stroke].",
+        "journal": "Zhurnal nevrologii i psikhiatrii imeni S.S. Korsakova",
+        "year": 2018
+      },
+      {
+        "pmid": "11517472",
+        "title": "[Effectiveness of semax in acute period of hemispheric ischemic stroke (a clinical and electrophysiological study)].",
+        "journal": "Zhurnal nevrologii i psikhiatrii imeni S.S. Korsakova",
+        "year": 1997
+      },
+      {
+        "pmid": "39442746",
+        "title": "Antidepressant-like and antistress effects of the ACTH(4-10) synthetic analogs Semax and Melanotan II on male rats in a model of chronic unpredictable stress.",
+        "journal": "European journal of pharmacology",
+        "year": 2024
+      }
+    ]
+  },
+  {
+    "slug": "tb-500",
+    "name": "TB-500 (Thymosin β4 / its fragment)",
+    "alsoKnownAs": [
+      "Thymosin beta-4",
+      "Tβ4",
+      "Ac-LKKTETQ",
+      "Thymosin β4 fragment 17-23"
+    ],
+    "category": "Recovery & tissue research",
+    "oneLiner": "A synthetic fragment of thymosin β4, the cell's main actin-binding peptide, studied for wound and tissue repair.",
+    "overview": "Thymosin β4 (Tβ4) is a natural 43-amino-acid peptide found in almost all cells. Its main job is to bind single actin molecules, which controls how cells build their internal skeleton and move. TB-500 is a synthetic product based on the region of Tβ4 responsible for actin binding: the acetylated fragment LKKTETQ (amino acids 17 to 23).\n\nResearch on full-length Tβ4 shows it supports cell migration, new blood-vessel growth and cell survival, and lowers inflammatory signalling. Full-length Tβ4 has reached clinical trials for eye and skin wounds. The fragment itself has far less research, and a 2024 study suggested a breakdown product may account for its wound-healing activity in cells.",
+    "uniqueFacts": [
+      "Thymosin β4 is the main actin-sequestering molecule in mammalian cells.",
+      "TB-500's key ingredient is the acetylated 17-23 fragment of Tβ4, Ac-LKKTETQ.",
+      "Anti-doping labs developed tests for TB-500 after it appeared in equine and human sport.",
+      "A 2004 Nature study found Tβ4 promoted heart-muscle cell survival and repair in mice."
+    ],
+    "researchAreas": [
+      {
+        "area": "Wound and tissue repair",
+        "summary": "Animal studies of full-length Tβ4 reported faster healing of skin, cornea and heart tissue.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Cardiac repair",
+        "summary": "In mice, Tβ4 activated the ILK/Akt survival pathway and improved heart function after coronary ligation.",
+        "evidence": "animal"
+      },
+      {
+        "area": "Eye surface",
+        "summary": "Clinical studies of Tβ4 eye drops have been conducted for corneal wound healing and dry eye.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Fragment metabolism",
+        "summary": "Lab and rat studies characterised how Ac-LKKTETQ breaks down; one metabolite, not the parent, showed wound-healing activity in cells.",
+        "evidence": "in vitro"
+      }
+    ],
+    "researchStatus": "TB-500 is not approved for human use by any regulator and is prohibited in competitive sport. Full-length thymosin β4 remains investigational.",
+    "citations": [
+      {
+        "pmid": "22074294",
+        "title": "Thymosin β4: a multi-functional regenerative peptide. Basic properties and clinical applications.",
+        "journal": "Expert opinion on biological therapy",
+        "year": 2012
+      },
+      {
+        "pmid": "15565145",
+        "title": "Thymosin beta4 activates integrin-linked kinase and promotes cardiac cell migration, survival and cardiac repair.",
+        "journal": "Nature",
+        "year": 2004
+      },
+      {
+        "pmid": "20536453",
+        "title": "Animal studies with thymosin beta, a multifunctional tissue repair and regeneration peptide.",
+        "journal": "Annals of the New York Academy of Sciences",
+        "year": 2010
+      },
+      {
+        "pmid": "22962027",
+        "title": "Synthesis and characterization of the N-terminal acetylated 17-23 fragment of thymosin beta 4 identified in TB-500, a product suspected to possess doping potential.",
+        "journal": "Drug testing and analysis",
+        "year": 2012
+      },
+      {
+        "pmid": "38382158",
+        "title": "Simultaneous quantification of TB-500 and its metabolites in in-vitro experiments and rats by UHPLC-Q-Exactive orbitrap MS/MS and their screening by wound healing activities in-vitro.",
+        "journal": "Journal of chromatography. B, Analytical technologies in the biomedical and life sciences",
+        "year": 2024
+      }
+    ]
+  },
+  {
+    "slug": "tesamorelin",
+    "name": "Tesamorelin",
+    "alsoKnownAs": [
+      "Egrifta",
+      "TH9507"
+    ],
+    "category": "Growth hormone axis",
+    "oneLiner": "A stabilised GHRH analog, FDA-approved as Egrifta to reduce excess abdominal fat in adults with HIV-associated lipodystrophy.",
+    "overview": "Tesamorelin is a synthetic analog of the full 44-amino-acid growth-hormone-releasing hormone (GHRH). A trans-3-hexenoyl group is attached to its N-terminus, which protects it from rapid enzyme breakdown while keeping natural receptor activity.\n\nIt acts on pituitary GHRH receptors to increase growth hormone release, which raises IGF-1. Phase 3 trials showed it reduces visceral (deep abdominal) fat in people with HIV. The FDA approved it in 2010 as Egrifta for that specific indication.",
+    "uniqueFacts": [
+      "Tesamorelin is the full 44-amino-acid GHRH sequence with a fatty-acid-type group attached.",
+      "The FDA approved it in 2010 as Egrifta for excess abdominal fat in HIV-associated lipodystrophy.",
+      "In a 2007 NEJM trial, IGF-1 rose 81% with tesamorelin versus a 5% fall on placebo.",
+      "A randomised trial found it reduced liver fat in people with HIV and fatty liver disease."
+    ],
+    "researchAreas": [
+      {
+        "area": "Visceral fat in HIV",
+        "summary": "Phase 3 placebo-controlled trials found reduced visceral fat and improved lipid profiles over 26 weeks.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Fatty liver disease",
+        "summary": "Randomised trials in people with HIV reported reduced liver fat, and some participants fell below the fatty-liver threshold.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Fat quality",
+        "summary": "Further analysis found tesamorelin increased fat density on CT, a marker of healthier fat tissue.",
+        "evidence": "clinical trials"
+      },
+      {
+        "area": "Neurocognition",
+        "summary": "A phase 2 open-label trial in people with HIV and abdominal obesity found no significant between-group difference in cognitive performance.",
+        "evidence": "clinical trials"
+      }
+    ],
+    "researchStatus": "Tesamorelin is FDA-approved (as Egrifta) only to reduce excess abdominal fat in adults with HIV-associated lipodystrophy.",
+    "citations": [
+      {
+        "pmid": "18057338",
+        "title": "Metabolic effects of a growth hormone-releasing factor in patients with HIV.",
+        "journal": "The New England journal of medicine",
+        "year": 2007
+      },
+      {
+        "pmid": "25038357",
+        "title": "Effect of tesamorelin on visceral fat and liver fat in HIV-infected patients with abdominal fat accumulation: a randomized clinical trial.",
+        "journal": "JAMA",
+        "year": 2014
+      },
+      {
+        "pmid": "31611038",
+        "title": "Effects of tesamorelin on non-alcoholic fatty liver disease in HIV: a randomised, double-blind, multicentre trial.",
+        "journal": "The lancet. HIV",
+        "year": 2019
+      },
+      {
+        "pmid": "33756511",
+        "title": "Tesamorelin improves fat quality independent of changes in fat quantity.",
+        "journal": "AIDS (London, England)",
+        "year": 2021
+      },
+      {
+        "pmid": "21283099",
+        "title": "Tesamorelin.",
+        "journal": "Nature reviews. Drug discovery",
+        "year": 2011
+      }
+    ]
+  }
+]

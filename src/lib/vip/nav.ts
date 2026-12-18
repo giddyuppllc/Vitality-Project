@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  BookOpen, Bookmark, CalendarDays, Compass, Dumbbell, Gift, Handshake, Home, Library, MessageCircle, MessagesSquare,
+  BookOpen, Bookmark, CalendarDays, Compass, Dumbbell, FlaskConical, Gift, Handshake, Home, Library, MessageCircle, MessagesSquare,
   Settings, UserRound, Users,
 } from 'lucide-react'
 
@@ -57,6 +57,7 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'discover', href: '/discover', label: 'Discover', icon: Compass, group: 'more', community: true, hint: 'Trending tags and people' },
   { key: 'saved', href: '/saved', label: 'Saved', icon: Bookmark, group: 'more', community: true, hint: 'Posts you bookmarked' },
   { key: 'events', href: '/events', label: 'Events', icon: CalendarDays, group: 'more', hint: 'Live sessions and recordings' },
+  { key: 'peptides', href: '/peptides', label: 'Peptides', icon: FlaskConical, group: 'more', hint: 'Research library and member prices' },
   { key: 'library', href: '/library', label: 'Library', icon: Library, group: 'more', hint: 'Guides, PDFs and replays' },
   { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, group: 'more', hint: 'Earn and spend points nearby' },
   { key: 'members', href: '/members', label: 'Members', icon: Users, group: 'more', community: true, hint: 'Find people in the Clubhouse' },

@@ -81,6 +81,15 @@ const CLUBHOUSE_SOURCES = [
 // treatment claims, supplier / manufacturer / third-party brand names, AI model names.
 const FORBIDDEN = /\b(peptides?|dos(e|es|ing|age)|inject(ion|able)?s?|reconstitut\w*|vials?|syringes?|BPC|TB-?500|agerecode|chromate|juventix|hacksmith|lance|cures?|treats? (disease|illness)|diagnos\w*|claude|gpt|openai|anthropic)\b/i
 
+// The peptide library (owner request 2026-12-17) is the one clubhouse surface
+// that names compounds and shows the store's products. It still may not carry
+// dosing, administration, supplies, supplier/lab names, cure/treat claims or
+// AI model names.
+const LIBRARY_SURFACE = (f: string) =>
+  /src\/(app\/vip\/\(club\)\/peptides|components\/vip\/peptides)\//.test(f.replace(/\\/g, '/')) ||
+  /src\/lib\/vip\/(peptides|nav)\.ts$/.test(f.replace(/\\/g, '/'))
+const FORBIDDEN_LIBRARY = /\b(dos(e|es|ing|age)|inject(ion|able)?s?|reconstitut\w*|syringes?|agerecode|chromate|lingke|juventix|hacksmith|lance|cures?|treats? (disease|illness)|diagnos\w*|claude|gpt|openai|anthropic)\b/i
+
 describe('clubhouse copy guard', () => {
   it('no product / dosing / supplier / model wording in any clubhouse source or starter content', () => {
     const hits: string[] = []
@@ -89,7 +98,9 @@ describe('clubhouse copy guard', () => {
         // comments are developer notes, not rendered copy
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '')
-      const m = text.match(FORBIDDEN)
+        // module paths are code, not copy
+        .replace(/^\s*import [\s\S]*? from '[^']*'$/gm, '')
+      const m = text.match(LIBRARY_SURFACE(f) ? FORBIDDEN_LIBRARY : FORBIDDEN)
       if (m) hits.push(`${path.relative(root, f)}: ${m[0]}`)
     }
     expect(hits).toEqual([])

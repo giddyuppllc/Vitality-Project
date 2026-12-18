@@ -243,7 +243,10 @@ describe('members-only gating — every clubhouse API', () => {
     // its GET/PATCH are member-gated and listed in CASES.
     // partner-portal is for partner-business STAFF, not members (gated by VipPartnerStaff,
     // tested in partners.test.ts).
-    const gated = files.filter((f) => !f.startsWith('auth/') && !f.startsWith('partner-portal/'))
+    // shop is the signed-in hand-off to the store: a redirect that never
+    // reveals member data (signed out → the plain store page); tested in
+    // peptides.test.ts.
+    const gated = files.filter((f) => !f.startsWith('auth/') && !f.startsWith('partner-portal/') && f !== 'shop/route.ts')
     expect(gated.sort()).toEqual(
       [
         'comments/[id]/route.ts', 'events/[id]/rsvp/route.ts', 'lessons/[id]/progress/route.ts', 'media/[...path]/route.ts',
@@ -283,7 +286,7 @@ describe('members-only gating — every clubhouse API', () => {
     const files = [...walk(path.join(apiRoot, 'vip'), []), ...walk(path.join(apiRoot, 'admin', 'vip'), [])]
     for (const file of files) {
       const rel = path.relative(apiRoot, file).replace(/\\/g, '/').replace(/\/route\.ts$/, '')
-      if (rel.startsWith('vip/auth/') || rel.startsWith('vip/partner-portal')) continue
+      if (rel.startsWith('vip/auth/') || rel.startsWith('vip/partner-portal') || rel === 'vip/shop') continue
       const alias = new RegExp(`import \\* as (\\w+) from '@/app/api/${rel.replace(/[.[\]]/g, (c) => `\\${c}`)}/route'`).exec(src)?.[1]
       if (!alias) {
         missing.push(`${rel} (not imported)`)

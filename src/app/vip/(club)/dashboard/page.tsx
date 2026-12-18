@@ -3,6 +3,7 @@ import {
   ArrowRight, Award, BookOpen, ClipboardCheck, Dumbbell, Gift, Heart, ImageIcon, MessageCircle, PlayCircle, Sparkles, Trophy,
 } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
+import { PeptidePicks } from '@/components/vip/peptides/peptide-picks'
 import { loadDashboard } from '@/lib/vip/dashboard'
 import { getVipSetting } from '@/lib/vip/settings'
 import { zonedParts } from '@/lib/vip/time'
@@ -254,6 +255,8 @@ export default async function DashboardPage() {
               )}
             </section>
           )}
+
+          <PeptidePicks userId={viewer.userId} accessTier={viewer.accessTier} />
         </div>
 
         {/* Side column */}
