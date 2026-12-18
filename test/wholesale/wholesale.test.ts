@@ -525,6 +525,8 @@ describe('wholesale', () => {
       const { order: direct } = await wholesaleOrderWithAffiliate('DIRECT', 'zelle')
       const { order: paylink } = await wholesaleOrderWithAffiliate('WHOLESALE', 'paylink')
       await prisma.order.updateMany({ where: { id: { in: [zelle.id, direct.id, paylink.id] } }, data: { createdAt: old } })
+      // Own the precondition: another file sets this shared setting to 0 (never expire).
+      await prisma.siteSetting.deleteMany({ where: { key: 'zelle.unpaidExpiryDays' } })
       await expireUnpaidZelleOrders()
       const status = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id } })).status
       expect(await status(zelle.id)).toBe('CANCELLED')
