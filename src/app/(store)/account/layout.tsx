@@ -16,6 +16,7 @@ import {
   X,
   Sparkles,
   MessageSquare,
+  Bell,
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -25,6 +26,7 @@ const navItems = [
   { href: '/account/credits', label: 'Credits & Rewards', icon: Sparkles },
   { href: '/account/addresses', label: 'Addresses', icon: MapPin },
   { href: '/account/settings', label: 'Settings', icon: Settings },
+  { href: '/account/notifications', label: 'Notifications', icon: Bell },
   { href: '/account/affiliate', label: 'Affiliate', icon: Users },
   { href: '/account/wishlist', label: 'Wishlist', icon: Heart },
   { href: '/account/support', label: 'Support', icon: MessageSquare },
