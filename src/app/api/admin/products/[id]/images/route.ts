@@ -6,6 +6,7 @@ import { logAudit } from '@/lib/audit'
 import { resyncProductImages } from '@/lib/product-images'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 // URL is the relative /uploads/... path returned by POST /api/admin/upload.
 const createSchema = z.object({
@@ -63,8 +64,10 @@ export async function POST(
       metadata: { url: data.url },
     })
 
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(image, { status: 201 })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)
       return NextResponse.json({ error: zodMessage(error), issues: error.issues }, { status: 400 })
     console.error('Product image create error:', error)

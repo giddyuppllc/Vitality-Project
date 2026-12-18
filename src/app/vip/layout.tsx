@@ -32,9 +32,16 @@ export const metadata: Metadata = {
   twitter: null,
   appleWebApp: { capable: true, title: 'Clubhouse', statusBarStyle: 'black-translucent' },
   // Setting `icons` replaces the icon.svg file convention, so the monogram is
-  // listed here too — without it browsers fall back to /favicon.ico, which is
-  // the store's file and answers 404 on .vip.
-  icons: { icon: [{ url: '/vip/icon.svg', type: 'image/svg+xml' }], apple: '/apple-touch-icon.png' },
+  // listed here in every form: /favicon.ico, /icon.png and /apple-icon.png
+  // are the clubhouse's own on .vip (lib/vip/host.ts VIP_PWA_FILES → vip/pwa).
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+      { url: '/icon.png', type: 'image/png', sizes: '96x96' },
+      { url: '/vip/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180' }],
+  },
   robots: {
     index: false,
     follow: false,

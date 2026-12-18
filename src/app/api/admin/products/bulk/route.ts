@@ -8,6 +8,7 @@ import { purgeProductCache } from '@/lib/cloudflare-purge'
 import type { ProductStatus } from '@prisma/client'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const schema = z.object({
   ids: z.array(z.string()).min(1),
@@ -93,8 +94,10 @@ export async function POST(req: NextRequest) {
       metadata: { ids, payload },
     })
 
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json({ ok: true, count: result.count })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)
       return NextResponse.json({ error: zodMessage(error), issues: error.issues }, { status: 400 })
     console.error('Bulk action error:', error)

@@ -13,6 +13,7 @@ import {
   textFields,
   uploadedFile,
 } from '@/lib/coa-files'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions)
@@ -120,6 +121,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }),
   }).catch(() => {})
 
+  revalidateCatalog() // store pages read cached catalogue data
   return NextResponse.json({ record: updated })
 }
 
@@ -143,5 +145,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     metadata: JSON.stringify({ productName: existing.productName, lotNumber: existing.lotNumber }),
   }).catch(() => {})
 
+  revalidateCatalog() // store pages read cached catalogue data
   return NextResponse.json({ ok: true })
 }

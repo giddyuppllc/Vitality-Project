@@ -7,6 +7,7 @@ import { logAudit } from '@/lib/audit'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const patchSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -59,8 +60,10 @@ export async function PATCH(
       },
     })
     void purgeSlug(id)
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(variant)
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)
       return NextResponse.json({ error: zodMessage(error) }, { status: 400 })
     console.error('Variant update error:', error)
@@ -92,8 +95,10 @@ export async function DELETE(
       metadata: { variantId, name: before.name, price: before.price, inventory: before.inventory },
     })
     void purgeSlug(id)
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json({ ok: true })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     console.error('Variant delete error:', error)
     return NextResponse.json({ error: 'Delete failed' }, { status: 500 })
   }

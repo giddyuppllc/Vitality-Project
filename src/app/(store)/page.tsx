@@ -2,21 +2,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { buttonClasses } from '@/components/ui/button'
 import { ArrowRight, Shield, Zap, Lock, Package, FlaskConical, Dna, Brain, Sparkles, Star } from 'lucide-react'
-import { prisma } from '@/lib/prisma'
+import { getFeaturedProducts } from '@/lib/catalog'
 import { ProductCard } from '@/components/store/product-card'
-
-async function getFeaturedProducts() {
-  return prisma.product.findMany({
-    where: { featured: true, status: 'ACTIVE' },
-    include: {
-      images: { orderBy: { position: 'asc' }, take: 1 },
-      category: { select: { name: true, slug: true } },
-      variants: true,
-    },
-    take: 4,
-    orderBy: { createdAt: 'desc' },
-  })
-}
 
 const features = [
   { icon: Shield, title: 'Private Infrastructure', desc: 'Dedicated servers. No third-party cloud dependencies.', href: '/about' },
@@ -177,7 +164,7 @@ export default async function HomePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {featured.map((product) => (
-                <ProductCard key={product.id} product={product as any} />
+                <ProductCard key={product.id} product={product} />
               ))}
             </div>
           </div>

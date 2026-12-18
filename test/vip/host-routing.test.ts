@@ -207,6 +207,54 @@ describe('host routing — .vip serves the clubhouse', () => {
   })
 })
 
+describe('.vip icons — /favicon.ico, /icon and /apple-icon are the clubhouse monogram', () => {
+  const ICONS = ['/favicon.ico', '/icon', '/icon.png', '/apple-icon', '/apple-icon.png']
+
+  it('are rewritten to the clubhouse icon route on .vip (they were 404)', () => {
+    for (const p of ICONS) {
+      for (const host of ['vitalityproject.vip', 'www.vitalityproject.vip']) {
+        expect(rewriteTarget(call(host, p)), `${host}${p}`).toBe(`/vip/pwa${p}`)
+      }
+    }
+  })
+
+  it('pass straight through on .global (the store keeps its own icons)', () => {
+    for (const p of ICONS) expect(isPassthrough(call('vitalityproject.global', p)), p).toBe(true)
+  })
+
+  it('the proxy runs for /favicon.ico (no longer excluded by the matcher)', async () => {
+    const { config } = await import('@/proxy')
+    const re = new RegExp(`^${config.matcher[0]}$`)
+    expect(re.test('/favicon.ico')).toBe(true)
+    expect(re.test('/_next/static/chunks/a.js')).toBe(false)
+  })
+
+  it('the icon route answers with real images', async () => {
+    const { GET } = await import('@/app/vip/pwa/[file]/route')
+    const get = (file: string) => GET(new NextRequest(`http://vitalityproject.vip/vip/pwa/${file}`), { params: Promise.resolve({ file }) })
+
+    const ico = await get('favicon.ico')
+    expect(ico.status).toBe(200)
+    expect(ico.headers.get('content-type')).toBe('image/x-icon')
+    const buf = Buffer.from(await ico.arrayBuffer())
+    expect([buf.readUInt16LE(0), buf.readUInt16LE(2), buf.readUInt16LE(4)]).toEqual([0, 1, 3]) // ICO header, 3 sizes
+    expect(buf.subarray(6 + 3 * 16, 6 + 3 * 16 + 4).toString('latin1')).toBe('\x89PNG')
+
+    for (const f of ['icon', 'icon.png', 'apple-icon', 'apple-icon.png']) {
+      const res = await get(f)
+      expect(res.status, f).toBe(200)
+      expect(res.headers.get('content-type'), f).toBe('image/png')
+      expect(Buffer.from(await res.arrayBuffer()).subarray(1, 4).toString(), f).toBe('PNG')
+    }
+  })
+
+  it('the clubhouse <head> points at them', () => {
+    const icons = vipMetadata.icons as { icon: { url: string }[]; apple: { url: string }[] }
+    expect(icons.icon.map((i) => i.url)).toEqual(expect.arrayContaining(['/favicon.ico', '/icon.png']))
+    expect(icons.apple.map((i) => i.url)).toContain('/apple-icon.png')
+  })
+})
+
 describe('VIP_HOST config + dev override', () => {
   const origEnv = process.env.NODE_ENV
   afterEach(() => {

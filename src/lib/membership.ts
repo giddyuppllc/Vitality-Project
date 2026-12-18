@@ -3,6 +3,7 @@ import type { MembershipTier } from '@prisma/client'
 
 export { TIER_BENEFITS } from './membership-tiers'
 import { TIER_BENEFITS } from './membership-tiers'
+import { NON_MEMBER, type MemberPricing } from './member-price'
 
 /**
  * Returns the tier + benefits for a given user. NONE if no active membership.
@@ -15,6 +16,19 @@ export async function getUserMembership(userId: string) {
     membership: m,
     benefits: TIER_BENEFITS[tier],
   }
+}
+
+/**
+ * What the store shows this user: member price beside the struck-through
+ * regular price when their membership is ACTIVE. Same rule as checkout
+ * (lib/pricing → lib/member-price). Served per user by
+ * GET /api/membership/pricing — never from a shared cache.
+ */
+export async function getMemberPricing(userId: string | null | undefined): Promise<MemberPricing> {
+  if (!userId) return NON_MEMBER
+  const m = await getUserMembership(userId)
+  if (m.tier === 'NONE') return NON_MEMBER
+  return { isMember: true, discountPct: m.benefits.permanentDiscountPct, tierLabel: m.benefits.label }
 }
 
 /** Thrown when this cycle's free-peptide credits were used by another order meanwhile. */

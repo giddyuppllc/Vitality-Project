@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { slugify } from '@/lib/utils'
 import { logAudit } from '@/lib/audit'
 import { findSimilarProduct } from '@/lib/similar-product'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const productSchema = z.object({
   name: z.string().min(1).max(255),
@@ -79,8 +80,10 @@ export async function POST(req: NextRequest) {
       entityId: product.id,
       metadata: { name: product.name, price: product.price },
     })
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(product, { status: 201 })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError) {
       const msg = error.issues.map((i) => `${i.path.join('.') || 'value'}: ${i.message}`).join('; ')
       return NextResponse.json({ error: msg, issues: error.issues }, { status: 400 })

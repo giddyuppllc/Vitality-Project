@@ -5,13 +5,13 @@ import Image from 'next/image'
 import { ShoppingCart } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import type { ProductWithImages } from '@/types'
+import type { CardProduct } from '@/types'
 import { displayPrice, discountPercent, sellableVariants } from '@/lib/display-price'
 import { memberDisplay } from '@/lib/member-price'
 import { PriceTag, useMemberPricing } from '@/components/store/member-pricing'
 
 interface ProductCardProps {
-  product: ProductWithImages
+  product: CardProduct
 }
 
 export function ProductCard({ product }: ProductCardProps) {

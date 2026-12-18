@@ -27,6 +27,22 @@ export interface CartState {
   clearCart: () => void
 }
 
+/**
+ * What a product card needs. Cards are client components: whatever is passed
+ * in is shipped to the browser, so keep this to public fields (no `cost`).
+ */
+export interface CardProduct {
+  id: string
+  name: string
+  slug: string
+  price: number
+  comparePrice: number | null
+  memberPrice?: number | null
+  images: { url: string; alt?: string | null; position?: number }[]
+  category?: { name: string; slug: string } | null
+  variants: { id: string; name: string; price: number; inventory: number; memberPrice?: number | null }[]
+}
+
 export interface ProductWithImages extends Product {
   images: { url: string; alt?: string | null; position: number }[]
   category?: { name: string; slug: string } | null

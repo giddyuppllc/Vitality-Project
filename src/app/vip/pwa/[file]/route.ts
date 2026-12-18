@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SERVICE_WORKER, clubhouseManifest, iconPng } from '@/lib/vip/pwa'
+import { SERVICE_WORKER, clubhouseManifest, faviconIco, iconPng } from '@/lib/vip/pwa'
 
 export const runtime = 'nodejs'
 
@@ -25,6 +25,11 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
         'Cache-Control': 'no-cache',
         'Service-Worker-Allowed': '/',
       },
+    })
+  }
+  if (file === 'favicon.ico') {
+    return new NextResponse(new Uint8Array(await faviconIco()), {
+      headers: { 'Content-Type': 'image/x-icon', 'Cache-Control': 'public, max-age=604800' },
     })
   }
   const png = await iconPng(file)

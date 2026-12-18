@@ -118,5 +118,8 @@ function route(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // /favicon.ico is NOT skipped: on .vip it must be rewritten to the
+  // clubhouse's own icon (lib/vip/host.ts VIP_PWA_FILES); on .global it
+  // passes straight through as before.
+  matcher: ['/((?!_next/static|_next/image).*)'],
 }

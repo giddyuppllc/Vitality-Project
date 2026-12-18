@@ -1,13 +1,64 @@
 'use client'
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { formatPrice } from '@/lib/utils'
 import { NON_MEMBER, type MemberPricing } from '@/lib/member-price'
 
 const Ctx = createContext<MemberPricing>(NON_MEMBER)
 
-/** Set once in the store layout from the signed-in user's ACTIVE membership. */
-export function MemberPricingProvider({ value, children }: { value: MemberPricing; children: React.ReactNode }) {
+const storageKey = (userId: string) => `vp:member-pricing:${userId}`
+
+function isPricing(v: unknown): v is MemberPricing {
+  const p = v as MemberPricing | null
+  return !!p && typeof p.isMember === 'boolean' && typeof p.discountPct === 'number'
+}
+
+/**
+ * Member pricing for the signed-in shopper, wrapped once around the store.
+ *
+ * The store's pages are the same HTML for everyone (so they can be served
+ * from cached catalogue data without a per-user database read); this
+ * provider then asks GET /api/membership/pricing who the shopper is. Until
+ * it answers — or for a guest — prices are the regular ones. The last answer
+ * is kept for this tab, under the user's id, so the next page shows the
+ * member price at once (and is checked again). Checkout never relies on this:
+ * the cart and checkout price everything on the server (lib/pricing).
+ *
+ * `enabled` is false on tenant (gym) storefronts, which show regular prices.
+ */
+export function MemberPricingProvider({ enabled = true, children }: { enabled?: boolean; children: React.ReactNode }) {
+  const { data: session, status } = useSession()
+  const userId = session?.user?.id ?? null
+  const [value, setValue] = useState<MemberPricing>(NON_MEMBER)
+
+  useEffect(() => {
+    if (!enabled || status !== 'authenticated' || !userId) {
+      setValue(NON_MEMBER)
+      return
+    }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? 'null')
+      setValue(isPricing(saved) ? saved : NON_MEMBER)
+    } catch {
+      setValue(NON_MEMBER)
+    }
+    let live = true
+    fetch('/api/membership/pricing', { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p: unknown) => {
+        if (!live || !isPricing(p)) return
+        setValue(p)
+        try {
+          sessionStorage.setItem(storageKey(userId), JSON.stringify(p))
+        } catch {}
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [enabled, status, userId])
+
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

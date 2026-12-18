@@ -1,15 +1,12 @@
 import { notFound } from 'next/navigation'
-import { cache } from 'react'
+import { cache, Suspense } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
 import { formatPrice } from '@/lib/utils'
 import { AddToCartButton } from '@/components/store/add-to-cart-button'
 import { WishlistButton } from '@/components/store/wishlist-button'
 import { Badge } from '@/components/ui/badge'
-import { Shield, Package, Zap, Edit3 } from 'lucide-react'
+import { Shield, Package, Zap } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getRelatedProducts } from '@/lib/recommendations'
 import { PairWithAntiInflammatory } from '@/components/store/pair-with-anti-inflammatory'
@@ -18,6 +15,8 @@ import { ProductCoaSection } from '@/components/store/product-coa-section'
 import { displayPrice, highestPrice, hasPriceRange, discountPercent, sellableVariants } from '@/lib/display-price'
 import { MemberPriceHeadline } from '@/components/store/member-price-headline'
 import { productImage, isFallbackImage } from '@/lib/product-image'
+import { getProductCoas, getProductDetail } from '@/lib/catalog'
+import { ReviewAction } from '@/components/store/review-action'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
 
@@ -25,49 +24,9 @@ interface Props {
   params: Promise<{ slug: string }>
 }
 
-// cache(): generateMetadata and the page both ask for the product; without it
-// the whole include tree (product, images, category, variants, reviews+users)
-// was queried twice per view.
-const getProduct = cache(async (slug: string) => {
-  return prisma.product.findUnique({
-    where: { slug, status: 'ACTIVE' },
-    include: {
-      images: { orderBy: { position: 'asc' } },
-      category: true,
-      variants: { orderBy: { price: 'asc' } },
-      reviews: {
-        where: { approved: true },
-        include: { user: { select: { name: true } } },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      },
-    },
-  })
-})
-
-/**
- * Lab reports for this product. CoAs are keyed to a product by `productSlug`
- * (the clean link) or, for records uploaded with just a free-text name, by a
- * case-insensitive `productName` match. Newest test first.
- */
-async function getProductCoas(slug: string, name: string) {
-  return prisma.certificateOfAnalysis.findMany({
-    where: {
-      OR: [{ productSlug: slug }, { productName: { equals: name, mode: 'insensitive' } }],
-    },
-    select: {
-      id: true,
-      variant: true,
-      lotNumber: true,
-      documentUrl: true,
-      purity: true,
-      testingLab: true,
-      testDate: true,
-    },
-    orderBy: [{ testDate: 'desc' }, { createdAt: 'desc' }],
-    take: 12,
-  })
-}
+// Catalogue data is cached and shared by every shopper (lib/catalog);
+// cache() also dedupes the read between generateMetadata and the page.
+const getProduct = cache((slug: string) => getProductDetail(slug))
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -97,35 +56,12 @@ export default async function ProductPage({ params }: Props) {
       : product.inventory > 0)
   const discountPct = discountPercent(product.comparePrice, price)
 
-  // Independent reads run together. They ran one after another; each Prisma
-  // include is its own round trip, and live TTFB for a product page was ~5.3 s
-  // (vs ~0.3 s for a static page).
-  const [related, coas, session] = await Promise.all([
+  // Independent reads run together, from the shared catalogue cache. (Live
+  // TTFB for a product page was ~5.3 s: some 40 database round trips.)
+  const [related, coas] = await Promise.all([
     getRelatedProducts(product.id, 4),
     getProductCoas(product.slug, product.name),
-    getServerSession(authOptions),
   ])
-
-  // Determine if current user has purchased this product (to show review button)
-  let canReview = false
-  let alreadyReviewed = false
-  if (session?.user?.id) {
-    const purchase = await prisma.orderItem.findFirst({
-      where: {
-        productId: product.id,
-        order: { userId: session.user.id, paymentStatus: 'PAID' },
-      },
-      select: { id: true },
-    })
-    canReview = !!purchase
-    if (canReview) {
-      const existing = await prisma.review.findFirst({
-        where: { productId: product.id, userId: session.user.id },
-        select: { id: true },
-      })
-      alreadyReviewed = !!existing
-    }
-  }
 
   const productJsonLd = {
     '@context': 'https://schema.org',
@@ -325,19 +261,11 @@ export default async function ProductPage({ params }: Props) {
           <h2 className="text-2xl font-bold">
             Reviews ({product.reviews.length})
           </h2>
-          {canReview && !alreadyReviewed && (
-            <Link
-              href={`/products/${product.slug}/review`}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 transition-colors text-sm font-medium"
-            >
-              <Edit3 className="w-4 h-4" /> Write a Review
-            </Link>
-          )}
-          {canReview && alreadyReviewed && (
-            <span className="text-white/40 text-sm">
-              You reviewed this product.
-            </span>
-          )}
+          {/* Per-shopper ("you bought this"), so it streams in after the
+              shared page instead of holding it up. */}
+          <Suspense fallback={null}>
+            <ReviewAction productId={product.id} slug={product.slug} />
+          </Suspense>
         </div>
         {product.reviews.length > 0 ? (
           <div className="space-y-4">

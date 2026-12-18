@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { MIN_STACK_COMPONENTS } from "@/lib/stack-availability";
-import { prisma } from "@/lib/prisma";
+import { getProductsBySlugs } from "@/lib/catalog";
 import { getStackBySlug } from "@/lib/stacks";
 import { StackBuilder } from "@/components/store/stack-builder";
 
@@ -26,17 +26,11 @@ async function loadStack(slug: string) {
   const def = getStackBySlug(slug);
   if (!def) return null;
 
-  const products = await prisma.product.findMany({
-    where: {
-      slug: { in: def.components.map((c) => c.productSlug) },
-      status: "ACTIVE",
-    },
-    include: {
-      // $0 sizes are refused by the cart (pricing 'price-unset'); never offer them.
-      variants: { where: { price: { gt: 0 } }, orderBy: { price: "asc" } },
-      category: { select: { slug: true, name: true } },
-    },
-  });
+  const products = (await getProductsBySlugs(def.components.map((c) => c.productSlug))).map((p) => ({
+    ...p,
+    // $0 sizes are refused by the cart (pricing 'price-unset'); never offer them.
+    variants: p.variants.filter((v) => v.price > 0),
+  }));
 
   // Pre-compute the per-component product + default variant id (in def order)
   const components = def.components

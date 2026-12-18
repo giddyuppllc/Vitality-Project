@@ -101,6 +101,14 @@ export const VIP_PWA_FILES = new Set([
   '/app-icon-512.png',
   '/app-icon-maskable-512.png',
   '/apple-touch-icon.png',
+  // The well-known icon names browsers, iOS and crawlers ask for on their
+  // own. On .vip they are the clubhouse monogram (they used to be 404: the
+  // store's app/icon.png + apple-icon.png are not served on this host).
+  '/favicon.ico',
+  '/icon',
+  '/icon.png',
+  '/apple-icon',
+  '/apple-icon.png',
 ])
 
 function hasFileExtension(pathname: string): boolean {

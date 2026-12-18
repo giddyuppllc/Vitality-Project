@@ -7,6 +7,7 @@ import { logAudit } from '@/lib/audit'
 import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 const schema = z.object({
   name: z.string().min(1).max(200),
@@ -69,8 +70,10 @@ export async function POST(
       metadata: { variantId: variant.id, name: variant.name, price: variant.price, inventory: variant.inventory },
     })
     void purgeSlug(id)
+    revalidateCatalog() // store pages read cached catalogue data
     return NextResponse.json(variant, { status: 201 })
   } catch (error) {
+    revalidateCatalog() // a failure may follow a write that did land
     if (error instanceof z.ZodError)
       return NextResponse.json({ error: zodMessage(error) }, { status: 400 })
     console.error('Variant create error:', error)

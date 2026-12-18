@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 
 /**
  * Decrement stock without ever going negative.
@@ -104,5 +105,8 @@ export async function decrementStock(item: {
     // from one that did.
     console.error(`[${context}] stock decrement FAILED for product ${item.productId}:`, err)
     return { ok: false, shortfall: item.quantity, remaining: 0 }
+  } finally {
+    // Stock shows on the product page ("In Stock" / pre-order).
+    revalidateCatalog()
   }
 }

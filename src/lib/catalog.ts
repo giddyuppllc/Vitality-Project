@@ -1,0 +1,419 @@
+import type { Category, Prisma } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
+import { catalogCached } from '@/lib/catalog-cache'
+import { displayPrice } from '@/lib/display-price'
+
+/**
+ * Public catalogue reads for the store pages.
+ *
+ * HOW
+ * The whole sellable catalogue (ACTIVE products with their sizes, images,
+ * category, approved reviews and CoAs) is read as ONE snapshot — a handful of
+ * queries run in parallel — and kept in the catalogue cache
+ * (lib/catalog-cache.ts) until any catalogue write invalidates it. Every page
+ * then derives what it shows from that snapshot in memory. Before, each page
+ * view made its own chain of queries (~40 one after another for a product
+ * page); now a cold cache costs one parallel batch for the whole store, and a
+ * warm one costs nothing.
+ *
+ * Every select is explicit: Product.cost (cost of goods) and ProductEconomics
+ * never enter the snapshot or a customer page. (A product card used to
+ * receive the whole Product row, cost included, in its client props.)
+ * Free-text search reads the database directly (unbounded inputs).
+ */
+
+/** What a ProductCard renders — and nothing else (the card is a client component). */
+export const CARD_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  price: true,
+  comparePrice: true,
+  memberPrice: true,
+  images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true, position: true } },
+  category: { select: { name: true, slug: true } },
+  variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
+} satisfies Prisma.ProductSelect
+
+export type CardProductRow = Prisma.ProductGetPayload<{ select: typeof CARD_SELECT }>
+
+/** Recommendation tiles (related products). */
+export const TILE_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  price: true,
+  comparePrice: true,
+  images: { orderBy: { position: 'asc' }, take: 1, select: { url: true, alt: true } },
+  category: { select: { name: true, slug: true } },
+  variants: { select: { id: true, name: true, price: true, inventory: true, memberPrice: true } },
+} satisfies Prisma.ProductSelect
+
+export type TileProduct = Prisma.ProductGetPayload<{ select: typeof TILE_SELECT }>
+
+/** Product scalars a customer page may show. Deliberately no `cost`. */
+const PUBLIC_PRODUCT_FIELDS = {
+  id: true,
+  name: true,
+  slug: true,
+  description: true,
+  shortDesc: true,
+  price: true,
+  comparePrice: true,
+  salePrice: true,
+  memberPrice: true,
+  sku: true,
+  categoryId: true,
+  inventory: true,
+  trackInventory: true,
+  status: true,
+  featured: true,
+  seoTitle: true,
+  seoDesc: true,
+  tags: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.ProductSelect
+
+const VARIANT_FIELDS = { id: true, productId: true, name: true, sku: true, price: true, memberPrice: true, inventory: true } satisfies Prisma.ProductVariantSelect
+const IMAGE_FIELDS = { id: true, productId: true, url: true, alt: true, position: true } satisfies Prisma.ProductImageSelect
+const REVIEW_FIELDS = {
+  id: true,
+  productId: true,
+  userId: true,
+  rating: true,
+  title: true,
+  body: true,
+  createdAt: true,
+} satisfies Prisma.ReviewSelect
+const PRODUCT_COA_FIELDS = {
+  id: true,
+  productSlug: true,
+  productName: true,
+  variant: true,
+  lotNumber: true,
+  documentUrl: true,
+  purity: true,
+  testingLab: true,
+  testDate: true,
+} satisfies Prisma.CertificateOfAnalysisSelect
+
+type ProductRow = Prisma.ProductGetPayload<{ select: typeof PUBLIC_PRODUCT_FIELDS }>
+type VariantRow = Prisma.ProductVariantGetPayload<{ select: typeof VARIANT_FIELDS }>
+type ImageRow = Prisma.ProductImageGetPayload<{ select: typeof IMAGE_FIELDS }>
+type ReviewRow = Omit<Prisma.ReviewGetPayload<{ select: typeof REVIEW_FIELDS }>, 'userId'> & { user: { name: string | null } }
+type CoaRow = Prisma.CertificateOfAnalysisGetPayload<{ select: typeof PRODUCT_COA_FIELDS }>
+
+interface Snapshot {
+  /** ACTIVE products, in the database's name order (its collation, not JS's). */
+  products: ProductRow[]
+  /** Every category, by name. */
+  categories: Category[]
+  /** Per product id: sizes cheapest first, images by position, approved reviews newest first. */
+  variants: Record<string, VariantRow[]>
+  images: Record<string, ImageRow[]>
+  reviews: Record<string, ReviewRow[]>
+  /** Every CoA, newest test first (the product page's order). */
+  coas: CoaRow[]
+}
+
+const groupBy = <T extends { productId: string }>(rows: T[]) => {
+  const out: Record<string, T[]> = {}
+  for (const r of rows) (out[r.productId] ??= []).push(r)
+  return out
+}
+
+/** The catalogue snapshot: one batch of parallel queries, shared (read-only) by every page. */
+function snapshot(): Promise<Snapshot> {
+  return catalogCached(
+    'snapshot',
+    async () => {
+      const active = { product: { status: 'ACTIVE' as const } }
+      const shownReviews = { approved: true, ...active }
+      // Reviewer names in their own query, in parallel (a nested `user` select
+      // would be a second round trip after the reviews). Name only.
+      const [products, categories, variants, images, reviewRows, reviewers, coas] = await Promise.all([
+        prisma.product.findMany({ where: { status: 'ACTIVE' }, select: PUBLIC_PRODUCT_FIELDS, orderBy: { name: 'asc' } }),
+        prisma.category.findMany({ orderBy: { name: 'asc' } }),
+        prisma.productVariant.findMany({ where: active, select: VARIANT_FIELDS, orderBy: [{ price: 'asc' }, { id: 'asc' }] }),
+        prisma.productImage.findMany({ where: active, select: IMAGE_FIELDS, orderBy: [{ position: 'asc' }, { id: 'asc' }] }),
+        prisma.review.findMany({ where: shownReviews, select: REVIEW_FIELDS, orderBy: { createdAt: 'desc' } }),
+        prisma.user.findMany({ where: { reviews: { some: shownReviews } }, select: { id: true, name: true } }),
+        prisma.certificateOfAnalysis.findMany({ select: PRODUCT_COA_FIELDS, orderBy: [{ testDate: 'desc' }, { createdAt: 'desc' }] }),
+      ])
+      const nameOf = new Map(reviewers.map((u) => [u.id, u.name]))
+      const reviews = reviewRows.map(({ userId, ...r }) => ({ ...r, user: { name: nameOf.get(userId) ?? null } }))
+      return {
+        products,
+        categories,
+        variants: groupBy(variants),
+        images: groupBy(images),
+        reviews: groupBy(reviews),
+        coas,
+      }
+    },
+    { shared: true },
+  )
+}
+
+// ─── shapes ──────────────────────────────────────────────────────────────
+
+const card = (s: Snapshot, p: ProductRow): CardProductRow => {
+  const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
+  const img = s.images[p.id]?.[0]
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    price: p.price,
+    comparePrice: p.comparePrice,
+    memberPrice: p.memberPrice,
+    images: img ? [{ url: img.url, alt: img.alt, position: img.position }] : [],
+    category: cat ? { name: cat.name, slug: cat.slug } : null,
+    variants: (s.variants[p.id] ?? []).map((v) => ({ id: v.id, name: v.name, price: v.price, inventory: v.inventory, memberPrice: v.memberPrice })),
+  }
+}
+
+const tile = (s: Snapshot, p: ProductRow): TileProduct => {
+  const c = card(s, p)
+  return { ...c, images: c.images.map(({ url, alt }) => ({ url, alt })) } as TileProduct
+}
+
+const newestFirst = (a: ProductRow, b: ProductRow) => b.createdAt.getTime() - a.createdAt.getTime()
+const featuredFirst = (a: ProductRow, b: ProductRow) => Number(b.featured) - Number(a.featured)
+
+// ─── Home ────────────────────────────────────────────────────────────────
+
+export async function getFeaturedProducts(): Promise<CardProductRow[]> {
+  const s = await snapshot()
+  return s.products
+    .filter((p) => p.featured)
+    .sort(newestFirst)
+    .slice(0, 4)
+    .map((p) => card(s, p))
+}
+
+// ─── /products ───────────────────────────────────────────────────────────
+
+const SORTS = ['newest', 'name-asc', 'price-asc', 'price-desc'] as const
+type Sort = (typeof SORTS)[number] | 'featured'
+
+export interface ProductListQuery {
+  category?: string
+  search?: string
+  sort?: string
+}
+
+/** Price sorts use the price shoppers see (lib/display-price); unavailable products last. */
+function sortByShownPrice<T extends { price: number; variants?: { price: number }[] | null }>(rows: T[], sort: Sort): T[] {
+  if (sort !== 'price-asc' && sort !== 'price-desc') return rows
+  // Sorting on the Product.price column ordered the grid by a stale number —
+  // e.g. Selank ($74 on its card) sorted as $45.
+  const dir = sort === 'price-asc' ? 1 : -1
+  return rows.slice().sort((a, b) => {
+    const pa = displayPrice(a)
+    const pb = displayPrice(b)
+    if (pa === null && pb === null) return 0
+    if (pa === null) return 1
+    if (pb === null) return -1
+    return (pa - pb) * dir
+  })
+}
+
+async function searchProductList(category: string | undefined, search: string, sort: Sort) {
+  const where: Prisma.ProductWhereInput = {
+    status: 'ACTIVE',
+    OR: [
+      { name: { contains: search, mode: 'insensitive' } },
+      { description: { contains: search, mode: 'insensitive' } },
+      { tags: { has: search } },
+    ],
+  }
+  if (category) where.category = { slug: category }
+  const orderBy: Prisma.ProductOrderByWithRelationInput =
+    sort === 'newest' ? { createdAt: 'desc' } : sort === 'name-asc' ? { name: 'asc' } : { featured: 'desc' }
+  return sortByShownPrice(await prisma.product.findMany({ where, select: CARD_SELECT, orderBy }), sort)
+}
+
+/** The /products grid: browse by category and sort from the snapshot; free-text search from the database. */
+export async function getProductList(q: ProductListQuery): Promise<CardProductRow[]> {
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+  const sort: Sort = (SORTS as readonly string[]).includes(str(q.sort) ?? '') ? (q.sort as Sort) : 'featured'
+  const category = str(q.category)
+  const search = str(q.search)
+  if (search) return searchProductList(category, search, sort)
+
+  const s = await snapshot()
+  let rows = s.products.slice() // name order
+  if (category) {
+    const cat = s.categories.find((c) => c.slug === category)
+    rows = cat ? rows.filter((p) => p.categoryId === cat.id) : []
+  }
+  if (sort === 'newest') rows.sort(newestFirst)
+  else if (sort !== 'name-asc') rows.sort(featuredFirst) // stable: featured first, then by name
+  return sortByShownPrice(
+    rows.map((p) => card(s, p)),
+    sort,
+  )
+}
+
+/**
+ * Categories with something on sale. Five live categories (Stacks,
+ * Metabolism, Oral Capsules, Topicals & Serums, Weight Loss) had no ACTIVE
+ * products and led to "No products found."
+ */
+export async function getActiveCategories(): Promise<Category[]> {
+  const s = await snapshot()
+  const used = new Set(s.products.map((p) => p.categoryId))
+  return s.categories.filter((c) => used.has(c.id)).map((c) => ({ ...c }))
+}
+
+// ─── /products/[slug] ────────────────────────────────────────────────────
+
+export async function getProductDetail(slug: string) {
+  const s = await snapshot()
+  const p = s.products.find((x) => x.slug === slug)
+  if (!p) return null
+  const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
+  return {
+    ...p,
+    tags: [...p.tags],
+    images: (s.images[p.id] ?? []).map(({ id, url, alt, position }) => ({ id, url, alt, position })),
+    category: cat ? { id: cat.id, name: cat.name, slug: cat.slug } : null,
+    variants: (s.variants[p.id] ?? []).map((v) => ({ ...v })),
+    reviews: (s.reviews[p.id] ?? []).slice(0, 10).map(({ productId: _p, ...r }) => ({ ...r, user: { name: r.user.name } })),
+  }
+}
+
+/**
+ * Lab reports for a product. CoAs are keyed to a product by `productSlug`
+ * (the clean link) or, for records uploaded with just a free-text name, by a
+ * case-insensitive `productName` match. Newest test first.
+ */
+export async function getProductCoas(slug: string, name: string) {
+  const s = await snapshot()
+  const lname = name.toLowerCase()
+  return s.coas
+    .filter((c) => c.productSlug === slug || c.productName.toLowerCase() === lname)
+    .slice(0, 12)
+    .map(({ id, variant, lotNumber, documentUrl, purity, testingLab, testDate }) => ({ id, variant, lotNumber, documentUrl, purity, testingLab, testDate }))
+}
+
+/**
+ * Products in the same category, then the rest — featured first, newest
+ * first — excluding the product itself. (lib/recommendations)
+ */
+export async function getRelatedTiles(productId: string, limit = 4): Promise<TileProduct[]> {
+  const s = await snapshot()
+  const target = s.products.find((p) => p.id === productId)
+  if (!target) return []
+  const order = (a: ProductRow, b: ProductRow) => featuredFirst(a, b) || newestFirst(a, b)
+  const others = s.products.filter((p) => p.id !== productId)
+  const same = target.categoryId ? others.filter((p) => p.categoryId === target.categoryId).sort(order).slice(0, limit) : []
+  const picked = new Set(same.map((p) => p.id))
+  const extra = others.filter((p) => !picked.has(p.id)).sort(order).slice(0, limit - same.length)
+  return [...same, ...extra].map((p) => tile(s, p))
+}
+
+/** ACTIVE products among `slugs`, for the "Pairs With This Compound" panel. */
+export async function getPairProducts(slugs: string[]) {
+  const s = await snapshot()
+  return s.products
+    .filter((p) => slugs.includes(p.slug))
+    .map((p) => {
+      const img = s.images[p.id]?.[0]
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        shortDesc: p.shortDesc,
+        price: p.price,
+        images: img ? [{ url: img.url, alt: img.alt }] : [],
+        variants: (s.variants[p.id] ?? []).map((v) => ({ price: v.price })),
+      }
+    })
+}
+
+// ─── /shop/[category] ────────────────────────────────────────────────────
+
+export async function getCategoryWithProducts(slug: string) {
+  const s = await snapshot()
+  const cat = s.categories.find((c) => c.slug === slug)
+  if (!cat) return null
+  return { ...cat, products: s.products.filter((p) => p.categoryId === cat.id).map((p) => card(s, p)) }
+}
+
+// ─── stacks · .vip peptide picks ─────────────────────────────────────────
+
+/** ACTIVE products among `slugs` with their sellable (above $0) sizes, cheapest first. */
+export async function getProductsBySlugs(slugs: string[]) {
+  const s = await snapshot()
+  return s.products
+    .filter((p) => slugs.includes(p.slug))
+    .map((p) => {
+      const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
+      const img = s.images[p.id]?.[0]
+      return {
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        price: p.price,
+        memberPrice: p.memberPrice,
+        image: img ? img.url : null,
+        category: cat ? { slug: cat.slug, name: cat.name } : null,
+        /** Every size, cheapest first (a $0 size is not sellable — filter with lib/display-price). */
+        variants: (s.variants[p.id] ?? []).map((v) => ({ id: v.id, name: v.name, price: v.price, memberPrice: v.memberPrice, inventory: v.inventory })),
+      }
+    })
+}
+
+// ─── /coa ────────────────────────────────────────────────────────────────
+
+const COA_LIST_SELECT = {
+  id: true,
+  productName: true,
+  productSlug: true,
+  variant: true,
+  lotNumber: true,
+  documentUrl: true,
+  fileName: true,
+  testDate: true,
+  expiryDate: true,
+  purity: true,
+  testingLab: true,
+  createdAt: true,
+} satisfies Prisma.CertificateOfAnalysisSelect
+
+async function queryCoaList(q: string) {
+  const where: Prisma.CertificateOfAnalysisWhereInput = q
+    ? {
+        OR: [
+          { productName: { contains: q, mode: 'insensitive' } },
+          { productSlug: { contains: q, mode: 'insensitive' } },
+          { lotNumber: { contains: q, mode: 'insensitive' } },
+          { variant: { contains: q, mode: 'insensitive' } },
+        ],
+      }
+    : {}
+  const [records, s] = await Promise.all([
+    prisma.certificateOfAnalysis.findMany({
+      where,
+      select: COA_LIST_SELECT,
+      orderBy: [{ productName: 'asc' }, { createdAt: 'desc' }],
+      take: 200,
+    }),
+    snapshot(),
+  ])
+  // "View product" only for products actually on sale. CoAs are kept for
+  // compounds no longer stocked; on live, 10 of these links (GHRP-2,
+  // Melanotan-2, Sermorelin, L-Carnitine ...) went to 404 pages.
+  const linked = new Set(records.map((r) => r.productSlug).filter((x): x is string => !!x))
+  const activeSlugs = s.products.filter((p) => linked.has(p.slug)).map((p) => p.slug)
+  return { records, activeSlugs }
+}
+
+/** The public CoA list. The unfiltered list is cached; searches are not. */
+export function getCoaList(q: string) {
+  if (q) return queryCoaList(q)
+  return catalogCached('coa:list', () => queryCoaList(''))
+}

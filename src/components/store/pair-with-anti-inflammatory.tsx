@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { displayPrice, hasPriceRange } from '@/lib/display-price'
 import Image from 'next/image'
-import { prisma } from '@/lib/prisma'
+import { getPairProducts } from '@/lib/catalog'
 import { formatPrice } from '@/lib/utils'
 import { Sparkles } from 'lucide-react'
 import { productImage, isFallbackImage } from '@/lib/product-image'
@@ -26,13 +26,7 @@ export async function PairWithAntiInflammatory({ currentSlug, currentCategorySlu
   const skipCategories = ['supplies', 'stacks', 'topicals', 'oral']
   if (currentCategorySlug && skipCategories.includes(currentCategorySlug)) return null
 
-  const products = await prisma.product.findMany({
-    where: { slug: { in: ANTI_INFLAMMATORY_SLUGS }, status: 'ACTIVE' },
-    include: {
-      images: { orderBy: { position: 'asc' }, take: 1 },
-      variants: { select: { price: true } },
-    },
-  })
+  const products = await getPairProducts(ANTI_INFLAMMATORY_SLUGS)
 
   if (products.length === 0) return null
 

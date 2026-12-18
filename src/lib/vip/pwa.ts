@@ -54,6 +54,10 @@ export async function iconPng(name: string): Promise<Buffer | null> {
     'app-icon-512.png': { size: 512, full: false },
     'app-icon-maskable-512.png': { size: 512, full: true },
     'apple-touch-icon.png': { size: 180, full: true },
+    'apple-icon': { size: 180, full: true },
+    'apple-icon.png': { size: 180, full: true },
+    icon: { size: 96, full: false },
+    'icon.png': { size: 96, full: false },
   }
   const s = spec[name]
   if (!s) return null
@@ -62,6 +66,38 @@ export async function iconPng(name: string): Promise<Buffer | null> {
   const png = await sharp(Buffer.from(monogramSvg(s.size, { full: s.full }))).png().toBuffer()
   cache.set(name, png)
   return png
+}
+
+/**
+ * /favicon.ico on .vip: the monogram at 16, 32 and 48 px in one .ico file
+ * (each size stored as PNG, which every current browser reads).
+ */
+export async function faviconIco(): Promise<Buffer> {
+  const hit = cache.get('favicon.ico')
+  if (hit) return hit
+  const sizes = [16, 32, 48]
+  const pngs = await Promise.all(sizes.map((n) => sharp(Buffer.from(monogramSvg(n))).resize(n, n).png().toBuffer()))
+  const header = Buffer.alloc(6)
+  header.writeUInt16LE(0, 0) // reserved
+  header.writeUInt16LE(1, 2) // type: icon
+  header.writeUInt16LE(sizes.length, 4)
+  const entries = Buffer.alloc(16 * sizes.length)
+  let offset = header.length + entries.length
+  sizes.forEach((n, i) => {
+    const e = i * 16
+    entries.writeUInt8(n, e) // width
+    entries.writeUInt8(n, e + 1) // height
+    entries.writeUInt8(0, e + 2) // palette
+    entries.writeUInt8(0, e + 3) // reserved
+    entries.writeUInt16LE(1, e + 4) // planes
+    entries.writeUInt16LE(32, e + 6) // bits per pixel
+    entries.writeUInt32LE(pngs[i].length, e + 8)
+    entries.writeUInt32LE(offset, e + 12)
+    offset += pngs[i].length
+  })
+  const ico = Buffer.concat([header, entries, ...pngs])
+  cache.set('favicon.ico', ico)
+  return ico
 }
 
 /**

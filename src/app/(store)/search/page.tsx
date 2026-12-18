@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { ProductCard } from '@/components/store/product-card'
 import { SearchBar } from '@/components/store/search-bar'
-import type { ProductWithImages } from '@/types'
+import { CARD_SELECT, type CardProductRow } from '@/lib/catalog'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +20,7 @@ export default async function SearchPage({ searchParams }: Props) {
   const { q = '' } = await searchParams
   const term = q.trim()
 
-  let products: ProductWithImages[] = []
+  let products: CardProductRow[] = []
   if (term) {
     const where: any = {
       status: 'ACTIVE',
@@ -35,13 +35,10 @@ export default async function SearchPage({ searchParams }: Props) {
     }
     products = (await prisma.product.findMany({
       where,
-      include: {
-        images: { orderBy: { position: 'asc' }, take: 1 },
-        category: { select: { name: true, slug: true } },
-        variants: true,
-      },
+      // Public card fields only — the card ships its props to the browser.
+      select: CARD_SELECT,
       orderBy: [{ featured: 'desc' }, { name: 'asc' }],
-    })) as unknown as ProductWithImages[]
+    }))
   }
 
   return (
