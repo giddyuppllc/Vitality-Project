@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
-import { createAdminNotification } from '@/lib/notifications'
+import { adminAlertEmail } from '@/lib/email-templates'
+import { notifyAdmin } from '@/lib/notify'
 import { formatPrice } from '@/lib/utils'
 
 // Affiliate-initiated payout request. Posts an admin notification + emails
@@ -79,27 +79,33 @@ export async function POST() {
     create: { key: marker, value: payload },
   })
 
-  await createAdminNotification({
-    type: 'SYSTEM',
-    title: `Payout requested: ${affiliate.code} — ${formatPrice(owed)}`,
-    body: `${affiliate.user.name ?? affiliate.user.email} (code ${affiliate.code}) requested payout of ${formatPrice(owed)} across ${approved._count} approved commissions. Process from the affiliate detail page.`,
-    link: `/admin/affiliates/${affiliate.id}`,
-    entityType: 'Affiliate',
-    entityId: affiliate.id,
+  await notifyAdmin({
+    key: 'admin.affiliate_payout_request',
+    dedupeKey: `${affiliate.id}:${now.toISOString()}`,
+    inapp: {
+      type: 'AFFILIATE',
+      title: `Payout requested: ${affiliate.code} — ${formatPrice(owed)}`,
+      body: `${affiliate.user.name ?? affiliate.user.email} (code ${affiliate.code}) requested payout of ${formatPrice(owed)} across ${approved._count} approved commissions. Process from the affiliate detail page.`,
+      link: `/admin/affiliates/${affiliate.id}`,
+      entityType: 'Affiliate',
+      entityId: affiliate.id,
+    },
+    // Best-effort email to ADMIN_EMAIL so the request lands in your inbox.
+    email: () =>
+      adminAlertEmail({
+        subject: `Payout requested — ${affiliate.code} — ${formatPrice(owed)}`,
+        heading: `Affiliate payout requested — ${formatPrice(owed)}`,
+        intro: `${affiliate.user.name ?? affiliate.user.email} asked to be paid their approved commissions.`,
+        rows: [
+          ['Affiliate', affiliate.user.name ?? affiliate.user.email],
+          ['Code', affiliate.code],
+          ['Approved balance', formatPrice(owed)],
+          ['Commissions', String(approved._count)],
+        ],
+        linkPath: `/admin/affiliates/${affiliate.id}`,
+        linkLabel: 'Process payout',
+      }),
   })
-
-  // Best-effort email to ADMIN_EMAIL so the request lands in your inbox.
-  const adminEmail = process.env.ADMIN_EMAIL
-  if (adminEmail) {
-    void sendEmail({
-      to: adminEmail,
-      subject: `Payout requested — ${affiliate.code} — ${formatPrice(owed)}`,
-      html: `<p><strong>${affiliate.user.name ?? affiliate.user.email}</strong> (code <code>${affiliate.code}</code>) requested a payout.</p>
-<p><strong>Approved balance:</strong> ${formatPrice(owed)} across ${approved._count} commissions.</p>
-<p><a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'}/admin/affiliates/${affiliate.id}">Process from admin</a></p>`,
-      text: `${affiliate.user.name ?? affiliate.user.email} (code ${affiliate.code}) requested payout of ${formatPrice(owed)} across ${approved._count} commissions. Process at /admin/affiliates/${affiliate.id}`,
-    }).catch((err) => console.error('[request-payout] email failed:', err))
-  }
 
   return NextResponse.json({
     ok: true,

@@ -4,6 +4,8 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
+import { notifyEmail } from '@/lib/notify'
+import { affiliatePayoutSent } from '@/lib/email-templates'
 
 const schema = z.object({
   /** Cents — what we're recording as paid out. Defaults to "all approved unpaid commissions". */
@@ -58,7 +60,7 @@ export async function POST(
 
   const affiliate = await prisma.affiliate.findUnique({
     where: { id: affiliateId },
-    select: { id: true },
+    select: { id: true, userId: true, user: { select: { name: true, email: true } } },
   })
   if (!affiliate) {
     return NextResponse.json({ error: 'Affiliate not found' }, { status: 404 })
@@ -175,6 +177,22 @@ export async function POST(
         commissionIds: result.idsToMarkPaid,
       }),
     },
+  })
+
+  // Tell the affiliate (once per payout row).
+  void notifyEmail({
+    key: 'affiliate.payout_sent',
+    dedupeKey: result.payout.id,
+    to: affiliate.user?.email,
+    userId: affiliate.userId,
+    content: () =>
+      affiliatePayoutSent({
+        name: affiliate.user?.name ?? 'there',
+        amountCents: result.settled,
+        method: body.method,
+        reference: body.reference ?? null,
+        commissions: result.idsToMarkPaid.length,
+      }),
   })
 
   return NextResponse.json({

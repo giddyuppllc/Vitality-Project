@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { sendOwnerSms } from '@/lib/sms'
 import { affiliateApplicationReceived, newAffiliateApplicationAlert } from '@/lib/email-templates'
 
@@ -70,36 +70,37 @@ export async function POST(req: NextRequest) {
     }
   })()
 
-  // Fire-and-forget: confirmation to applicant + alert to admin
+  // Fire-and-forget: confirmation to applicant + alert to admin (once per
+  // application — keyed on the user, who can only hold one affiliate row).
   void (async () => {
     try {
-      const applicant = affiliateApplicationReceived({
-        name: user.name ?? 'there',
-        code,
-      })
-      await sendEmail({
+      await notifyEmail({
+        key: 'affiliate.application_received',
+        dedupeKey: user.id,
         to: user.email,
-        subject: applicant.subject,
-        html: applicant.html,
-        text: applicant.text,
+        userId: user.id,
+        content: () => affiliateApplicationReceived({ name: user.name ?? 'there', code }),
       })
-
-      const adminEmail = process.env.ADMIN_EMAIL
-      if (adminEmail) {
-        const alert = newAffiliateApplicationAlert({
-          adminEmail,
-          applicantName: user.name ?? user.email,
-          applicantEmail: user.email,
-          code,
-          paypalEmail: paypalEmail || null,
-        })
-        await sendEmail({
-          to: adminEmail,
-          subject: alert.subject,
-          html: alert.html,
-          text: alert.text,
-        })
-      }
+      await notifyAdmin({
+        key: 'admin.affiliate_application',
+        dedupeKey: user.id,
+        inapp: {
+          type: 'AFFILIATE',
+          title: `New affiliate application: ${user.name ?? user.email}`,
+          body: `Code ${code}${paypalEmail ? ` · PayPal ${paypalEmail}` : ''}. Approve or decline in Affiliates.`,
+          link: '/admin/affiliates',
+          entityType: 'User',
+          entityId: user.id,
+        },
+        email: () =>
+          newAffiliateApplicationAlert({
+            adminEmail: process.env.ADMIN_EMAIL ?? '',
+            applicantName: user.name ?? user.email,
+            applicantEmail: user.email,
+            code,
+            paypalEmail: paypalEmail || null,
+          }),
+      })
 
       // Text the business owner — best-effort.
       void sendOwnerSms(

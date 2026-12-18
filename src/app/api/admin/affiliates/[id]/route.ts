@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
-import { affiliateApproved } from '@/lib/email-templates'
+import { affiliateApproved, affiliateDeclined } from '@/lib/email-templates'
+import { notifyEmail } from '@/lib/notify'
 import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
@@ -64,30 +64,37 @@ export async function PATCH(
       })
       .catch(() => {})
 
-    void (async () => {
-      try {
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://vitalityproject.global'
-        const tpl = affiliateApproved({
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://vitalityproject.global'
+    void notifyEmail({
+      key: 'affiliate.approved',
+      dedupeKey: `${id}:${updated.updatedAt.getTime()}`,
+      to: before.user.email,
+      userId: before.userId,
+      content: () =>
+        affiliateApproved({
           name: before.user.name ?? 'there',
           code: updated.code,
           dashboardUrl: `${appUrl}/account/affiliate`,
-        })
-        await sendEmail({
-          to: before.user.email,
-          subject: tpl.subject,
-          html: tpl.html,
-          text: tpl.text,
-        })
-      } catch (err) {
-        console.error('Affiliate approval email failed:', err)
-      }
-    })()
+        }),
+    })
+  }
+
+  // Suspending an application that was never approved = declining it.
+  const declined = data.status === 'SUSPENDED' && before.status === 'PENDING'
+  if (declined) {
+    void notifyEmail({
+      key: 'affiliate.declined',
+      dedupeKey: `${id}:${updated.updatedAt.getTime()}`,
+      to: before.user.email,
+      userId: before.userId,
+      content: () => affiliateDeclined({ name: before.user.name ?? 'there' }),
+    })
   }
 
   await logAudit({
     userId: session.user.id ?? undefined,
     userEmail: session.user.email ?? undefined,
-    action: data.status === 'ACTIVE' ? 'affiliate.approve' : 'affiliate.update',
+    action: data.status === 'ACTIVE' ? 'affiliate.approve' : declined ? 'affiliate.decline' : 'affiliate.update',
     entityType: 'Affiliate',
     entityId: id,
     metadata: JSON.stringify({

@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { sendOwnerSms } from '@/lib/sms'
-import { wholesaleOrderAdminAlert, wholesaleOrderReceived } from '@/lib/email-templates'
-import { createAdminNotification } from '@/lib/notifications'
+import { adminAlertEmail, wholesaleOrderAdminAlert, wholesaleOrderReceived } from '@/lib/email-templates'
 import { checkRateLimitKey, tooManyRequests } from '@/lib/rate-limit'
 import { generateOrderNumber } from '@/lib/utils'
 import { getZelleIdentity } from '@/lib/zelle'
@@ -133,18 +132,16 @@ export async function POST(req: NextRequest) {
   const items = priced.lines.map((l) => ({ name: l.name, quantity: l.quantity, price: l.price, total: l.total }))
   const shippingAddress = { ...addressData }
 
-  await createAdminNotification({
-    type: 'ORDER_NEW',
-    title: `Wholesale order ${order.orderNumber}${data.paymentMethod === 'paylink' ? ' — send a pay link' : ''}`,
-    body: `${account.businessName} · ${formatCents(priced.subtotal)} · ${paymentLabel}`,
-    link: `/admin/orders/${order.id}`,
-    entityType: 'Order',
-    entityId: order.id,
-  })
-
-  void (async () => {
-    try {
-      const buyer = wholesaleOrderReceived({
+  const paylink = data.paymentMethod === 'paylink'
+  // notifyEmail/notifyAdmin never throw; awaited so the buyer's email and
+  // the owner's alerts are recorded before we answer.
+  await notifyEmail({
+    key: 'wholesale.order_received',
+    dedupeKey: order.id,
+    to: user.email,
+    userId: user.id,
+    content: () =>
+      wholesaleOrderReceived({
         orderNumber: order.orderNumber,
         contactName: account.contactName,
         businessName: account.businessName,
@@ -153,35 +150,72 @@ export async function POST(req: NextRequest) {
         items,
         shippingAddress,
         zelle,
-      })
-      await sendEmail({ to: user.email, subject: buyer.subject, html: buyer.html, text: buyer.text })
+      }),
+  })
 
-      const adminEmail = process.env.ADMIN_EMAIL
-      if (adminEmail) {
-        const alert = wholesaleOrderAdminAlert({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          businessName: account.businessName,
-          contactName: account.contactName,
-          email: user.email,
-          phone: account.phone,
-          paymentMethod: data.paymentMethod,
-          subtotal: priced.subtotal,
-          items,
-          shippingAddress,
-          notes: data.notes,
-        })
-        await sendEmail({ to: adminEmail, subject: alert.subject, html: alert.html, text: alert.text, replyTo: user.email })
-      }
-      void sendOwnerSms(
-        data.paymentMethod === 'paylink'
-          ? `Vitality wholesale: ${account.businessName} ordered ${formatCents(priced.subtotal)} (${order.orderNumber}) — SEND A PAY LINK to ${user.email}.`
-          : `Vitality wholesale: ${account.businessName} ordered ${formatCents(priced.subtotal)} (${order.orderNumber}) — paying by Zelle. Mark paid in admin when funds land.`,
-      )
-    } catch (err) {
-      console.error('[wholesale/orders] notification failed:', err)
-    }
-  })()
+  await notifyAdmin({
+    key: 'admin.wholesale_order',
+    dedupeKey: order.id,
+    inapp: {
+      type: 'WHOLESALE',
+      title: `Wholesale order ${order.orderNumber}${paylink ? ' — send a pay link' : ''}`,
+      body: `${account.businessName} · ${formatCents(priced.subtotal)} · ${paymentLabel}`,
+      link: `/admin/orders/${order.id}`,
+      entityType: 'Order',
+      entityId: order.id,
+    },
+    email: () =>
+      wholesaleOrderAdminAlert({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        businessName: account.businessName,
+        contactName: account.contactName,
+        email: user.email,
+        phone: account.phone,
+        paymentMethod: data.paymentMethod,
+        subtotal: priced.subtotal,
+        items,
+        shippingAddress,
+        notes: data.notes,
+      }),
+    replyTo: user.email,
+  })
+  // A pay-link order can't move until someone sends the buyer a link — its
+  // own alert, so it stands out in the bell and the inbox.
+  if (paylink) {
+    await notifyAdmin({
+      key: 'admin.paylink_requested',
+      dedupeKey: order.id,
+      inapp: {
+        type: 'PAYLINK_REQUESTED',
+        title: `Send a pay link: ${order.orderNumber} — ${formatCents(priced.subtotal)}`,
+        body: `${account.businessName} (${user.email}) chose "send me a pay link". Add shipping/tax, send the link, then mark paid when it clears.`,
+        link: `/admin/orders/${order.id}`,
+        entityType: 'Order',
+        entityId: order.id,
+      },
+      email: () =>
+        adminAlertEmail({
+          subject: `[Pay link] Send a pay link for #${order.orderNumber} — ${formatCents(priced.subtotal)}`,
+          heading: 'A wholesale buyer is waiting for a pay link',
+          intro: `${account.businessName} placed order #${order.orderNumber} and asked to pay by link. Send the link to ${user.email}, then mark the order paid when it clears.`,
+          rows: [
+            ['Business', account.businessName],
+            ['Contact', `${account.contactName} · ${user.email}`],
+            ['Phone', account.phone],
+            ['Products total', formatCents(priced.subtotal)],
+          ],
+          linkPath: `/admin/orders/${order.id}`,
+        }),
+      replyTo: user.email,
+    })
+  }
+
+  void sendOwnerSms(
+    paylink
+      ? `Vitality wholesale: ${account.businessName} ordered ${formatCents(priced.subtotal)} (${order.orderNumber}) — SEND A PAY LINK to ${user.email}.`
+      : `Vitality wholesale: ${account.businessName} ordered ${formatCents(priced.subtotal)} (${order.orderNumber}) — paying by Zelle. Mark paid in admin when funds land.`,
+  )
 
   return NextResponse.json({
     orderId: order.id,

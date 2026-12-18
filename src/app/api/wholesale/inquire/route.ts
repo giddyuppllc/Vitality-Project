@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendEmail } from '@/lib/email'
-import { wholesaleInquiryAdminAlert } from '@/lib/email-templates'
-import { createAdminNotification } from '@/lib/notifications'
+import { notifyAdmin, notifyEmail } from '@/lib/notify'
+import { wholesaleInquiryAdminAlert, wholesaleInquiryReceived } from '@/lib/email-templates'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { verifyTurnstile } from '@/lib/turnstile'
 import { inquirySchema } from '@/lib/wholesale'
@@ -80,22 +79,32 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await createAdminNotification({
-      type: 'APPLICATION_NEW',
-      title: `${reapplied ? 'Updated' : 'New'} wholesale inquiry: ${d.businessName}`,
-      body: `${d.contactName} · ${d.email} · ${d.expectedVolume}`,
-      link: `/admin/wholesale/${accountId}`,
-      entityType: 'WholesaleAccount',
-      entityId: accountId,
+    // One notice per submission: keyed on the account's write time, so a
+    // re-submitted (updated) inquiry alerts again but a retry never doubles.
+    const stamp = (await prisma.wholesaleAccount.findUnique({ where: { id: accountId }, select: { updatedAt: true } }))
+      ?.updatedAt.getTime() ?? Date.now()
+    const dedupeKey = `${accountId}:${stamp}`
+    await notifyAdmin({
+      key: 'admin.wholesale_inquiry',
+      dedupeKey,
+      inapp: {
+        type: 'WHOLESALE',
+        title: `${reapplied ? 'Updated' : 'New'} wholesale inquiry: ${d.businessName}`,
+        body: `${d.contactName} · ${d.email} · ${d.expectedVolume}`,
+        link: `/admin/wholesale/${accountId}`,
+        entityType: 'WholesaleAccount',
+        entityId: accountId,
+      },
+      email: () => wholesaleInquiryAdminAlert({ accountId, email: d.email, reapplied, ...fields }),
+      replyTo: d.email,
     })
-
-    const adminEmail = process.env.ADMIN_EMAIL
-    if (adminEmail) {
-      const tpl = wholesaleInquiryAdminAlert({ accountId, email: d.email, reapplied, ...fields })
-      void sendEmail({ to: adminEmail, subject: tpl.subject, html: tpl.html, text: tpl.text, replyTo: d.email }).catch(
-        (err) => console.error('[wholesale/inquire] admin email failed:', err),
-      )
-    }
+    // Acknowledge to the business (fire-and-forget).
+    await notifyEmail({
+      key: 'wholesale.inquiry_received',
+      dedupeKey,
+      to: d.email,
+      content: () => wholesaleInquiryReceived({ contactName: d.contactName, businessName: d.businessName }),
+    })
 
     return accepted()
   } catch (err) {

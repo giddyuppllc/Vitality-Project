@@ -6,8 +6,8 @@ import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
-import { sendEmail } from '@/lib/email'
-import { wholesaleApproved } from '@/lib/email-templates'
+import { notifyEmail } from '@/lib/notify'
+import { wholesaleApproved, wholesaleDeclined, wholesaleSuspended } from '@/lib/email-templates'
 import { getWholesaleMinOrderCents } from '@/lib/wholesale'
 import { zodMessage } from '@/lib/zod-message'
 
@@ -143,8 +143,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     },
   })
 
+  // Every status change tells the business. Keyed on the account + the
+  // review time this action stamped, so a retry never sends twice.
+  const reviewed = await prisma.wholesaleAccount.findUniqueOrThrow({ where: { id }, select: { reviewedAt: true } })
+  const dedupeKey = `${id}:${action}:${reviewed.reviewedAt?.getTime() ?? Date.now()}`
   let emailSent: boolean | null = null
-  if (action === 'approve') {
+  if (action === 'approve' || action === 'reinstate') {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
     const tpl = wholesaleApproved({
       contactName: account.contactName,
@@ -152,13 +156,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       setPasswordUrl: setPasswordToken ? `${baseUrl}/auth/reset-password/${setPasswordToken}?invite=1` : null,
       minOrderCents: await getWholesaleMinOrderCents(),
     })
-    const res = await sendEmail({ to: account.email, subject: tpl.subject, html: tpl.html, text: tpl.text }).catch(
-      (err) => {
-        console.error('[admin/wholesale] approval email failed:', err)
-        return { success: false as const, error: 'send failed' }
-      },
-    )
-    emailSent = res.success
+    const res = await notifyEmail({ key: 'wholesale.approved', dedupeKey, to: account.email, userId: linkedUserId, content: tpl })
+    emailSent = res.outcome === 'sent' || res.outcome === 'duplicate'
+  } else if (action === 'reject') {
+    const res = await notifyEmail({
+      key: 'wholesale.declined',
+      dedupeKey,
+      to: account.email,
+      content: wholesaleDeclined({ contactName: account.contactName, businessName: account.businessName }),
+    })
+    emailSent = res.outcome === 'sent' || res.outcome === 'duplicate'
+  } else if (action === 'suspend') {
+    const res = await notifyEmail({
+      key: 'wholesale.suspended',
+      dedupeKey,
+      to: account.email,
+      userId: account.userId,
+      content: wholesaleSuspended({ contactName: account.contactName, businessName: account.businessName }),
+    })
+    emailSent = res.outcome === 'sent' || res.outcome === 'duplicate'
   }
 
   const updated = await prisma.wholesaleAccount.findUniqueOrThrow({ where: { id } })
