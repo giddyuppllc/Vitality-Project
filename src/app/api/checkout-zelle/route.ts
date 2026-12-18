@@ -325,6 +325,9 @@ export async function POST(req: NextRequest) {
 
     // Free BAC + syringes — auto-added as $0 line items on EVERY order for
     // active Plus/Premium members (no per-cycle limit; members only).
+    // These two are no longer sold on the store (ARCHIVED: members find
+    // supplies in the VIP clubhouse), but the member freebie still ships.
+    // Only a DRAFT product is skipped.
     const suppliesEligible =
       !!membership &&
       membership.status === 'ACTIVE' &&
@@ -334,7 +337,7 @@ export async function POST(req: NextRequest) {
       const freebies = await prisma.product.findMany({
         where: {
           slug: { in: ['bacteriostatic-water', 'insulin-syringes'] },
-          status: 'ACTIVE',
+          status: { in: ['ACTIVE', 'ARCHIVED'] },
         },
         select: { id: true, name: true, sku: true },
       })
