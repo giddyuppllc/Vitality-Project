@@ -34,7 +34,7 @@ interface PricedCart {
   }>
   subtotal: number
   bundle: { qualifyingCount: number; discountCents: number; tierLabel: string | null; discountPct: number; nextTier: { remaining: number; pct: number } | null }
-  member: { tier: string; discountCents: number }
+  member: { tier: string; discountCents: number; peptideCreditsApplied?: number; creditDiscountCents?: number }
   promo?: { discountCents: number; labels: string[] }
   totalDiscount: number
   total: number
@@ -149,6 +149,8 @@ export default function CheckoutPage() {
         nextTier: cart.bundle.nextTier,
         memberDiscountCents: cart.member.discountCents,
         memberTier: cart.member.tier,
+        peptideCreditsApplied: cart.member.peptideCreditsApplied ?? 0,
+        peptideCreditCents: cart.member.creditDiscountCents ?? 0,
         promoDiscountCents: cart.promo?.discountCents ?? 0,
         promoLabel: cart.promo?.labels.join(' + ') || 'Promotion',
         totalDiscountCents: cart.totalDiscount,
@@ -554,6 +556,18 @@ export default function CheckoutPage() {
                       −{formatPrice(discount.memberDiscountCents)}
                     </span>
                   }
+                />
+              ) : null}
+
+              {/* This cycle's free peptide(s) — the same line the cart shows */}
+              {discount?.peptideCreditCents ? (
+                <Row
+                  label={
+                    <span className="text-emerald-300/90" data-testid="summary-peptide-credit">
+                      Free peptide{discount.peptideCreditsApplied === 1 ? '' : 's'} · member credit
+                    </span>
+                  }
+                  value={<span className="text-emerald-300/90 tabular-nums">−{formatPrice(discount.peptideCreditCents)}</span>}
                 />
               ) : null}
 
