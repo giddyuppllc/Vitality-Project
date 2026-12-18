@@ -139,6 +139,7 @@ For DR, here's the expected `crontab -l` output on Hetzner (CRON_SECRET redacted
 ```
 */30 * * * * curl -fsS -m 30 "http://localhost:3000/api/cron/abandoned-carts?secret=<CRON_SECRET>" >> /var/log/vitality-cron.log 2>&1
 17 * * * * curl -fsS -m 60 "http://localhost:3000/api/cron/stale-zelle-orders?secret=<CRON_SECRET>" >> /var/log/vitality-cron.log 2>&1
+41 * * * * curl -fsS -m 120 "http://localhost:3000/api/cron/store-notifications?secret=<CRON_SECRET>" >> /var/log/vitality-cron.log 2>&1
 23 */6 * * * curl -fsS -m 60 "http://localhost:3000/api/cron/payment-reminders?secret=<CRON_SECRET>" >> /var/log/vitality-cron.log 2>&1
 0 14 * * * curl -fsS -m 60 "http://localhost:3000/api/cron/membership-reminders?secret=<CRON_SECRET>" >> /var/log/vitality-cron.log 2>&1
 30 13 * * * curl -fsS -m 120 "http://localhost:3000/api/cron/membership-monthly?secret=<CRON_SECRET>" >> /var/log/vitality-cron.log 2>&1

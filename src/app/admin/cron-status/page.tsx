@@ -28,6 +28,12 @@ const JOBS: Array<{
     maxAgeMinutes: 90,
   },
   {
+    name: 'Store notifications',
+    endpoint: '/api/cron/store-notifications',
+    scheduleHuman: 'Hourly',
+    maxAgeMinutes: 90,
+  },
+  {
     name: 'Payment reminders',
     endpoint: '/api/cron/payment-reminders',
     scheduleHuman: 'Every 6 hrs',
