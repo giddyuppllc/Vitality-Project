@@ -17,6 +17,8 @@ import { MemberPriceHeadline } from '@/components/store/member-price-headline'
 import { productImage, isFallbackImage } from '@/lib/product-image'
 import { getProductCoas, getProductDetail } from '@/lib/catalog'
 import { ReviewAction } from '@/components/store/review-action'
+import { SelectedSizeProvider } from '@/components/store/selected-size'
+import { ProductGallery } from '@/components/store/product-gallery'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
 
@@ -68,7 +70,7 @@ export default async function ProductPage({ params }: Props) {
     '@type': 'Product',
     name: product.name,
     description: product.shortDesc || product.description?.slice(0, 500) || product.name,
-    sku: product.sku || product.id,
+    sku: sellableVariants(product.variants)[0]?.sku || product.id,
     image: product.images.map((i) => i.url),
     url: `${APP_URL}/products/${product.slug}`,
     brand: {
@@ -114,29 +116,15 @@ export default async function ProductPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
       />
+      <SelectedSizeProvider initial={sellableVariants(product.variants)[0]?.id ?? null}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        {/* Images */}
-        <div className="space-y-4">
-          <div className="relative aspect-square rounded-2xl overflow-hidden glass">
-            <Image
-              src={productImage(product, true)}
-              alt={mainImage?.alt ?? product.name}
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-contain p-6"
-              priority
-            />
-          </div>
-          {product.images.length > 1 && (
-            <div className="grid grid-cols-4 gap-3">
-              {product.images.slice(0, 4).map((img, i) => (
-                <div key={img.id} className="relative aspect-square rounded-xl overflow-hidden glass">
-                  <Image src={img.url} alt={img.alt ?? product.name} fill sizes="(max-width: 1024px) 25vw, 12vw" className="object-cover" />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Images — the picked size's own photo swaps in when it has one */}
+        <ProductGallery
+          name={product.name}
+          main={{ url: productImage(product, true), alt: mainImage?.alt ?? null }}
+          thumbs={product.images}
+          sizeImages={product.sizeImages}
+        />
 
         {/* Info */}
         <div className="space-y-6">
@@ -145,8 +133,9 @@ export default async function ProductPage({ params }: Props) {
           )}
 
           <div>
+            {/* SKU: the picked size's own, shown by the size picker (the
+                product-level SKU is a leftover of the first size, e.g. VP-RETA-5). */}
             <h1 className="text-3xl font-bold mb-2">{product.name}</h1>
-            {product.sku && <p className="text-white/50 text-sm">SKU: {product.sku}</p>}
           </div>
 
           {/* Price */}
@@ -171,18 +160,6 @@ export default async function ProductPage({ params }: Props) {
             </span>
           </div>
 
-          {/* Partial-stock notice — 10mg + 20mg in stock; larger sizes on pre-order. */}
-          {product.slug === 'retatrutide' && (
-            <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-200/90">
-              <p className="font-semibold text-amber-200 mb-1">
-                10 mg + 20 mg in stock now.
-              </p>
-              <p className="text-amber-200/80 leading-relaxed">
-                30 mg and larger sizes ship in 3–4 weeks. Select your size below — in-stock options ship within 2 business days.
-              </p>
-            </div>
-          )}
-
           {/* Short description */}
           {product.shortDesc && (
             <p className="text-white/60 leading-relaxed">{product.shortDesc}</p>
@@ -200,7 +177,7 @@ export default async function ProductPage({ params }: Props) {
                   slug: product.slug,
                   image: mainImage?.url,
                   inventory: product.inventory,
-                  variants: product.variants,
+                  variants: product.variants.map((v) => ({ ...v, image: product.sizeImages[v.id]?.url ?? null })),
                 }}
               />
             </div>
@@ -241,6 +218,8 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </div>
       </div>
+
+      </SelectedSizeProvider>
 
       {/* Full description / "Product Details" section removed per owner request
           2026-06-08. Data is preserved in Product.description (still used for SEO

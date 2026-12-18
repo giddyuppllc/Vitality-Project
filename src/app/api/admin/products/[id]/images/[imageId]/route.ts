@@ -12,6 +12,8 @@ const patchSchema = z.object({
   // Move this image to the front so it becomes the product-card image.
   makePrimary: z.boolean().optional(),
   alt: z.string().max(300).nullable().optional(),
+  /** The size this photo shows (null = the whole product). */
+  variantId: z.string().min(1).nullable().optional(),
 })
 
 async function guard() {
@@ -30,6 +32,15 @@ export async function PATCH(
   const { id, imageId } = await params
   try {
     const data = patchSchema.parse(await req.json())
+    const image = await prisma.productImage.findFirst({ where: { id: imageId, productId: id }, select: { id: true } })
+    if (!image) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (data.variantId) {
+      const size = await prisma.productVariant.findFirst({ where: { id: data.variantId, productId: id }, select: { id: true } })
+      if (!size) return NextResponse.json({ error: 'That size is not part of this product.' }, { status: 400 })
+    }
+    if (data.variantId !== undefined) {
+      await prisma.productImage.update({ where: { id: imageId }, data: { variantId: data.variantId } })
+    }
 
     if (data.makePrimary) {
       // Park it ahead of everything; resync repacks to a clean 0..n-1 and
@@ -54,7 +65,7 @@ export async function PATCH(
       action: 'product.image.update',
       entityType: 'Product',
       entityId: id,
-      metadata: { imageId, makePrimary: data.makePrimary ?? false },
+      metadata: { imageId, makePrimary: data.makePrimary ?? false, ...(data.variantId !== undefined ? { variantId: data.variantId } : {}) },
     })
 
     revalidateCatalog() // store pages read cached catalogue data

@@ -10,6 +10,7 @@ interface ProductImage {
   url: string
   alt: string | null
   position: number
+  variantId: string | null
 }
 
 export function ProductImagesEditor({ productId }: { productId: string }) {
@@ -18,12 +19,15 @@ export function ProductImagesEditor({ productId }: { productId: string }) {
   const [uploading, setUploading] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [savedId, setSavedId] = useState<string | null>(null)
+  const [sizes, setSizes] = useState<{ id: string; name: string }[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
 
   const load = () =>
-    fetch(`/api/admin/products/${productId}/images`)
-      .then((r) => r.json())
-      .then((d) => setImages(Array.isArray(d) ? d : []))
+    Promise.all([
+      fetch(`/api/admin/products/${productId}/images`).then((r) => r.json()).then((d) => setImages(Array.isArray(d) ? d : [])),
+      fetch(`/api/admin/products/${productId}/variants`).then((r) => r.json()).then((d) => setSizes(Array.isArray(d) ? d.map((v: { id: string; name: string }) => ({ id: v.id, name: v.name })) : [])),
+    ]).catch(() => setError('Could not load the photos — reload the page.'))
 
   useEffect(() => {
     load().finally(() => setLoading(false))
@@ -78,6 +82,25 @@ export function ProductImagesEditor({ productId }: { productId: string }) {
     }
   }
 
+  /** Tie a photo to one size (the store swaps to it when that size is picked), or back to the whole product. */
+  async function assignSize(imageId: string, variantId: string | null) {
+    setBusyId(imageId)
+    setError('')
+    setSavedId(null)
+    try {
+      const r = await adminFetch(`/api/admin/products/${productId}/images/${imageId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ variantId }),
+      })
+      if (!r.ok) setError(r.error)
+      else setSavedId(imageId)
+      await load()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   async function remove(imageId: string) {
     if (!confirm('Remove this image?')) return
     setBusyId(imageId)
@@ -121,8 +144,8 @@ export function ProductImagesEditor({ productId }: { productId: string }) {
             const isPrimary = i === 0
             const busy = busyId === img.id
             return (
+              <div key={img.id} className="space-y-1.5">
               <div
-                key={img.id}
                 className={`group relative aspect-square rounded-xl overflow-hidden border ${
                   isPrimary ? 'border-brand-500' : 'border-white/10'
                 } bg-dark-800`}
@@ -170,6 +193,23 @@ export function ProductImagesEditor({ productId }: { productId: string }) {
                     )}
                   </button>
                 </div>
+              </div>
+              {sizes.length > 1 && (
+                <label className="block">
+                  <span className="sr-only">Which size this photo shows</span>
+                  <select
+                    value={img.variantId ?? ''}
+                    disabled={busy}
+                    onChange={(e) => assignSize(img.id, e.target.value || null)}
+                    data-testid={`image-size-${img.id}`}
+                    className="w-full px-2 py-1.5 rounded-md bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-brand-400"
+                  >
+                    <option value="">All sizes</option>
+                    {sizes.map((v) => <option key={v.id} value={v.id}>{v.name} only</option>)}
+                  </select>
+                  {savedId === img.id && <span role="status" className="text-[10px] text-emerald-300">✓ Saved</span>}
+                </label>
+              )}
               </div>
             )
           })}
