@@ -59,7 +59,7 @@ describe('one price per size — the root causes of "my edit didn’t take" and 
     await prisma.product.update({ where: { id: p.id }, data: { name: `${p.name} renamed` } })
     const res = await productPATCH(req('http://x', { method: 'PATCH', body: { name: 'old tab edit', expected: { name: p.name } } }), params({ id: p.id }))
     expect(res.status).toBe(409)
-    expect((await res.json()).error).toMatch(/changed since you opened it/)
+    expect((await res.json()).error).toMatch(/since you opened it/)
     expect((await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).name).toBe(`${p.name} renamed`)
 
     // A size row opened at $64; the pricing sheet then set $59. The old row must not put $64 back.

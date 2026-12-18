@@ -86,8 +86,12 @@ export function staleFields(current: Record<string, unknown>, expected: Record<s
   return Object.keys(expected).filter((k) => k in current && norm(current[k]) !== norm(expected[k]))
 }
 
+const FIELD_WORDS: Record<string, string> = {
+  name: 'name', shortDesc: 'short description', description: 'description', comparePrice: 'compare-at price', salePrice: 'sale price',
+  price: 'price', inventory: 'stock', sku: 'SKU', categoryId: 'category', tags: 'tags', status: 'status', featured: 'featured',
+}
 export const staleMessage = (fields: string[]) =>
-  `This changed since you opened it (${fields.join(', ')}). Reload to see the current values, then make your edit again.`
+  `Someone saved this since you opened it (${fields.map((f) => FIELD_WORDS[f] ?? f).join(', ')}). Reload to see the current values, then make your edit again.`
 
 export type UnitResolution<V> =
   | { ok: true; variant: V | null; price: number; fallback: boolean }

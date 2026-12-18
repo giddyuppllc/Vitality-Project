@@ -68,7 +68,7 @@ export function PriceHistory({ productId, refreshKey, onReverted }: { productId:
           {rows.map((e) => (
             <li key={e.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-white/40 text-xs w-36 shrink-0">{new Date(e.at).toLocaleString()}</span>
-              <span className="text-white/80">{FIELD[e.field] ?? e.field}{e.size ? <span className="text-white/45"> · {e.size}</span> : null}</span>
+              <span className="text-white/80">{e.source.startsWith('derived from sizes') ? '“From” price (follows the sizes)' : FIELD[e.field] ?? e.field}{e.size ? <span className="text-white/45"> · {e.size}</span> : null}</span>
               <span className="text-white/40 line-through">{show(e.from)}</span>
               <span className="text-white">{show(e.to)}</span>
               <span className="text-white/35 text-xs">{e.by} · {e.source}</span>

@@ -247,7 +247,7 @@ export function ProductVariantsEditor({
                   <Input label="Stock" inputMode="numeric" value={d.inventory} onChange={(e) => update(i, { inventory: e.target.value })} />
                 </div>
                 <div className="sm:col-span-2 flex gap-1 justify-end items-center min-h-[42px]">
-                  {d.saved && !dirty && <span className="text-xs text-emerald-300 inline-flex items-center gap-1" role="status"><Check className="w-3.5 h-3.5" /> Saved</span>}
+                  {d.saved && !dirty && <span className="text-emerald-300 inline-flex items-center" role="status" title="Saved"><Check className="w-4 h-4" /><span className="sr-only">Saved</span></span>}
                   <button
                     type="button"
                     onClick={() => onSaveClick(i)}
