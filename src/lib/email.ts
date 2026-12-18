@@ -46,6 +46,10 @@ export type SendEmailArgs = {
   tags?: Array<{ name: string; value: string }>
   /** Optional per-message Reply-To (clubhouse mail → vital@). Default: EMAIL_REPLY_TO. */
   replyTo?: string
+  /** Optional extra headers (clubhouse mail: List-Unsubscribe / List-Unsubscribe-Post). */
+  headers?: Record<string, string>
+  /** Optional attachments (clubhouse RSVP confirmations attach the .ics). */
+  attachments?: Array<{ filename: string; content: string; contentType?: string }>
 }
 
 export type SendEmailResult =
@@ -59,6 +63,8 @@ export async function sendEmail({
   text,
   tags,
   replyTo,
+  headers,
+  attachments,
 }: SendEmailArgs): Promise<SendEmailResult> {
   // Synthetic test recipients: never actually call Resend — every send would
   // bounce and add the address to the suppression list, damaging the domain
@@ -82,6 +88,10 @@ export async function sendEmail({
       text,
       replyTo: replyTo || REPLY_TO,
       ...(tags && tags.length ? { tags } : {}),
+      ...(headers && Object.keys(headers).length ? { headers } : {}),
+      ...(attachments && attachments.length
+        ? { attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content, 'utf8'), ...(a.contentType ? { contentType: a.contentType } : {}) })) }
+        : {}),
     })
 
     // Resend has TWO failure modes: throws OR returns { data: null, error: ... }.
