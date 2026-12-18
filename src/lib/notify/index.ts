@@ -1,4 +1,4 @@
-import { Prisma, type NotificationType } from '@prisma/client'
+import type { NotificationType } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import {
@@ -112,14 +112,18 @@ type Claim = { id: string; attempts: number } | null
  * event was already sent / is being sent / has used its retries.
  */
 async function claim(key: string, dedupeKey: string, data: { channel: string; recipient: string; userId: string | null; subject: string | null }): Promise<Claim> {
-  try {
-    const row = await prisma.notificationLog.create({
-      data: { key, dedupeKey, status: 'SENDING', attempts: 1, ...data },
+  // INSERT … ON CONFLICT DO NOTHING: exactly one caller creates the row,
+  // without relying on a unique-violation error.
+  const created = await prisma.notificationLog.createMany({
+    data: [{ key, dedupeKey, status: 'SENDING', attempts: 1, ...data }],
+    skipDuplicates: true,
+  })
+  if (created.count === 1) {
+    const row = await prisma.notificationLog.findUnique({
+      where: { key_dedupeKey: { key, dedupeKey } },
       select: { id: true, attempts: true },
     })
     return row
-  } catch (err) {
-    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err
   }
   // Already logged. Only a FAILED row with tries left may be re-claimed, and
   // the conditional update means two concurrent retries can't both win.
