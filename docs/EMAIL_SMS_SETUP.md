@@ -158,3 +158,9 @@ not yet verified).
 - Marketing campaigns can target `MessageChannel.SMS`
 - Admin → customer profile → "Send SMS" composer is already wired to
   `sendTrackedSMS` once Twilio creds exist
+
+## Store notification catalogue
+
+Every automated store email and owner alert, with its on/off switch, is listed in
+[`NOTIFICATIONS_STORE.md`](./NOTIFICATIONS_STORE.md) and managed at
+`/admin/notifications/settings`.
