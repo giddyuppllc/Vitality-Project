@@ -160,3 +160,41 @@ describe('pricing sheet saves (audited, live at once, cost never public)', () =>
     expect((await GET(json('GET'))).status).toBe(401)
   })
 })
+
+describe('▲/▼ markup steps always move the price the right way', async () => {
+  const { stepPrice, nextRoundingPoint } = await import('@/lib/admin/markup')
+  it('next rounding point, each ending, both ways', () => {
+    expect(nextRoundingPoint(9500, 1, '99')).toBe(9599)
+    expect(nextRoundingPoint(9500, -1, '99')).toBe(9499)
+    expect(nextRoundingPoint(9499, 1, '99')).toBe(9599)
+    expect(nextRoundingPoint(9499, -1, '99')).toBe(9399)
+    expect(nextRoundingPoint(9498, 1, '99')).toBe(9499)
+    expect(nextRoundingPoint(9500, 1, '00')).toBe(9600)
+    expect(nextRoundingPoint(9550, -1, '00')).toBe(9500)
+    expect(nextRoundingPoint(9500, -1, '00')).toBe(9400)
+    expect(nextRoundingPoint(9500, 1, 'none')).toBe(9501)
+    expect(nextRoundingPoint(99, -1, '99')).toBeNull()
+    expect(nextRoundingPoint(100, -1, '00')).toBeNull()
+  })
+  it('▲ from $95.00 with .99 endings never gives $94.99 (the audit case)', () => {
+    // cost $47.50: 100% markup = $95.00; 101% = $95.475 → nearest .99 is $94.99.
+    expect(stepPrice(9500, 4750, 1, false, '99')).toBe(9599)
+    expect(stepPrice(9500, 4750, -1, false, '99')).toBe(9499)
+  })
+  it('every step in every ending moves strictly in its direction', () => {
+    for (const rounding of ['99', '00', 'none'] as const)
+      for (const cost of [137, 999, 1500, 4750, 12345])
+        for (let price = 150; price < 40000; price += 487)
+          for (const big of [false, true]) {
+            const up = stepPrice(price, cost, 1, big, rounding)
+            expect(up, `${rounding} ${cost} ${price} up`).not.toBeNull()
+            expect(up!).toBeGreaterThan(price)
+            const down = stepPrice(price, cost, -1, big, rounding)
+            if (down != null) expect(down, `${rounding} ${cost} ${price} down`).toBeLessThan(price)
+          }
+  })
+  it('a big (shift) step follows the markup when it moves the price', () => {
+    // cost $10, price $20 (100%) → 105% = $20.50 → .99 ending → $20.99
+    expect(stepPrice(2000, 1000, 1, true, '99')).toBe(2099)
+  })
+})
