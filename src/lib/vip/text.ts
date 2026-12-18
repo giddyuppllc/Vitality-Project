@@ -33,6 +33,11 @@ export function extractMentions(body: string): string[] {
   return [...out]
 }
 
+/** How many distinct @usernames a body tries to mention (no cap — for the anti-spam check). */
+export function countMentions(body: string): number {
+  return new Set([...body.matchAll(MENTION_RE)].map((m) => m[2].toLowerCase())).size
+}
+
 export function countLinks(body: string): number {
   return (body.match(URL_RE) || []).length
 }
@@ -53,6 +58,11 @@ export function extractHashtags(body: string): string[] {
     if (out.size >= 10) break
   }
   return [...out]
+}
+
+/** How many distinct #hashtags a body carries (no cap — for the anti-spam check). */
+export function countHashtags(body: string): number {
+  return new Set([...body.replace(URL_RE, ' ').matchAll(HASHTAG_RE)].map((m) => m[2].toLowerCase())).size
 }
 
 /** A tag typed by a member (with or without '#') → normalised tag, or null. */

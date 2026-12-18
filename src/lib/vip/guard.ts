@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { checkRateLimitKey } from '@/lib/rate-limit'
 import { scanContent, type ComplianceResult } from '@/lib/community-compliance'
-import { countLinks, extractHashtags, extractMentions } from './text'
+import { countHashtags, countLinks, countMentions } from './text'
 
 /**
  * Community abuse guards: per-member rate limits (reusing lib/rate-limit's
@@ -68,8 +68,8 @@ export async function spamCheck(args: {
   if (!body) return 'Write something first.'
   if (body.length > max) return `Keep it under ${max} characters.`
   if (countLinks(body) > MAX_LINKS) return `Please include at most ${MAX_LINKS} links.`
-  if (new Set(extractMentions(body)).size > MAX_MENTIONS) return `Please mention at most ${MAX_MENTIONS} members at once.`
-  if (new Set(extractHashtags(body)).size > MAX_HASHTAGS) return `Please use at most ${MAX_HASHTAGS} hashtags.`
+  if (countMentions(body) > MAX_MENTIONS) return `Please mention at most ${MAX_MENTIONS} members at once.`
+  if (countHashtags(body) > MAX_HASHTAGS) return `Please use at most ${MAX_HASHTAGS} hashtags.`
   const since = new Date(Date.now() - DUPLICATE_WINDOW_MS)
   const dup =
     args.kind === 'post'
