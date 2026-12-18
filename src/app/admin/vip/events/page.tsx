@@ -35,6 +35,7 @@ export default async function AdminVipEventsPage() {
                         {formatDate(e.startsAt)} {e.startsAt.toISOString().slice(11, 16)} UTC · {TIER_BENEFITS[minTier].label} and up ·{' '}
                         {e.published ? 'published' : 'draft'} · {e._count.rsvps} RSVPs
                         {e.capacity ? ` (capacity ${e.capacity})` : ''}
+                        {e.joinUrl ? ' · join link set' : <span className="text-amber-300"> · no join link yet</span>}
                         {e.recordingUrl && ' · recording in Library'}
                         {e.cancelledAt && <span className="text-amber-300"> · cancelled</span>}
                       </p>

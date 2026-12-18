@@ -521,7 +521,7 @@ export function EventForm({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>
-          Join link (https, shown only to eligible members)
+          Join link (https — members going see a Join button 15 min before the start; changing it notifies them)
           <input className={`${adminInput} mt-1`} value={joinUrl} onChange={(e) => setJoinUrl(e.target.value)} maxLength={500} />
         </label>
         <label className={label}>
@@ -547,7 +547,7 @@ export function EventForm({
         </label>
       </div>
       <label className={label}>
-        Recording link (https, after the session — also files it in the Library)
+        Recording / replay link (https, after the session — files it in the Library and tells members who RSVP’d)
         <input className={`${adminInput} mt-1`} value={recordingUrl} onChange={(e) => setRecordingUrl(e.target.value)} maxLength={500} />
       </label>
       <label className="flex items-center gap-2 text-sm text-white/70">

@@ -19,6 +19,7 @@ export function VipAdminTabs() {
     { href: '/admin/vip/fitness', label: 'Fitness' },
     { href: '/admin/vip/rewards', label: 'Rewards' },
     { href: '/admin/vip/partners', label: 'Partners' },
+    { href: '/admin/vip/notifications', label: 'Notifications' },
   ]
   return (
     <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-white/5 pb-px" aria-label="Clubhouse admin">

@@ -6,6 +6,7 @@ import { requireVipPage } from '@/lib/vip/page-gate'
 import { blockedIdSet } from '@/lib/vip/blocks'
 import { Avatar, EmptyState, PageHeader, timeAgo } from '@/components/vip/ui'
 import { MarkAllRead } from '@/components/vip/mark-all-read'
+import { SystemNotification } from '@/components/vip/system-notification'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -58,6 +59,17 @@ export default async function NotificationsPage() {
       ) : (
         <ul className="vip-surface divide-y divide-white/[0.06]">
           {items.map((n) => {
+            // System notifications (events, rewards, Academy, account…) carry their own text.
+            if (n.title) {
+              return (
+                <li key={n.id}>
+                  <SystemNotification
+                    n={{ id: n.id, type: n.type, title: n.title, body: n.body, href: n.href, readAt: n.readAt?.toISOString() ?? null }}
+                    ago={timeAgo(n.createdAt)}
+                  />
+                </li>
+              )
+            }
             const kind = TEXT[n.type as keyof typeof TEXT] ?? TEXT.COMMENT
             const actor = n.actorId ? actors.get(n.actorId) : null
             const href = hrefFor(n)

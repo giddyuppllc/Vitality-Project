@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, Lock, PlayCircle, Repeat, Users, Video } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, Lock, PlayCircle, Repeat, Users } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { EVENT_KIND_LABEL, listEventsBetween, listPastRecordings, listUpcomingEvents, type EventView } from '@/lib/vip/classroom'
 import { getVipSetting } from '@/lib/vip/settings'
@@ -7,6 +7,7 @@ import { zonedParts, zonedTimeToUtc } from '@/lib/vip/time'
 import { EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
 import { Pill } from '@/components/vip/academy-ui'
 import { RsvpButton } from '@/components/vip/rsvp-button'
+import { JoinNow } from '@/components/vip/join-now'
 import { LocalDateBadge, LocalTime } from '@/components/vip/local-time'
 import { VIP_COPY } from '@/lib/vip/copy'
 import { cn } from '@/lib/utils'
@@ -57,11 +58,8 @@ function EventCard({ e, highlight }: { e: EventView; highlight?: boolean }) {
                 initialPosition={e.waitlistPosition}
                 capacity={e.capacity}
               />
-              {e.joinUrl && (
-                <a href={`/api/vip/events/${e.id}/join`} target="_blank" rel="noopener noreferrer" className="vip-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 px-3.5 text-sm font-medium hover:bg-white/[0.06]">
-                  <Video className="h-4 w-4" aria-hidden="true" /> Join link
-                </a>
-              )}
+              {/* Join: "Join link" as before; RSVP'd members get "Join now" from 15 min before the start. */}
+              <JoinNow eventId={e.id} startsAt={e.startsAt} endsAt={e.endsAt} going={e.going} hasLink={!!e.joinUrl} />
               <a href={`/api/vip/events/${e.id}/ics`} className="vip-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-white/75 hover:bg-white/[0.06] hover:text-white" download>
                 <CalendarPlus className="h-4 w-4" aria-hidden="true" /> Add to calendar
               </a>

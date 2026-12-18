@@ -81,6 +81,7 @@ import * as adminFitPrograms from '@/app/api/admin/vip/fitness/programs/route'
 import * as adminFitChallenges from '@/app/api/admin/vip/fitness/challenges/route'
 import * as adminFitArticles from '@/app/api/admin/vip/fitness/articles/route'
 import * as adminFitSettings from '@/app/api/admin/vip/fitness/settings/route'
+import * as adminNotifications from '@/app/api/admin/vip/notifications/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -209,6 +210,8 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'POST fitness articles', run: () => h(adminFitArticles.POST)(req('/api/admin/vip/fitness/articles', { body: { op: 'article.delete', id: 'x' } }), ctx({})) },
   { name: 'GET fitness settings', run: () => h(adminFitSettings.GET)(req('/api/admin/vip/fitness/settings'), ctx({})) },
   { name: 'PUT fitness settings', run: () => h(adminFitSettings.PUT)(req('/api/admin/vip/fitness/settings', { method: 'PUT', body: {} }), ctx({})) },
+  { name: 'GET notifications', run: () => h(adminNotifications.GET)(req('/api/admin/vip/notifications'), ctx({})) },
+  { name: 'PUT notifications', run: () => h(adminNotifications.PUT)(req('/api/admin/vip/notifications', { method: 'PUT', body: { changes: [{ key: 'event.announced', channel: 'email', on: true }] } }), ctx({})) },
 ]
 
 let users: Record<string, { id: string; email: string; role: string }>
