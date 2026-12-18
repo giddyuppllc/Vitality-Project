@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { publicProductProps } from '@/lib/public-product'
 import { ProductCard } from '@/components/store/product-card'
 import { SearchBar } from '@/components/store/search-bar'
 import { CARD_SELECT, type CardProductRow } from '@/lib/catalog'
@@ -62,7 +63,7 @@ export default async function SearchPage({ searchParams }: Props) {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {products.map((p) => (
-            <ProductCard key={p.id} product={p} />
+            <ProductCard key={p.id} product={publicProductProps(p)} />
           ))}
         </div>
       )}
