@@ -395,9 +395,14 @@ describe('challenges', () => {
   })
 
   it('coach-scored challenges, tier gating and unpublished challenges', async () => {
-    const d = today()
+    // A window that is "now" in every member time zone: a one-day challenge
+    // dated New York's today reads as ended for a UTC member between UTC
+    // midnight and New York midnight (the product is right; the test wasn't).
+    const near = (days: number) => localDate(new Date(Date.now() + days * 86_400_000), 'America/New_York')
+    const d = near(-1)
+    const dEnd = near(1)
     const cid = await adminPost(adminChallenges.POST, '/api/admin/vip/fitness/challenges', {
-      op: 'challenge.upsert', title: `ZZ Coach ${Date.now()}`, metric: 'CUSTOM_POINTS', target: 10, startDate: d, endDate: d, minTier: 'PLUS', pointsReward: 50, published: true,
+      op: 'challenge.upsert', title: `ZZ Coach ${Date.now()}`, metric: 'CUSTOM_POINTS', target: 10, startDate: d, endDate: dEnd, minTier: 'PLUS', pointsReward: 50, published: true,
     })
     setSession(club)
     expect((await call(challengeApi.POST, req(`/api/vip/fitness/challenges/${cid}`, { body: { action: 'join' } }), { id: cid })).status).toBe(403)
@@ -408,10 +413,10 @@ describe('challenges', () => {
     expect(scored.body.completed).toBe(1)
     expect(await prisma.loyaltyTransaction.count({ where: { idempotencyKey: `challenge:${premium.id}:${cid}` } })).toBe(1)
     // The metric can't change once members have joined.
-    expect((await call(adminChallenges.POST, req('/api/admin/vip/fitness/challenges', { body: { op: 'challenge.upsert', id: cid, title: 'x', metric: 'STEPS', target: 1, startDate: d, endDate: d, minTier: 'PLUS', pointsReward: 0, published: true } }))).status).toBe(409)
+    expect((await call(adminChallenges.POST, req('/api/admin/vip/fitness/challenges', { body: { op: 'challenge.upsert', id: cid, title: 'x', metric: 'STEPS', target: 1, startDate: d, endDate: dEnd, minTier: 'PLUS', pointsReward: 0, published: true } }))).status).toBe(409)
 
     const draft = await adminPost(adminChallenges.POST, '/api/admin/vip/fitness/challenges', {
-      op: 'challenge.upsert', title: `ZZ Draft ${Date.now()}`, metric: 'WORKOUTS', target: 1, startDate: d, endDate: d, minTier: 'CLUB', pointsReward: 0, published: false,
+      op: 'challenge.upsert', title: `ZZ Draft ${Date.now()}`, metric: 'WORKOUTS', target: 1, startDate: d, endDate: dEnd, minTier: 'CLUB', pointsReward: 0, published: false,
     })
     setSession(club)
     expect((await call(challengeApi.POST, req(`/api/vip/fitness/challenges/${draft}`, { body: { action: 'join' } }), { id: draft })).status).toBe(404)
