@@ -2331,3 +2331,343 @@ Your orders: ${APP_URL}/wholesale/portal/orders
     text,
   }
 }
+
+// ══════════════════════════════════════════════════════════════════════════
+// Store notifications (lib/notify) — added 2026-12. Same shell and voice as
+// the templates above. Customer-facing copy: research-use-only, no dosing,
+// no medical claims, never a supplier or lab name.
+// ══════════════════════════════════════════════════════════════════════════
+
+const SUPPORT_EMAIL = 'vital@vitalityproject.global'
+
+function supportLine(): string {
+  return p(
+    `Questions? Reply to this email or write to <a href="mailto:${SUPPORT_EMAIL}" style="color:#8193f8;">${SUPPORT_EMAIL}</a>.`,
+  )
+}
+
+function marketingFooterLine(): string {
+  return `<p style="margin:18px 0 0 0;font-size:12px;color:#9ca3af;">You can turn these emails off any time in <a href="${APP_URL}/account/notifications" style="color:#8193f8;text-decoration:underline;">your notification settings</a>.</p>`
+}
+
+/** Account: password changed (security notice). */
+export function passwordChanged(args: { name: string; changedAt: Date; via: 'settings' | 'reset' }) {
+  const when = args.changedAt.toUTCString()
+  const body = `
+    ${h1('Your password was changed')}
+    ${p(`Hi ${escapeHtml(args.name)}, the password on your Vitality Project account was changed on <strong style="color:#ffffff;">${escapeHtml(when)}</strong>${args.via === 'reset' ? ' using a reset link' : ' from your account settings'}.`)}
+    ${p(`If this was you, there is nothing else to do.`)}
+    ${p(`<strong style="color:#ffffff;">If it wasn't you</strong>, reset your password now and reply to this email so we can secure your account.`)}
+    ${button('Reset password', `${APP_URL}/auth/reset-password`)}
+    ${supportLine()}
+  `
+  const text = `Your password was changed
+
+Hi ${args.name}, the password on your Vitality Project account was changed on ${when}.
+
+If this was you, there is nothing else to do. If it wasn't, reset your password now (${APP_URL}/auth/reset-password) and reply to this email.
+
+— The Vitality Project
+`
+  return { subject: 'Your Vitality Project password was changed', html: wrap(body, { preheader: 'A security notice about your account.' }), text }
+}
+
+/** Account: sign-in email changed — sent to the OLD address. */
+export function emailChanged(args: { name: string; oldEmail: string; newEmail: string }) {
+  const body = `
+    ${h1('Your sign-in email was changed')}
+    ${p(`Hi ${escapeHtml(args.name)}, the sign-in email on your Vitality Project account was changed from <strong style="color:#ffffff;">${escapeHtml(args.oldEmail)}</strong> to <strong style="color:#ffffff;">${escapeHtml(args.newEmail)}</strong>.`)}
+    ${p(`Order and account emails now go to the new address.`)}
+    ${p(`<strong style="color:#ffffff;">If you didn't make this change</strong>, reply to this email right away and we will lock the account and help you get it back.`)}
+    ${supportLine()}
+  `
+  const text = `Your sign-in email was changed
+
+Hi ${args.name}, the sign-in email on your Vitality Project account was changed from ${args.oldEmail} to ${args.newEmail}.
+
+If you didn't make this change, reply to this email right away.
+
+— The Vitality Project
+`
+  return { subject: 'Your Vitality Project sign-in email was changed', html: wrap(body, { preheader: 'A security notice about your account.' }), text }
+}
+
+/** Order auto-cancelled because the Zelle payment never arrived. */
+export function orderExpired(args: { orderNumber: string; customerName: string; days: number; creditReturnedCents: number }) {
+  const credit =
+    args.creditReturnedCents > 0
+      ? p(`The <strong style="color:#ffffff;">${formatMoney(args.creditReturnedCents)}</strong> of store credit you applied has been returned to your account.`)
+      : ''
+  const body = `
+    ${h1(`Order #${escapeHtml(args.orderNumber)} was cancelled`)}
+    ${p(`Hi ${escapeHtml(args.customerName)}, we didn't receive payment for order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> within ${args.days} days, so it has been cancelled and the items released.`)}
+    ${credit}
+    ${p(`Still want it? Place a new order any time — and if you already sent the payment, reply to this email with the Zelle confirmation and we'll sort it out right away.`)}
+    ${button('Shop again', `${APP_URL}/products`)}
+    ${supportLine()}
+  `
+  const text = `Order #${args.orderNumber} was cancelled
+
+Hi ${args.customerName}, we didn't receive payment for order #${args.orderNumber} within ${args.days} days, so it has been cancelled.
+${args.creditReturnedCents > 0 ? `\nThe ${formatMoney(args.creditReturnedCents)} of store credit you applied has been returned to your account.\n` : ''}
+If you already sent the payment, reply with the Zelle confirmation and we'll sort it out.
+
+— The Vitality Project
+`
+  return { subject: `Order #${args.orderNumber} was cancelled — payment not received`, html: wrap(body, { preheader: `Order #${args.orderNumber} was cancelled.` }), text }
+}
+
+/** Paid order moved to processing (off by default). */
+export function orderProcessing(args: { orderNumber: string; customerName: string }) {
+  const body = `
+    ${h1(`We're preparing your order`)}
+    ${p(`Hi ${escapeHtml(args.customerName)}, order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> is being packed. We'll email tracking as soon as it ships.`)}
+    ${button('View order', `${APP_URL}/account/orders`)}
+    ${supportLine()}
+  `
+  const text = `We're preparing your order
+
+Hi ${args.customerName}, order #${args.orderNumber} is being packed. We'll email tracking as soon as it ships.
+
+— The Vitality Project
+`
+  return { subject: `We’re preparing order #${args.orderNumber}`, html: wrap(body, { preheader: `Order #${args.orderNumber} is being packed.` }), text }
+}
+
+/** Order cancelled by the store. */
+export function orderCancelled(args: { orderNumber: string; customerName: string; wasPaid: boolean; creditReturnedCents: number }) {
+  const money = args.wasPaid
+    ? p(`If a payment was made, any refund is handled separately and you'll get a refund confirmation by email.`)
+    : ''
+  const credit =
+    args.creditReturnedCents > 0
+      ? p(`The <strong style="color:#ffffff;">${formatMoney(args.creditReturnedCents)}</strong> of store credit applied to this order has been returned to your account.`)
+      : ''
+  const body = `
+    ${h1(`Order #${escapeHtml(args.orderNumber)} has been cancelled`)}
+    ${p(`Hi ${escapeHtml(args.customerName)}, order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> has been cancelled.`)}
+    ${credit}
+    ${money}
+    ${p(`If you didn't expect this, reply to this email and we'll look into it.`)}
+    ${button('View your orders', `${APP_URL}/account/orders`)}
+  `
+  const text = `Order #${args.orderNumber} has been cancelled
+
+Hi ${args.customerName}, order #${args.orderNumber} has been cancelled.
+${args.creditReturnedCents > 0 ? `The ${formatMoney(args.creditReturnedCents)} of store credit has been returned to your account.\n` : ''}${args.wasPaid ? 'If a payment was made, any refund is handled separately and confirmed by email.\n' : ''}
+If you didn't expect this, reply to this email.
+
+— The Vitality Project
+`
+  return { subject: `Order #${args.orderNumber} has been cancelled`, html: wrap(body, { preheader: `Order #${args.orderNumber} was cancelled.` }), text }
+}
+
+/** Marketing: a wishlisted product is available again. */
+export function backInStock(args: { name: string; productName: string; productUrl: string }) {
+  const body = `
+    ${h1(`${escapeHtml(args.productName)} is back in stock`)}
+    ${p(`Hi ${escapeHtml(args.name)}, an item on your wishlist is available again.`)}
+    ${button('View product', args.productUrl)}
+    ${p(`Stock on research compounds moves quickly — we can't hold items.`)}
+    ${marketingFooterLine()}
+  `
+  const text = `${args.productName} is back in stock
+
+Hi ${args.name}, an item on your wishlist is available again: ${args.productUrl}
+
+Turn these emails off: ${APP_URL}/account/notifications
+
+— The Vitality Project
+`
+  return { subject: `${args.productName} is back in stock`, html: wrap(body, { preheader: 'An item on your wishlist is available again.', includeMarketingFooter: true }), text }
+}
+
+/** Marketing: ask for a review after delivery. */
+export function reviewRequest(args: { name: string; orderNumber: string; products: Array<{ name: string; url: string }> }) {
+  const list = args.products
+    .slice(0, 5)
+    .map((pr) => `<li style="margin:0 0 6px 0;"><a href="${pr.url}#reviews" style="color:#8193f8;">${escapeHtml(pr.name)}</a></li>`)
+    .join('')
+  const body = `
+    ${h1('How did your order go?')}
+    ${p(`Hi ${escapeHtml(args.name)}, your order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> should have arrived. A short review of the product quality, packaging and delivery helps other researchers choose.`)}
+    <ul style="margin:0 0 14px 18px;padding:0;color:#d1d5db;font-size:15px;line-height:1.6;">${list}</ul>
+    ${button('Leave a review', args.products[0]?.url ? `${args.products[0].url}#reviews` : `${APP_URL}/account/orders`)}
+    ${p(`Something not right? Reply to this email and we'll make it right.`)}
+    ${marketingFooterLine()}
+  `
+  const text = `How did your order go?
+
+Hi ${args.name}, your order #${args.orderNumber} should have arrived. A short review helps other researchers choose:
+${args.products.slice(0, 5).map((pr) => `  ${pr.name}: ${pr.url}#reviews`).join('\n')}
+
+Turn these emails off: ${APP_URL}/account/notifications
+
+— The Vitality Project
+`
+  return { subject: `How did order #${args.orderNumber} go?`, html: wrap(body, { preheader: 'A quick review helps other researchers.', includeMarketingFooter: true }), text }
+}
+
+/** Membership: an active member's plan switched after paying the new invoice. */
+export function membershipTierChanged(args: { name: string; fromPlan: string; toPlan: string; peptideCredits: number }) {
+  const credits =
+    args.peptideCredits > 0
+      ? p(`This cycle includes <strong style="color:#ffffff;">${args.peptideCredits} free peptide credit${args.peptideCredits === 1 ? '' : 's'}</strong>.`)
+      : ''
+  const body = `
+    ${h1(`You're now on ${escapeHtml(args.toPlan)}`)}
+    ${p(`Hi ${escapeHtml(args.name)}, your payment came through and your membership has moved from ${escapeHtml(args.fromPlan)} to <strong style="color:#ffffff;">${escapeHtml(args.toPlan)}</strong>. The new benefits apply from today.`)}
+    ${credits}
+    ${button('View membership', `${APP_URL}/account/membership`)}
+    ${supportLine()}
+  `
+  const text = `You're now on ${args.toPlan}
+
+Hi ${args.name}, your membership has moved from ${args.fromPlan} to ${args.toPlan}. The new benefits apply from today.
+${args.peptideCredits > 0 ? `This cycle includes ${args.peptideCredits} free peptide credit${args.peptideCredits === 1 ? '' : 's'}.\n` : ''}
+${APP_URL}/account/membership
+
+— The Vitality Project
+`
+  return { subject: `You’re now on ${args.toPlan}`, html: wrap(body, { preheader: 'Your plan change is live.' }), text }
+}
+
+/** Wholesale: acknowledgement to the business that asked. */
+export function wholesaleInquiryReceived(args: { contactName: string; businessName: string }) {
+  const body = `
+    ${h1('We received your wholesale inquiry')}
+    ${p(`Hi ${escapeHtml(args.contactName)}, thank you for your interest in a wholesale account for <strong style="color:#ffffff;">${escapeHtml(args.businessName)}</strong>.`)}
+    ${p(`Our team reviews every inquiry by hand, usually within one to two business days. Once approved you'll get an email with a link to the wholesale portal and price list.`)}
+    ${p(`All products are sold for research use only.`)}
+    ${supportLine()}
+  `
+  const text = `We received your wholesale inquiry
+
+Hi ${args.contactName}, thank you for your interest in a wholesale account for ${args.businessName}.
+
+We review every inquiry by hand, usually within one to two business days. Once approved you'll get an email with a link to the wholesale portal.
+
+— The Vitality Project
+`
+  return { subject: 'We received your wholesale inquiry', html: wrap(body, { preheader: 'We review every inquiry by hand.' }), text }
+}
+
+/** Wholesale: inquiry declined. */
+export function wholesaleDeclined(args: { contactName: string; businessName: string }) {
+  const body = `
+    ${h1('About your wholesale inquiry')}
+    ${p(`Hi ${escapeHtml(args.contactName)}, thank you for your interest in a wholesale account for <strong style="color:#ffffff;">${escapeHtml(args.businessName)}</strong>. We aren't able to open an account for you at this time.`)}
+    ${p(`You are welcome to keep ordering from the store, and if your circumstances change, reply to this email and we'll take another look.`)}
+    ${button('Visit the store', `${APP_URL}/products`)}
+    ${supportLine()}
+  `
+  const text = `About your wholesale inquiry
+
+Hi ${args.contactName}, thank you for your interest in a wholesale account for ${args.businessName}. We aren't able to open an account for you at this time.
+
+If your circumstances change, reply to this email and we'll take another look.
+
+— The Vitality Project
+`
+  return { subject: 'Your Vitality Project wholesale inquiry', html: wrap(body, { preheader: 'An update on your wholesale inquiry.' }), text }
+}
+
+/** Wholesale: account put on hold. */
+export function wholesaleSuspended(args: { contactName: string; businessName: string }) {
+  const body = `
+    ${h1('Your wholesale account is on hold')}
+    ${p(`Hi ${escapeHtml(args.contactName)}, the wholesale account for <strong style="color:#ffffff;">${escapeHtml(args.businessName)}</strong> has been placed on hold, so new wholesale orders can't be placed for now. Orders already placed are not affected.`)}
+    ${p(`Reply to this email and our team will explain and help you get it reopened.`)}
+    ${supportLine()}
+  `
+  const text = `Your wholesale account is on hold
+
+Hi ${args.contactName}, the wholesale account for ${args.businessName} has been placed on hold, so new wholesale orders can't be placed for now. Orders already placed are not affected.
+
+Reply to this email and our team will help.
+
+— The Vitality Project
+`
+  return { subject: 'Your Vitality Project wholesale account is on hold', html: wrap(body, { preheader: 'An update on your wholesale account.' }), text }
+}
+
+/** Affiliates: application declined. */
+export function affiliateDeclined(args: { name: string }) {
+  const body = `
+    ${h1('About your affiliate application')}
+    ${p(`Hi ${escapeHtml(args.name)}, thank you for applying to The Vitality Project affiliate programme. We aren't able to approve your application at this time.`)}
+    ${p(`If you'd like us to reconsider — for example your audience or channels have changed — just reply to this email.`)}
+    ${supportLine()}
+  `
+  const text = `About your affiliate application
+
+Hi ${args.name}, thank you for applying to The Vitality Project affiliate programme. We aren't able to approve your application at this time.
+
+If you'd like us to reconsider, reply to this email.
+
+— The Vitality Project
+`
+  return { subject: 'Your Vitality Project affiliate application', html: wrap(body, { preheader: 'An update on your affiliate application.' }), text }
+}
+
+/** Affiliates: a payout has been sent. */
+export function affiliatePayoutSent(args: { name: string; amountCents: number; method: string; reference?: string | null; commissions: number }) {
+  const methods: Record<string, string> = { paypal: 'PayPal', wire: 'Bank transfer', check: 'Check', manual: 'Manual payment' }
+  const method = methods[args.method] ?? args.method
+  const body = `
+    ${h1(`Your payout of ${formatMoney(args.amountCents)} is on its way`)}
+    ${p(`Hi ${escapeHtml(args.name)}, we've sent your affiliate payout covering ${args.commissions} commission${args.commissions === 1 ? '' : 's'}.`)}
+    ${box(detailRows([
+      ['Amount', formatMoney(args.amountCents)],
+      ['Method', method],
+      ['Reference', args.reference ?? null],
+    ]))}
+    ${button('View your affiliate dashboard', `${APP_URL}/account/affiliate`)}
+    ${supportLine()}
+  `
+  const text = `Your payout of ${formatMoney(args.amountCents)} is on its way
+
+Hi ${args.name}, we've sent your affiliate payout covering ${args.commissions} commission${args.commissions === 1 ? '' : 's'}.
+Amount: ${formatMoney(args.amountCents)}
+Method: ${method}${args.reference ? `\nReference: ${args.reference}` : ''}
+
+${APP_URL}/account/affiliate
+
+— The Vitality Project
+`
+  return { subject: `Your affiliate payout of ${formatMoney(args.amountCents)} is on its way`, html: wrap(body, { preheader: 'Your affiliate payout has been sent.' }), text }
+}
+
+/**
+ * Generic owner alert (admin-only email): a heading, a sentence, a table of
+ * facts and a button into the admin. Never sent to customers.
+ */
+export function adminAlertEmail(args: {
+  subject: string
+  heading: string
+  intro: string
+  rows?: Array<[string, string | null | undefined]>
+  linkPath: string
+  linkLabel?: string
+}) {
+  const url = `${APP_URL}${args.linkPath}`
+  const body = `
+    ${h1(args.heading)}
+    ${p(escapeHtml(args.intro))}
+    ${args.rows && args.rows.length ? box(detailRows(args.rows)) : ''}
+    ${button(args.linkLabel ?? 'Open in admin', url)}
+  `
+  const text = `${args.heading}
+
+${args.intro}
+${(args.rows ?? [])
+  .filter(([, v]) => v)
+  .map(([k, v]) => `${k}: ${v}`)
+  .join('\n')}
+
+${url}
+
+— The Vitality Project (Admin)
+`
+  return { subject: args.subject, html: wrap(body, { preheader: args.intro.slice(0, 120) }), text }
+}

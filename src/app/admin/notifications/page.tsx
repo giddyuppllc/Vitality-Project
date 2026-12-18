@@ -13,6 +13,17 @@ import {
   LifeBuoy,
   RefreshCw,
   Settings as SettingsIcon,
+  Banknote,
+  Clock,
+  XCircle,
+  PackageX,
+  Store,
+  Link2,
+  Users,
+  Star,
+  Crown,
+  MailWarning,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { NotificationType } from '@prisma/client'
 import { MarkAllReadButton, MarkOneReadLink } from './client-controls'
@@ -34,6 +45,16 @@ const TYPE_META: Record<
   FULFILLMENT_DELAYED: { label: 'Fulfillment Delayed', icon: Package, tone: 'danger' },
   SUPPORT_TICKET_NEW: { label: 'Support Ticket', icon: LifeBuoy, tone: 'info' },
   SYSTEM: { label: 'System', icon: SettingsIcon, tone: 'default' },
+  PAYMENT_RECEIVED: { label: 'Payment Received', icon: Banknote, tone: 'success' },
+  ORDER_STUCK: { label: 'Order Stuck', icon: Clock, tone: 'danger' },
+  ORDER_CANCELLED: { label: 'Order Cancelled', icon: XCircle, tone: 'warning' },
+  OUT_OF_STOCK: { label: 'Sold Out', icon: PackageX, tone: 'danger' },
+  WHOLESALE: { label: 'Wholesale', icon: Store, tone: 'info' },
+  PAYLINK_REQUESTED: { label: 'Pay Link', icon: Link2, tone: 'warning' },
+  AFFILIATE: { label: 'Affiliate', icon: Users, tone: 'info' },
+  REVIEW_NEW: { label: 'Review', icon: Star, tone: 'info' },
+  MEMBERSHIP: { label: 'Membership', icon: Crown, tone: 'info' },
+  EMAIL_FAILED: { label: 'Email Failed', icon: MailWarning, tone: 'danger' },
 }
 
 export default async function AdminNotificationsPage({ searchParams }: PageProps) {
@@ -81,7 +102,15 @@ export default async function AdminNotificationsPage({ searchParams }: PageProps
             {unreadCount} unread · {notifications.length} shown
           </p>
         </div>
-        {unreadCount > 0 && <MarkAllReadButton />}
+        <div className="flex items-center gap-2">
+          <a
+            href="/admin/notifications/settings"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm border bg-dark-700 border-white/10 text-white/70 hover:text-white"
+          >
+            <SlidersHorizontal className="w-4 h-4" /> Email &amp; alert settings
+          </a>
+          {unreadCount > 0 && <MarkAllReadButton />}
+        </div>
       </div>
 
       {/* Filter row: unread/all + type chips */}
