@@ -113,7 +113,7 @@ export function AddToCartButton({ product }: Props) {
                   aria-pressed={v.id === variantId}
                   className={`rounded-lg border px-3 py-2.5 text-left text-sm transition-all duration-200 active:scale-[0.98] ${
                     v.id === variantId
-                      ? 'border-brand bg-brand/10 text-white shadow-[0_0_18px_-6px_rgba(99,102,241,0.9)]'
+                      ? 'border-brand-400 bg-brand-500/15 text-white shadow-[0_0_18px_-6px_rgba(99,102,241,0.9)]'
                       : 'border-white/10 bg-white/[0.02] text-white/70 hover:border-white/25 hover:text-white hover:-translate-y-px'
                   }`}
                   data-testid={`variant-${v.id}`}
