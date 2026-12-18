@@ -1641,8 +1641,11 @@ export function zellePaymentConfirmed(args: {
   orderNumber: string
   customerName: string
   total: number
+  /** Wholesale orders are invoiced (Zelle or pay link, plus shipping/tax). */
+  wholesale?: boolean
 }) {
   const { orderNumber, customerName, total } = args
+  if (args.wholesale) return wholesalePaymentConfirmed({ orderNumber, customerName })
 
   const body = `
     ${h1(`Payment received — fulfilling now`)}
@@ -1995,6 +1998,336 @@ Your membership has not been cancelled and nothing has been lost — your tier a
   return {
     subject,
     html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`,
+    text,
+  }
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Wholesale (/wholesale, /wholesale/portal, /admin/wholesale)
+// Never name a manufacturer or supplier; research-use-only; no dosing.
+// ──────────────────────────────────────────────────────────────────────────
+
+export type WholesaleAddressShape = ShippingAddressShape
+
+function wholesaleItemsTable(items: OrderItemLine[], subtotal: number): string {
+  const rows = items
+    .map(
+      (it) => `<tr>
+        <td style="padding:8px 0;color:#e5e7eb;font-size:14px;">${escapeHtml(it.name)} <span style="color:#6b7280;">× ${it.quantity} @ ${formatMoney(it.price)}</span></td>
+        <td align="right" style="padding:8px 0;color:#ffffff;font-size:14px;">${formatMoney(it.total ?? it.price * it.quantity)}</td>
+      </tr>`,
+    )
+    .join('')
+  return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;">
+      ${rows}
+      <tr><td colspan="2" style="padding:10px 0 0 0;"><div style="height:1px;background:rgba(255,255,255,0.08);"></div></td></tr>
+      <tr>
+        <td style="padding:8px 0;color:#ffffff;font-size:15px;font-weight:700;">Products total</td>
+        <td align="right" style="padding:8px 0;color:#ffffff;font-size:15px;font-weight:700;">${formatMoney(subtotal)}</td>
+      </tr>
+      <tr><td colspan="2" style="padding:0;color:#9ca3af;font-size:12px;">Shipping and any tax are added to your invoice.</td></tr>
+    </table>`
+}
+
+function wholesaleItemsText(items: OrderItemLine[], subtotal: number): string {
+  return `${items
+    .map((it) => `  ${it.name} x${it.quantity} @ ${formatMoney(it.price)} — ${formatMoney(it.total ?? it.price * it.quantity)}`)
+    .join('\n')}
+
+Products total: ${formatMoney(subtotal)}
+Shipping and any tax are added to your invoice.`
+}
+
+function addressLines(a: WholesaleAddressShape): string[] {
+  return [a.name, a.line1, a.line2 || null, `${a.city}, ${a.state} ${a.zip}`, a.country || 'US'].filter(
+    (x): x is string => !!x,
+  )
+}
+
+function detailRows(rows: Array<[string, string | null | undefined]>): string {
+  return `<table width="100%" cellpadding="0" cellspacing="0" border="0">${rows
+    .filter(([, v]) => v)
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:4px 12px 4px 0;color:#9ca3af;font-size:13px;vertical-align:top;white-space:nowrap;">${escapeHtml(k)}</td><td align="right" style="padding:4px 0;color:#e5e7eb;font-size:13px;">${escapeHtml(String(v))}</td></tr>`,
+    )
+    .join('')}</table>`
+}
+
+/** To the store admin: a business asked about wholesale. */
+export function wholesaleInquiryAdminAlert(args: {
+  accountId: string
+  businessName: string
+  contactName: string
+  email: string
+  phone?: string | null
+  website?: string | null
+  businessType?: string | null
+  shippingState?: string | null
+  expectedVolume?: string | null
+  message?: string | null
+  reapplied?: boolean
+}) {
+  const link = `${APP_URL}/admin/wholesale/${args.accountId}`
+  const rows: Array<[string, string | null | undefined]> = [
+    ['Business', args.businessName],
+    ['Contact', args.contactName],
+    ['Email', args.email],
+    ['Phone', args.phone],
+    ['Website', args.website],
+    ['Type', args.businessType],
+    ['State', args.shippingState],
+    ['Expected volume', args.expectedVolume],
+  ]
+  const body = `
+    ${h1(args.reapplied ? 'Wholesale inquiry updated' : 'New wholesale inquiry')}
+    ${p(`${escapeHtml(args.businessName)} ${args.reapplied ? 'sent an updated wholesale inquiry' : 'asked about buying wholesale'}. Review it and approve or reject it in admin.`)}
+    ${box(detailRows(rows))}
+    ${args.message ? box(`<div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px;">Message</div><div style="font-size:14px;color:#e5e7eb;white-space:pre-wrap;">${escapeHtml(args.message)}</div>`) : ''}
+    ${button('Review inquiry', link)}
+  `
+  const text = `${args.reapplied ? 'Wholesale inquiry updated' : 'New wholesale inquiry'}
+
+${rows
+  .filter(([, v]) => v)
+  .map(([k, v]) => `${k}: ${v}`)
+  .join('\n')}
+${args.message ? `\nMessage:\n${args.message}\n` : ''}
+Review: ${link}
+
+— The Vitality Project (Admin)
+`
+  return {
+    subject: `[Wholesale] ${args.reapplied ? 'Updated inquiry' : 'New inquiry'} — ${args.businessName}`,
+    html: wrap(body, { preheader: `${args.businessName} asked about wholesale.` }),
+    text,
+  }
+}
+
+/** To the applicant: approved, with a set-password link when they have no password yet. */
+export function wholesaleApproved(args: {
+  contactName: string
+  businessName: string
+  setPasswordUrl: string | null
+  minOrderCents: number
+}) {
+  const portalUrl = `${APP_URL}/wholesale/portal`
+  const cta = args.setPasswordUrl
+    ? `${p('Set a password to open your wholesale portal. The link works for 7 days.')}
+    ${button('Set your password', args.setPasswordUrl)}
+    ${p(`After that, sign in with this email address at <a href="${portalUrl}" style="color:#8193f8;">${escapeHtml(portalUrl)}</a>.`)}`
+    : `${p('Sign in with this email address and your existing password to open your wholesale portal.')}
+    ${button('Open the wholesale portal', portalUrl)}`
+  const body = `
+    ${h1(`Your wholesale account is approved`)}
+    ${p(`Hi ${escapeHtml(args.contactName)}, ${escapeHtml(args.businessName)} is approved to order wholesale from The Vitality Project.`)}
+    ${cta}
+    ${box(`
+      <div style="font-size:13px;color:#d1d5db;line-height:1.6;">
+        <strong style="color:#ffffff;">How ordering works</strong><br/>
+        Minimum order: ${formatMoney(args.minOrderCents)} in products.<br/>
+        Pay by Zelle, or ask us to send you a pay link.<br/>
+        Shipping and any tax are added to your invoice.
+      </div>
+    `)}
+    ${p('Questions? Reply to this email.')}
+  `
+  const text = `Your wholesale account is approved
+
+Hi ${args.contactName}, ${args.businessName} is approved to order wholesale from The Vitality Project.
+
+${
+  args.setPasswordUrl
+    ? `Set your password (link works for 7 days): ${args.setPasswordUrl}
+Then sign in with this email address at ${portalUrl}`
+    : `Sign in with this email address and your existing password: ${portalUrl}`
+}
+
+Minimum order: ${formatMoney(args.minOrderCents)} in products.
+Pay by Zelle, or ask us to send you a pay link.
+Shipping and any tax are added to your invoice.
+
+— The Vitality Project
+`
+  return {
+    subject: 'Your Vitality Project wholesale account is approved',
+    html: wrap(body, { preheader: `${args.businessName} can now order wholesale.` }),
+    text,
+  }
+}
+
+/** To the store admin: a wholesale order was placed. Pay-link orders say so up top. */
+export function wholesaleOrderAdminAlert(args: {
+  orderId: string
+  orderNumber: string
+  businessName: string
+  contactName: string
+  email: string
+  phone?: string | null
+  paymentMethod: 'zelle' | 'paylink'
+  subtotal: number
+  items: OrderItemLine[]
+  shippingAddress: WholesaleAddressShape
+  notes?: string | null
+}) {
+  const link = `${APP_URL}/admin/orders/${args.orderId}`
+  const paylink = args.paymentMethod === 'paylink'
+  const banner = paylink
+    ? `<div style="background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.55);border-radius:14px;padding:18px 20px;margin:0 0 18px;">
+        <div style="font-size:11px;color:#fcd34d;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:8px;">Action needed — send a pay link</div>
+        <div style="font-size:24px;font-weight:700;color:#ffffff;margin-bottom:6px;">${formatMoney(args.subtotal)} <span style="font-size:13px;font-weight:400;color:#d1d5db;">+ shipping and any tax</span></div>
+        <div style="font-size:14px;color:#e5e7eb;line-height:1.6;">
+          ${escapeHtml(args.contactName)} · ${escapeHtml(args.businessName)}<br/>
+          <a href="mailto:${escapeHtml(args.email)}" style="color:#8193f8;">${escapeHtml(args.email)}</a>${args.phone ? ` · ${escapeHtml(args.phone)}` : ''}
+        </div>
+      </div>`
+    : `<div style="background:rgba(98,112,242,0.10);border:1px solid rgba(98,112,242,0.45);border-radius:14px;padding:18px 20px;margin:0 0 18px;">
+        <div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:8px;">Paying by Zelle</div>
+        <div style="font-size:14px;color:#e5e7eb;line-height:1.6;">The buyer was shown the Zelle instructions with memo #${escapeHtml(args.orderNumber)}. Add shipping and any tax to their invoice, then mark the order paid when the funds arrive.</div>
+      </div>`
+  const body = `
+    ${h1(`Wholesale order #${escapeHtml(args.orderNumber)}`)}
+    ${banner}
+    ${box(detailRows([
+      ['Business', args.businessName],
+      ['Contact', args.contactName],
+      ['Email', args.email],
+      ['Phone', args.phone],
+      ['Payment', paylink ? 'Pay link requested' : 'Zelle'],
+    ]))}
+    ${wholesaleItemsTable(args.items, args.subtotal)}
+    <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Ship to</div>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.55;color:#d1d5db;">${addressLines(args.shippingAddress).map(escapeHtml).join('<br/>')}</p>
+    ${args.notes ? box(`<div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px;">Buyer notes</div><div style="font-size:14px;color:#e5e7eb;white-space:pre-wrap;">${escapeHtml(args.notes)}</div>`) : ''}
+    ${button('Open order in admin', link)}
+  `
+  const text = `${paylink ? `ACTION NEEDED — SEND A PAY LINK
+Amount: ${formatMoney(args.subtotal)} + shipping and any tax
+To: ${args.contactName} (${args.businessName}) — ${args.email}${args.phone ? ` — ${args.phone}` : ''}
+
+` : ''}Wholesale order #${args.orderNumber}
+Payment: ${paylink ? 'Pay link requested' : 'Zelle'}
+Business: ${args.businessName}
+Contact: ${args.contactName} — ${args.email}${args.phone ? ` — ${args.phone}` : ''}
+
+${wholesaleItemsText(args.items, args.subtotal)}
+
+Ship to:
+${addressLines(args.shippingAddress).join('\n')}
+${args.notes ? `\nBuyer notes:\n${args.notes}\n` : ''}
+Open: ${link}
+`
+  return {
+    subject: paylink
+      ? `[Wholesale] SEND PAY LINK — #${args.orderNumber} — ${formatMoney(args.subtotal)} — ${args.businessName}`
+      : `[Wholesale] New Zelle order #${args.orderNumber} — ${formatMoney(args.subtotal)} — ${args.businessName}`,
+    html: wrap(body, {
+      preheader: paylink
+        ? `Send ${args.contactName} a pay link for ${formatMoney(args.subtotal)} + shipping.`
+        : `${args.businessName} is paying ${formatMoney(args.subtotal)} by Zelle.`,
+    }),
+    text,
+  }
+}
+
+/** To the buyer: order summary, plus Zelle instructions or "we'll send a pay link". */
+export function wholesaleOrderReceived(args: {
+  orderNumber: string
+  contactName: string
+  businessName: string
+  paymentMethod: 'zelle' | 'paylink'
+  subtotal: number
+  items: OrderItemLine[]
+  shippingAddress: WholesaleAddressShape
+  zelle?: ZelleIdentity | null
+}) {
+  const paylink = args.paymentMethod === 'paylink'
+  const zelle = args.zelle
+  const payHtml = paylink
+    ? `<div style="background:rgba(98,112,242,0.10);border:1px solid rgba(98,112,242,0.45);border-radius:14px;padding:18px 20px;margin:14px 0 18px;">
+        <div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:8px;">Payment</div>
+        <div style="font-size:15px;color:#ffffff;line-height:1.6;">You'll receive a pay link by email for this order, with shipping and any tax added. We ship once it's paid.</div>
+      </div>`
+    : zelle?.primary
+      ? `<div style="background:linear-gradient(180deg,rgba(98,112,242,0.16),rgba(98,112,242,0.06));border:1px solid rgba(98,112,242,0.45);border-radius:14px;padding:20px;margin:14px 0 18px;">
+        ${zelle.displayName ? `<div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:6px;">Recipient name</div><div style="font-size:16px;font-weight:600;color:#ffffff;margin-bottom:14px;">${escapeHtml(zelle.displayName)}</div>` : ''}
+        <div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:10px;">Send Zelle to</div>
+        <div style="font-size:20px;font-weight:700;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;">${escapeHtml(zelle.primary)}</div>
+        ${zelle.altHandle ? `<div style="font-size:13px;color:#d1d5db;margin-top:6px;">or ${escapeHtml(zelle.altHandle)}</div>` : ''}
+        <div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin:18px 0 8px;">Memo / note (required)</div>
+        <div style="font-size:18px;font-weight:700;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">#${escapeHtml(args.orderNumber)}</div>
+        <div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin:18px 0 8px;">Products total</div>
+        <div style="font-size:24px;font-weight:700;color:#ffffff;">${formatMoney(args.subtotal)}</div>
+        <div style="font-size:13px;color:#d1d5db;margin-top:8px;">Shipping and any tax are added to your invoice — we'll email you the final amount to send.</div>
+      </div>`
+      : `<div style="background:rgba(98,112,242,0.10);border:1px solid rgba(98,112,242,0.45);border-radius:14px;padding:18px 20px;margin:14px 0 18px;">
+        <div style="font-size:15px;color:#ffffff;line-height:1.6;">We'll email you the Zelle details and your invoice total (with shipping and any tax) shortly.</div>
+      </div>`
+  const body = `
+    ${h1(`Wholesale order received`)}
+    ${p(`Hi ${escapeHtml(args.contactName)}, thank you — we have ${escapeHtml(args.businessName)}'s order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong>.`)}
+    ${payHtml}
+    ${wholesaleItemsTable(args.items, args.subtotal)}
+    ${divider()}
+    <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Shipping to</div>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.55;color:#d1d5db;">${addressLines(args.shippingAddress).map(escapeHtml).join('<br/>')}</p>
+    ${button('View your wholesale orders', `${APP_URL}/wholesale/portal/orders`)}
+    ${p('Questions? Reply to this email.')}
+  `
+  const payText = paylink
+    ? `Payment: you'll receive a pay link by email for this order, with shipping and any tax added. We ship once it's paid.`
+    : zelle?.primary
+      ? `Pay by Zelle:
+  Send Zelle to: ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''}${zelle.displayName ? `\n  Recipient:     ${zelle.displayName}` : ''}
+  Memo / note:   #${args.orderNumber}   (required)
+  Products total: ${formatMoney(args.subtotal)}
+Shipping and any tax are added to your invoice — we'll email you the final amount to send.`
+      : `We'll email you the Zelle details and your invoice total (with shipping and any tax) shortly.`
+  const text = `Wholesale order received — #${args.orderNumber}
+
+Hi ${args.contactName}, thank you — we have ${args.businessName}'s order #${args.orderNumber}.
+
+${payText}
+
+${wholesaleItemsText(args.items, args.subtotal)}
+
+Shipping to:
+${addressLines(args.shippingAddress).join('\n')}
+
+Your orders: ${APP_URL}/wholesale/portal/orders
+
+— The Vitality Project
+`
+  return {
+    subject: paylink
+      ? `Wholesale order #${args.orderNumber} received — your pay link is on its way`
+      : `Wholesale order #${args.orderNumber} received — Zelle payment details`,
+    html: wrap(body, { preheader: `Order #${args.orderNumber} — ${formatMoney(args.subtotal)} in products.` }),
+    text,
+  }
+}
+
+/** Payment confirmation for a wholesale order (the invoice may include shipping/tax). */
+function wholesalePaymentConfirmed(args: { orderNumber: string; customerName: string }) {
+  const body = `
+    ${h1(`Payment received — fulfilling now`)}
+    ${p(`Hi ${escapeHtml(args.customerName)}, we received your payment for wholesale order <strong style="color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">#${escapeHtml(args.orderNumber)}</strong>. It is moving into fulfillment now.`)}
+    ${p(`We'll email tracking as soon as it ships.`)}
+    ${button('View your wholesale orders', `${APP_URL}/wholesale/portal/orders`)}
+  `
+  const text = `Payment received — fulfilling now
+
+Hi ${args.customerName}, we received your payment for wholesale order #${args.orderNumber}. It is moving into fulfillment now.
+
+We'll email tracking as soon as it ships.
+
+Your orders: ${APP_URL}/wholesale/portal/orders
+
+— The Vitality Project
+`
+  return {
+    subject: `Payment received — wholesale order #${args.orderNumber} is being fulfilled`,
+    html: wrap(body, { preheader: `Wholesale order #${args.orderNumber} is moving.` }),
     text,
   }
 }

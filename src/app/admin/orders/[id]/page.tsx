@@ -301,7 +301,12 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
             <p className="font-medium">{order.user?.name ?? 'Guest'}</p>
             <p className="text-sm text-white/50">{order.email}</p>
             <div className="mt-3 text-xs text-white/30 space-y-1">
-              <p>Payment: <span className="text-white/50">{order.paymentMethod?.toUpperCase()}</span></p>
+              <p>Payment: <span className="text-white/50">{order.paymentMethod === 'paylink' ? 'PAY LINK (send one to the buyer)' : order.paymentMethod?.toUpperCase()}</span></p>
+              {order.salesChannel === 'WHOLESALE' && (
+                <p>
+                  Channel: <span className="text-brand-300">WHOLESALE</span> · shipping and any tax go on the invoice
+                </p>
+              )}
               <p>Placed: <span className="text-white/50">{formatDate(order.createdAt)}</span></p>
             </div>
             {order.affiliateCode && (

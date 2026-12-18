@@ -130,6 +130,12 @@ function LoginInner() {
               <p className="text-[11px] text-white/30 mt-2">
                 Earn commission on every sale through your location
               </p>
+              <Link
+                href="/wholesale"
+                className="inline-flex items-center gap-1.5 text-sm text-white/50 hover:text-white mt-4"
+              >
+                Buying for a business? Inquire about wholesale →
+              </Link>
             </div>
           </div>
         </div>

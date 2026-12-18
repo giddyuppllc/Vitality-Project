@@ -101,7 +101,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id: id },
         include: { items: true },
       })
-      if (order?.affiliateId) {
+      // Wholesale orders (invoiced at wholesale prices) never pay affiliate
+      // commission or earn loyalty points — same rule as mark-paid.
+      const isWholesale = order?.salesChannel === 'WHOLESALE'
+      if (order?.affiliateId && !isWholesale) {
         const affiliate = await prisma.affiliate.findUnique({ where: { id: order.affiliateId } })
         if (affiliate) {
           // Gross product value (subtotal), not post-discount total — see
@@ -171,7 +174,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       // same award mark-paid makes. Keyed `purchase:<orderId>`, so an order
       // paid through either path earns exactly once. Membership invoices
       // earn nothing (as in mark-paid).
-      if (order?.userId && !prev.notes?.startsWith('MEMBERSHIP:')) {
+      if (order?.userId && !isWholesale && !prev.notes?.startsWith('MEMBERSHIP:')) {
         await awardPointsForOrder({ userId: order.userId, orderId: order.id, orderTotal: order.total }).catch((err) =>
           console.error('[admin/orders] loyalty award failed:', err),
         )

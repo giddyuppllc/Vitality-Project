@@ -160,6 +160,7 @@ export async function POST(
       notes: true,
       userId: true,
       affiliateId: true,
+      salesChannel: true,
       items: { select: { name: true, sku: true, quantity: true, price: true, total: true, productId: true, variantId: true } },
       shippingAddress: {
         select: {
@@ -324,8 +325,10 @@ export async function POST(
     // Loyalty points — award after payment confirmation (not at placement)
     // so partial-pay or cancelled orders never earn points. Memberships
     // intentionally don't earn loyalty either (handled by the early return
-    // above).
-    if (order.userId) {
+    // above). Wholesale orders earn no points and pay no affiliate
+    // commission: they are invoiced at wholesale prices.
+    const isWholesale = order.salesChannel === 'WHOLESALE'
+    if (order.userId && !isWholesale) {
       try {
         await awardPointsForOrder({
           userId: order.userId,
@@ -337,7 +340,7 @@ export async function POST(
       }
     }
 
-    if (order.affiliateId) {
+    if (order.affiliateId && !isWholesale) {
       try {
         const aff = await prisma.affiliate.findUnique({
           where: { id: order.affiliateId },
@@ -404,6 +407,7 @@ export async function POST(
         orderNumber: order.orderNumber,
         customerName,
         total: order.total,
+        wholesale: order.salesChannel === 'WHOLESALE',
       })
       await sendEmail({
         to: order.email,
