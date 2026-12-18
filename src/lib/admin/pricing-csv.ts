@@ -1,14 +1,18 @@
 import type { PricingPatch, PricingRow } from './pricing-grid'
+import { kitFromVial, vialFromKit } from './markup'
 
 /**
  * The pricing sheet as CSV (dollars). Round-trips: export, edit in any
  * spreadsheet, import. Rows match on product link (slug) + size.
  * Import rule: a blank cell leaves the value alone; "-" clears it
  * (member / cost / market / wholesale only — the regular price can't be cleared).
+ * Cost: supplier_cost is per vial (stored); supplier_cost_kit is per kit of
+ * 10 vials (= vial × 10). On import a kit cost is used only when the vial
+ * cell is blank, and becomes kit ÷ 10.
  */
 export const PRICING_COLUMNS = [
   'product', 'product_link', 'size', 'sku', 'status',
-  'supplier_ref', 'supplier_cost', 'market_median', 'retail_price', 'member_price', 'wholesale_price',
+  'supplier_ref', 'supplier_cost', 'supplier_cost_kit', 'market_median', 'retail_price', 'member_price', 'wholesale_price',
 ] as const
 
 const dollars = (c: number | null) => (c == null ? '' : (c / 100).toFixed(2))
@@ -18,7 +22,7 @@ export function pricingCsv(rows: PricingRow[]): string {
   const lines = [PRICING_COLUMNS.join(',')]
   for (const r of rows) {
     lines.push(
-      [r.productName, r.slug, r.size ?? '', r.sku ?? '', r.status, r.supplierRef ?? '', dollars(r.supplierCost), dollars(r.marketMedian), dollars(r.price), dollars(r.memberPrice), dollars(r.wholesalePrice)]
+      [r.productName, r.slug, r.size ?? '', r.sku ?? '', r.status, r.supplierRef ?? '', dollars(r.supplierCost), dollars(r.supplierCost == null ? null : kitFromVial(r.supplierCost)), dollars(r.marketMedian), dollars(r.price), dollars(r.memberPrice), dollars(r.wholesalePrice)]
         .map((v) => esc(String(v)))
         .join(','),
     )
@@ -64,6 +68,13 @@ function money(raw: string | undefined, where: string): number | null | undefine
   return Math.round(n * 100)
 }
 
+/** The vial cell wins; a kit cell fills in only when the vial cell is blank. */
+function vialCost(vial: number | null | undefined, kit: number | null | undefined): number | null | undefined {
+  if (vial !== undefined) return vial
+  if (kit === undefined || kit === null) return kit
+  return vialFromKit(kit)
+}
+
 export interface ImportResult {
   patches: PricingPatch[]
   unmatched: string[]
@@ -98,7 +109,7 @@ export function csvToPatches(text: string, rows: PricingRow[]): ImportResult {
         variantId: row.variantId,
         price: price === undefined ? undefined : price,
         memberPrice: money(get('member_price'), where),
-        supplierCost: money(get('supplier_cost'), where),
+        supplierCost: vialCost(money(get('supplier_cost'), where), money(get('supplier_cost_kit'), where)),
         marketMedian: money(get('market_median'), where),
         wholesalePrice: money(get('wholesale_price'), where),
         supplierRef: ref === undefined || ref.trim() === '' ? undefined : ref.trim() === '-' ? null : ref.trim(),

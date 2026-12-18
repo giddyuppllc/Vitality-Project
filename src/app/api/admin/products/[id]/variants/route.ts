@@ -8,11 +8,12 @@ import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { recordPriceChanges, syncProductPrice } from '@/lib/product-price'
 
 const schema = z.object({
   name: z.string().min(1).max(200),
   sku: z.string().optional().nullable(),
-  price: z.number().int().min(0),
+  price: z.number().int().min(1, 'The price must be above $0'),
   inventory: z.number().int().min(0).default(0),
 })
 
@@ -33,7 +34,7 @@ export async function GET(
   const { id } = await params
   const variants = await prisma.productVariant.findMany({
     where: { productId: id },
-    orderBy: { name: 'asc' },
+    orderBy: [{ price: 'asc' }, { name: 'asc' }],
   })
   return NextResponse.json(variants)
 }
@@ -48,14 +49,20 @@ export async function POST(
   const { id } = await params
   try {
     const data = schema.parse(await req.json())
-    const variant = await prisma.productVariant.create({
-      data: {
-        productId: id,
-        name: data.name,
-        sku: data.sku || undefined,
-        price: data.price,
-        inventory: data.inventory,
-      },
+    const actor = { userId: session.user.id, userEmail: session.user.email }
+    const variant = await prisma.$transaction(async (tx) => {
+      const v = await tx.productVariant.create({
+        data: {
+          productId: id,
+          name: data.name,
+          sku: data.sku || undefined,
+          price: data.price,
+          inventory: data.inventory,
+        },
+      })
+      await recordPriceChanges(tx, [{ productId: id, variantId: v.id, field: 'price', from: null, to: v.price }], actor, 'admin/products size added')
+      await syncProductPrice(id, tx, actor)
+      return v
     })
     // Keep the derived product total in step — see src/lib/product-stock.ts
     await syncProductInventory(id)

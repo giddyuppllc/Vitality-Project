@@ -153,7 +153,7 @@ describe('variants are priced from the variant the customer chose', () => {
 
   it('a product sold in sizes is refused without a size, not sold at the product price', async () => {
     const m = await makeUser({ tag: 'mp-nosize' })
-    const a = await product(4500, { variants: { create: [{ name: 'ZZ 10mg', price: 7400, sku: `ZZ-S-${Date.now()}` }] } })
+    const a = await product(4500, { variants: { create: [{ name: 'ZZ 10mg', price: 7400, sku: `ZZ-S-${Date.now()}` }, { name: 'ZZ 20mg', price: 9900 }] } })
     setSession(m)
     const z = await zellePOST(zelleReq(m, [{ productId: a.id, quantity: 1 }]))
     expect(z.status).toBe(400)
@@ -161,6 +161,17 @@ describe('variants are priced from the variant the customer chose', () => {
     const c = await cardPOST(cardReq(m, [{ productId: a.id, quantity: 1 }]))
     expect(c.status).toBe(400)
     expect(await prisma.order.count({ where: { userId: m.id } })).toBe(0)
+  })
+
+  it('a line with no size on a product with ONE size buys that size, at the size price (never the product price)', async () => {
+    const m = await makeUser({ tag: 'mp-onesize' })
+    const a = await product(4500, { variants: { create: [{ name: 'ZZ 10mg', price: 7400 }] } })
+    setSession(m)
+    const z = await zellePOST(zelleReq(m, [{ productId: a.id, quantity: 1 }], { useStoreCredit: false }))
+    expect(z.status).toBe(200)
+    const item = await prisma.orderItem.findFirstOrThrow({ where: { order: { userId: m.id }, productId: a.id } })
+    expect(item.price).toBe(7400)
+    expect(item.variantId).not.toBeNull()
   })
 })
 

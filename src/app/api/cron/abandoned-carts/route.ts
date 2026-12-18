@@ -1,3 +1,4 @@
+import { lineName, resolveUnit } from '@/lib/product-price'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
@@ -43,7 +44,7 @@ async function runJob(): Promise<{ scanned: number; sent: number; skipped: numbe
     },
     include: {
       user: { select: { id: true, email: true, name: true } },
-      product: { select: { id: true, name: true, slug: true, price: true, salePrice: true } },
+      product: { select: { id: true, name: true, slug: true, price: true, variants: { select: { id: true, name: true, price: true } } } },
     },
     orderBy: { updatedAt: 'desc' },
   })
@@ -67,10 +68,14 @@ async function runJob(): Promise<{ scanned: number; sent: number; skipped: numbe
       items: [],
     }
     bucket.latest = Math.max(bucket.latest, ci.updatedAt.getTime())
+    // The size's price — what checkout would charge (lib/product-price).
+    // It used salePrice ?? Product.price, which checkout never charges.
+    const unit = resolveUnit(ci.product, ci.variantId)
+    if (!unit.ok || unit.price <= 0) continue
     bucket.items.push({
-      name: ci.product.name,
+      name: lineName(ci.product.name, unit.variant),
       quantity: ci.quantity,
-      price: ci.product.salePrice ?? ci.product.price,
+      price: unit.price,
     })
     byUser.set(ci.user.id, bucket)
   }

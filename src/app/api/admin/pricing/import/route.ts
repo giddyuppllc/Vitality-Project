@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     }
   }
   try {
-    const result = await applyPricing(parsed.patches)
+    const result = await applyPricing(parsed.patches, { actor: { userId: session.user.id, userEmail: session.user.email }, source: 'pricing CSV import' })
     await logAudit({
       userId: session.user.id ?? undefined,
       userEmail: session.user.email ?? undefined,

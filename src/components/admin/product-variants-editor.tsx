@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Plus, Trash2, Save, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Plus, Trash2, Save, Loader2, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { parseMoneyToCents } from '@/lib/money'
@@ -20,8 +20,10 @@ interface Draft {
   sku: string
   price: string // dollars
   inventory: string
-  dirty: boolean
+  /** What the server holds — the baseline for "changed" and the stale-form guard. */
+  original: Variant | null
   saving: boolean
+  saved: boolean
 }
 
 function toDraft(v: Variant): Draft {
@@ -31,253 +33,243 @@ function toDraft(v: Variant): Draft {
     sku: v.sku ?? '',
     price: (v.price / 100).toFixed(2),
     inventory: String(v.inventory),
-    dirty: false,
+    original: v,
     saving: false,
+    saved: false,
   }
 }
 
+/** The fields of a row that differ from what the server holds. */
+function changes(d: Draft): Partial<Pick<Variant, 'name' | 'sku' | 'price' | 'inventory'>> | 'bad-price' | 'bad-stock' {
+  const price = parseMoneyToCents(d.price)
+  if (price === null || price <= 0) return 'bad-price'
+  const inventory = d.inventory.trim() === '' ? 0 : Number(d.inventory)
+  if (!Number.isInteger(inventory) || inventory < 0) return 'bad-stock'
+  const next = { name: d.name.trim(), sku: d.sku.trim() || null, price, inventory }
+  if (!d.original) return next
+  const out: Record<string, unknown> = {}
+  for (const k of ['name', 'sku', 'price', 'inventory'] as const) if (next[k] !== d.original[k]) out[k] = next[k]
+  return out
+}
+const isDirty = (d: Draft) => {
+  const c = changes(d)
+  return typeof c === 'string' || Object.keys(c).length > 0
+}
+
+/**
+ * The sizes of a product and their prices — the ONLY prices checkout charges.
+ *
+ * Saves are partial (only the fields you changed) and carry the values the
+ * row showed when loaded, so a row opened before someone else's save (another
+ * tab, the pricing sheet, a checkout taking stock) is refused with a reload
+ * prompt instead of writing the stale numbers back. Saving one row never
+ * discards the unsaved edits in another. The page's main Save button saves
+ * every changed row too (registerSaveAll).
+ */
 export function ProductVariantsEditor({
   productId,
   onCountChange,
+  onSaved,
+  registerSaveAll,
 }: {
   productId: string
   /** Lets the parent form show a read-only derived stock total. */
   onCountChange?: (n: number) => void
+  /** After any size write (the product's "from" price may have moved). */
+  onSaved?: () => void
+  /** Gives the page a function that saves every changed row; resolves to an error message or null. */
+  registerSaveAll?: (fn: () => Promise<string | null>) => void
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [loading, setLoading] = useState(true)
-  const [adding, setAdding] = useState(false)
-  /**
-   * Every save path used to be `if (res.ok) …` with no else. On failure the row
-   * kept the values you had just typed, the spinner stopped, and nothing else
-   * changed — visually IDENTICAL to a successful save. Only a refresh revealed
-   * that nothing persisted. An expired admin session (guard() -> 401) produces
-   * exactly that, silently.
-   */
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; stale?: boolean } | null>(null)
+  const draftsRef = useRef<Draft[]>([])
+  draftsRef.current = drafts
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/admin/products/${productId}/variants`)
-      if (res.ok) {
-        const data: Variant[] = await res.json()
-        setDrafts(data.map(toDraft))
-        onCountChange?.(data.length)
+      const res = await fetch(`/api/admin/products/${productId}/variants`, { cache: 'no-store' })
+      if (!res.ok) {
+        setError({ text: res.status === 401 ? 'Your admin session expired. Reload and sign in again.' : `Could not load sizes (${res.status}).` })
+        return
       }
+      const data: Variant[] = await res.json()
+      setDrafts(data.map(toDraft))
+      onCountChange?.(data.length)
     } finally {
       setLoading(false)
     }
-  }
+  }, [productId, onCountChange])
 
   useEffect(() => {
     load()
-  }, [productId])
+  }, [load])
 
-  /** Turn a failed Response into something a human can act on. */
   const explain = async (res: Response, what: string) => {
     let detail = ''
     try {
       const body = await res.json()
-      detail = typeof body?.error === 'string' ? body.error : JSON.stringify(body?.error ?? '')
+      detail = typeof body?.error === 'string' ? body.error : ''
     } catch {
-      /* non-JSON body — the status is still worth showing */
+      /* non-JSON body */
     }
-    if (res.status === 401 || res.status === 403)
-      return `Not saved — your admin session expired. Reload and sign in again.`
-    return `${what} failed (${res.status})${detail ? ` — ${detail}` : ''}`
+    if (res.status === 401 || res.status === 403) return `Not saved — your admin session expired. Reload and sign in again.`
+    return `${what} failed${detail ? ` — ${detail}` : ` (${res.status})`}`
   }
 
   const update = (idx: number, patch: Partial<Draft>) =>
-    setDrafts((ds) =>
-      ds.map((d, i) => (i === idx ? { ...d, ...patch, dirty: true } : d)),
-    )
+    setDrafts((ds) => ds.map((d, i) => (i === idx ? { ...d, ...patch, saved: false } : d)))
+  const setRow = (key: string | null, idx: number, fn: (d: Draft) => Draft) =>
+    setDrafts((ds) => ds.map((d, i) => ((key ? d.id === key : i === idx) ? fn(d) : d)))
 
-  const saveRow = async (idx: number) => {
-    const d = drafts[idx]
-    if (!d.name) return
-    setError(null)
-    const cents = parseMoneyToCents(d.price)
-    if (cents === null) {
-      // Caught here rather than as an opaque 400 from the server.
-      setError(`"${d.price}" is not a valid price. Enter a number like 64 or 64.00.`)
-      return
-    }
-    const payload = {
-      name: d.name,
-      sku: d.sku || null,
-      price: cents,
-      inventory: parseInt(d.inventory || '0') || 0,
-    }
-    setDrafts((ds) =>
-      ds.map((row, i) => (i === idx ? { ...row, saving: true } : row)),
-    )
-
+  /** Save one row. Returns an error message, or null on success / nothing to do. */
+  const saveRow = async (idx: number): Promise<string | null> => {
+    const d = draftsRef.current[idx]
+    if (!d) return null
+    const c = changes(d)
+    const label = d.name || 'new size'
+    if (!d.name.trim()) return 'Every size needs a name.'
+    if (c === 'bad-price') return `${label}: "${d.price}" is not a valid price — enter a number above 0, like 64 or 64.00.`
+    if (c === 'bad-stock') return `${label}: stock must be a whole number, 0 or more.`
+    if (d.id && Object.keys(c).length === 0) return null
+    setRow(d.id, idx, (r) => ({ ...r, saving: true }))
     try {
-      if (d.id) {
-        const res = await fetch(
-          `/api/admin/products/${productId}/variants/${d.id}`,
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          },
-        )
-        if (res.ok) await load()
-        else setError(await explain(res, 'Save'))
-      } else {
-        const res = await fetch(`/api/admin/products/${productId}/variants`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        })
-        if (res.ok) {
-          setAdding(false)
-          await load()
-        } else {
-          setError(await explain(res, 'Add variant'))
-        }
+      const expected = d.original ? Object.fromEntries(Object.keys(c).map((k) => [k, d.original![k as keyof Variant]])) : undefined
+      const res = await fetch(d.id ? `/api/admin/products/${productId}/variants/${d.id}` : `/api/admin/products/${productId}/variants`, {
+        method: d.id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(d.id ? { ...c, expected } : c),
+      })
+      if (!res.ok) {
+        const msg = await explain(res, d.id ? `Saving ${label}` : `Adding ${label}`)
+        if (res.status === 409) setError({ text: msg, stale: true })
+        setRow(d.id, idx, (r) => ({ ...r, saving: false }))
+        return msg
       }
-    } finally {
-      setDrafts((ds) =>
-        ds.map((row, i) => (i === idx ? { ...row, saving: false } : row)),
-      )
+      // Show exactly what the server stored.
+      const v: Variant = await res.json()
+      setRow(d.id, idx, () => ({ ...toDraft(v), saved: true }))
+      if (!d.id) onCountChange?.(draftsRef.current.length)
+      onSaved?.()
+      return null
+    } catch {
+      setRow(d.id, idx, (r) => ({ ...r, saving: false }))
+      return `Saving ${label} failed — check your connection and try again.`
     }
+  }
+
+  const saveAll = useCallback(async (): Promise<string | null> => {
+    const errors: string[] = []
+    for (let i = 0; i < draftsRef.current.length; i++) {
+      if (!isDirty(draftsRef.current[i])) continue
+      const e = await saveRow(i)
+      if (e) errors.push(e)
+    }
+    return errors.length ? errors.join(' ') : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId])
+
+  useEffect(() => {
+    registerSaveAll?.(saveAll)
+  }, [registerSaveAll, saveAll])
+
+  const onSaveClick = async (idx: number) => {
+    setError(null)
+    const e = await saveRow(idx)
+    if (e) setError((cur) => cur ?? { text: e })
   }
 
   const removeRow = async (idx: number) => {
     const d = drafts[idx]
     if (d.id) {
-      if (!confirm(`Delete variant "${d.name}"?`)) return
-      const res = await fetch(
-        `/api/admin/products/${productId}/variants/${d.id}`,
-        { method: 'DELETE' },
-      )
-      if (res.ok) await load()
-      else setError(await explain(res, 'Delete'))
+      if (!confirm(`Delete size "${d.name}"?`)) return
+      const res = await fetch(`/api/admin/products/${productId}/variants/${d.id}`, { method: 'DELETE' })
+      if (res.ok) {
+        setDrafts((ds) => ds.filter((x) => x.id !== d.id))
+        onCountChange?.(drafts.length - 1)
+        onSaved?.()
+      } else setError({ text: await explain(res, 'Delete') })
     } else {
-      // Discard unsaved
       setDrafts((ds) => ds.filter((_, i) => i !== idx))
-      setAdding(false)
     }
   }
 
   const addRow = () => {
-    if (adding) return
-    setAdding(true)
-    setDrafts((ds) => [
-      ...ds,
-      {
-        id: null,
-        name: '',
-        sku: '',
-        price: '',
-        inventory: '0',
-        dirty: true,
-        saving: false,
-      },
-    ])
+    if (drafts.some((d) => !d.id)) return
+    setDrafts((ds) => [...ds, { id: null, name: '', sku: '', price: '', inventory: '0', original: null, saving: false, saved: false }])
   }
 
   if (loading)
     return (
       <div className="flex items-center gap-2 text-white/50 text-sm">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading variants…
+        <Loader2 className="w-4 h-4 animate-spin" /> Loading sizes…
       </div>
     )
 
   return (
     <div className="space-y-3">
       {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300"
-        >
-          <span className="flex-1">{error}</span>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="text-red-300/70 hover:text-red-200"
-            aria-label="Dismiss"
-          >
+        <div role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <span className="flex-1">{error.text}</span>
+          {error.stale && (
+            <button type="button" onClick={() => { setError(null); load() }} className="underline text-red-200">
+              Reload sizes
+            </button>
+          )}
+          <button type="button" onClick={() => setError(null)} className="text-red-300/70 hover:text-red-200" aria-label="Dismiss">
             &times;
           </button>
         </div>
       )}
       {drafts.length === 0 ? (
-        <p className="text-sm text-white/40">
-          No variants. Add one if this product has size/dose/pack variations.
-        </p>
+        <p className="text-sm text-amber-300">This product has no size yet, so it can’t be sold. Add one with its price.</p>
       ) : (
         <div className="space-y-2">
-          {drafts.map((d, i) => (
-            <div
-              key={d.id ?? `new-${i}`}
-              className="grid grid-cols-12 gap-2 items-end p-3 rounded-xl bg-dark-700/50 border border-white/5"
-            >
-              <div className="col-span-4">
-                <Input
-                  label={i === 0 ? 'Name' : undefined}
-                  value={d.name}
-                  onChange={(e) => update(i, { name: e.target.value })}
-                  placeholder="10mg / 30 vials"
-                />
+          {drafts.map((d, i) => {
+            const dirty = isDirty(d)
+            return (
+              <div
+                key={d.id ?? `new-${i}`}
+                className={`grid grid-cols-2 sm:grid-cols-12 gap-2 items-end p-3 rounded-xl border ${dirty ? 'bg-brand-500/[0.07] border-brand-400/30' : 'bg-dark-700/50 border-white/5'}`}
+                data-testid={`size-row-${d.id ?? 'new'}`}
+              >
+                <div className="col-span-2 sm:col-span-4">
+                  <Input label="Size" value={d.name} onChange={(e) => update(i, { name: e.target.value })} placeholder="10 mg" />
+                </div>
+                <div className="sm:col-span-2">
+                  <Input label="SKU" value={d.sku} onChange={(e) => update(i, { sku: e.target.value })} placeholder="Optional" />
+                </div>
+                <div className="sm:col-span-2">
+                  <Input label="Price ($)" inputMode="decimal" value={d.price} onChange={(e) => update(i, { price: e.target.value })} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Input label="Stock" inputMode="numeric" value={d.inventory} onChange={(e) => update(i, { inventory: e.target.value })} />
+                </div>
+                <div className="sm:col-span-2 flex gap-1 justify-end items-center min-h-[42px]">
+                  {d.saved && !dirty && <span className="text-emerald-300 inline-flex items-center" role="status" title="Saved"><Check className="w-4 h-4" /><span className="sr-only">Saved</span></span>}
+                  <button
+                    type="button"
+                    onClick={() => onSaveClick(i)}
+                    disabled={!dirty || d.saving}
+                    className="p-2 text-brand-400 hover:text-brand-300 disabled:opacity-40 transition-colors"
+                    title="Save this size"
+                    aria-label={`Save ${d.name || 'new size'}`}
+                  >
+                    {d.saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  </button>
+                  <button type="button" onClick={() => removeRow(i)} className="p-2 text-red-400 hover:text-red-300 transition-colors" title="Delete" aria-label={`Delete ${d.name || 'new size'}`}>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div className="col-span-2">
-                <Input
-                  label={i === 0 ? 'SKU' : undefined}
-                  value={d.sku}
-                  onChange={(e) => update(i, { sku: e.target.value })}
-                  placeholder="Optional"
-                />
-              </div>
-              <div className="col-span-2">
-                <Input
-                  label={i === 0 ? 'Price ($)' : undefined}
-                  type="number"
-                  step="0.01"
-                  value={d.price}
-                  onChange={(e) => update(i, { price: e.target.value })}
-                />
-              </div>
-              <div className="col-span-2">
-                <Input
-                  label={i === 0 ? 'Inventory' : undefined}
-                  type="number"
-                  value={d.inventory}
-                  onChange={(e) => update(i, { inventory: e.target.value })}
-                />
-              </div>
-              <div className="col-span-2 flex gap-1 justify-end">
-                <button
-                  type="button"
-                  onClick={() => saveRow(i)}
-                  disabled={!d.dirty || d.saving}
-                  className="p-2 text-brand-400 hover:text-brand-300 disabled:opacity-40 transition-colors"
-                  title="Save"
-                >
-                  {d.saving ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Save className="w-4 h-4" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeRow(i)}
-                  className="p-2 text-red-400 hover:text-red-300 transition-colors"
-                  title="Delete"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
       <Button type="button" variant="secondary" size="sm" onClick={addRow}>
-        <Plus className="w-4 h-4" /> Add Variant
+        <Plus className="w-4 h-4" /> Add size
       </Button>
     </div>
   )

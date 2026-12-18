@@ -52,3 +52,44 @@ export const FREE_SHIPPING_TIERS = Object.values(TIER_BENEFITS)
   .filter((t) => t.freeShipping)
   .map((t) => t.label)
   .join(' and ')
+
+/** The paid tiers, cheapest first. */
+export const PAID_TIERS = ['CLUB', 'PLUS', 'PREMIUM'] as const
+export type PaidTier = (typeof PAID_TIERS)[number]
+export type TierKey = keyof typeof TIER_BENEFITS
+
+/**
+ * A tier's live benefits: TIER_BENEFITS (the default starting point) with
+ * the admin's overrides from /admin/membership applied. Built by
+ * getTierBenefits() (lib/tier-benefits.ts, server only); this type and the
+ * helpers below are pure so client components can take it as a prop.
+ */
+export interface TierBenefit {
+  tier: TierKey
+  label: string
+  monthlyPriceCents: number
+  permanentDiscountPct: number
+  freePeptideCreditsPerPeriod: number
+  freeBacAndSyringes: boolean
+  freeShipping: boolean
+  /** Monthly .vip store-credit reward (vip_tier_rewards). */
+  monthlyCreditCents: number
+  /** Purchase points multiplier, 100 = 1× (site_settings vip.points.mult*). */
+  pointsMultiplierPct: number
+  supplyPerks: string | null
+  /** Open to new signups. Existing members keep their benefits either way. */
+  active: boolean
+}
+export type TierBenefitsMap = Record<TierKey, TierBenefit>
+
+/**
+ * What the membership page may claim, from the LIVE tier values: the best
+ * discount among tiers open to signups, and which of them ship free.
+ */
+export function membershipClaims(tiers: TierBenefitsMap): { maxDiscountPct: number; freeShippingTiers: string } {
+  const open = PAID_TIERS.map((t) => tiers[t]).filter((t) => t.active)
+  return {
+    maxDiscountPct: Math.max(0, ...open.map((t) => t.permanentDiscountPct)),
+    freeShippingTiers: open.filter((t) => t.freeShipping).map((t) => t.label).join(' and '),
+  }
+}

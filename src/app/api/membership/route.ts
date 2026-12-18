@@ -15,15 +15,18 @@ import { prisma } from "@/lib/prisma";
 import { notifyEmail } from "@/lib/notify";
 import { membershipInvoice } from "@/lib/email-templates";
 import { getZelleIdentity } from "@/lib/zelle";
+import { getTierBenefits } from "@/lib/tier-benefits";
 
-// Plan-id (from /membership UI) → display label + price (cents)
-const PLAN_DETAILS: Record<string, { label: string; cents: number; tier: "CLUB" | "PLUS" | "PREMIUM" }> = {
-  club:      { label: "The Club",       cents: 2500,  tier: "CLUB"    },
-  monthly:   { label: "The Club",       cents: 2500,  tier: "CLUB"    }, // legacy alias
-  plus:      { label: "Plus",           cents: 15000, tier: "PLUS"    },
-  quarterly: { label: "Plus",           cents: 15000, tier: "PLUS"    }, // legacy alias
-  premium:   { label: "Premium Stacks", cents: 25000, tier: "PREMIUM" },
-  annual:    { label: "Premium Stacks", cents: 25000, tier: "PREMIUM" }, // legacy alias
+// Plan-id (from /membership UI) → tier. The label and amount are the LIVE
+// tier values (lib/tier-benefits, admin-editable) — they were hard-coded
+// here, so an invoice quoted the old price after a tier price change.
+const PLAN_TIER: Record<string, "CLUB" | "PLUS" | "PREMIUM"> = {
+  club: "CLUB",
+  monthly: "CLUB", // legacy alias
+  plus: "PLUS",
+  quarterly: "PLUS", // legacy alias
+  premium: "PREMIUM",
+  annual: "PREMIUM", // legacy alias
 };
 
 const schema = z.object({
@@ -46,7 +49,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid email or plan selection" }, { status: 400 });
   }
   const { email, name, plan, source } = parsed.data;
-  const planDetails = PLAN_DETAILS[plan];
+  const tier = (await getTierBenefits())[PLAN_TIER[plan]];
+  const planDetails = { label: tier.label, cents: tier.monthlyPriceCents, tier: tier.tier };
 
   try {
     // Upsert the signup record

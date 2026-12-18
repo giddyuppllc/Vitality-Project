@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { membershipActivated, membershipInvoice } from '@/lib/email-templates'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { getZelleIdentity } from '@/lib/zelle'
 
 // ONE-OFF. Welcomes current ACTIVE members ("thank you + how it works") and
@@ -38,11 +38,12 @@ async function run(req: NextRequest) {
     where: { status: 'ACTIVE', tier: { not: 'NONE' } },
     select: { tier: true, user: { select: { name: true, email: true } } },
   })
+  const tiers = await getTierBenefits()
   for (const m of active) {
     const email = m.user?.email
     if (!email || EXCLUDE.has(email)) continue
     const tierKey = m.tier as 'CLUB' | 'PLUS' | 'PREMIUM'
-    const b = TIER_BENEFITS[tierKey] ?? TIER_BENEFITS.NONE
+    const b = tiers[tierKey] ?? tiers.NONE
     const tpl = membershipActivated({
       name: m.user?.name ?? 'there',
       plan: TIER_LABELS[m.tier] ?? 'Membership',

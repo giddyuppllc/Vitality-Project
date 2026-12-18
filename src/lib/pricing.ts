@@ -16,7 +16,9 @@
 import { prisma } from '@/lib/prisma'
 import { calculateBundleDiscount } from '@/lib/bundle-discount'
 import { getUserMembership, calculateMemberDiscount } from '@/lib/membership'
-import { memberUnitPrice } from '@/lib/member-price'
+import { memberUnitPrice, promoUnitPrice } from '@/lib/member-price'
+import { getPromoPricing } from '@/lib/promotions'
+import { lineName, resolveUnit } from '@/lib/product-price'
 import type { MembershipTier } from '@prisma/client'
 
 /**
@@ -84,6 +86,16 @@ export interface PricedCart {
     /** Value of the credited (now-free) peptide units, in cents. */
     creditDiscountCents: number
   }
+  /** Live promotions (lib/promotions): the extra % / fixed promo prices, per unit. */
+  promo: {
+    discountCents: number
+    /** Names of the promotions in effect. */
+    labels: string[]
+    /** Purchase points multiplier from promos, 100 = none. */
+    pointsMultiplierPct: number
+  }
+  /** Shipping is free: the member's tier ships free, or a free-shipping promo is live for them. */
+  freeShipping: boolean
   totalDiscount: number
   /** Final cart total after both discounts (shipping/tax are applied later
    *  at checkout because they need address + zip). */
@@ -142,17 +154,14 @@ export async function computeCartTotal(
         reason: 'product-not-found',
       }
     }
-    let variant: { id: string; name: string; price: number; memberPrice: number | null } | null = null
-    if (ref.variantId) {
-      variant = p.variants.find((v) => v.id === ref.variantId) ?? null
-    }
-    // A product sold in sizes must be bought in a size. Without one the line
-    // fell back to the product's own price, which can differ from every size
-    // (Selank: $45 product price vs $74 for the only size sold).
-    if (!ref.variantId && p.variants.length > 0) {
+    // Which size this line buys (lib/product-price resolveUnit — the same
+    // rule both checkouts use). A product sold in sizes must be bought in a
+    // size; a legacy line without one resolves when there is only one size.
+    const unit = resolveUnit(p, ref.variantId)
+    if (!unit.ok) {
       return {
         productId: p.id,
-        variantId: null,
+        variantId: unit.reason === 'variant-not-found' ? (ref.variantId ?? null) : null,
         name: p.name,
         slug: p.slug,
         image: p.images[0]?.url ?? null,
@@ -161,30 +170,16 @@ export async function computeCartTotal(
         lineTotal: 0,
         productStatus: p.status,
         available: false,
-        reason: 'variant-required',
+        reason: unit.reason,
       }
     }
-    if (ref.variantId && !variant) {
-      return {
-        productId: p.id,
-        variantId: ref.variantId,
-        name: p.name,
-        slug: p.slug,
-        image: p.images[0]?.url ?? null,
-        unitPrice: 0,
-        quantity: ref.quantity,
-        lineTotal: 0,
-        productStatus: p.status,
-        available: false,
-        reason: 'variant-not-found',
-      }
-    }
+    const variant = unit.variant
     if (p.status !== 'ACTIVE') {
-      const unitPrice = variant?.price ?? p.price
+      const unitPrice = unit.price
       return {
         productId: p.id,
         variantId: variant?.id ?? null,
-        name: variant ? `${p.name} — ${variant.name}` : p.name,
+        name: lineName(p.name, variant),
         slug: p.slug,
         image: p.images[0]?.url ?? null,
         unitPrice,
@@ -195,7 +190,7 @@ export async function computeCartTotal(
         reason: 'archived',
       }
     }
-    const unitPrice = variant?.price ?? p.price
+    const unitPrice = unit.price
     // `??` falls back on null/undefined but NOT on 0, so a variant saved with
     // no price resolves to 0 and the line sells for nothing. Two live variants
     // were in that state (Glutathione 1000mg with stock on hand). Falling back
@@ -209,7 +204,7 @@ export async function computeCartTotal(
       return {
         productId: p.id,
         variantId: variant?.id ?? null,
-        name: variant ? `${p.name} — ${variant.name}` : p.name,
+        name: lineName(p.name, variant),
         slug: p.slug,
         image: p.images[0]?.url ?? null,
         unitPrice: 0,
@@ -223,7 +218,7 @@ export async function computeCartTotal(
     return {
       productId: p.id,
       variantId: variant?.id ?? null,
-      name: variant ? `${p.name} — ${variant.name}` : p.name,
+      name: lineName(p.name, variant),
       slug: p.slug,
       image: p.images[0]?.url ?? null,
       unitPrice,
@@ -282,26 +277,36 @@ export async function computeCartTotal(
   // Member pricing on what they actually pay (the non-credited units):
   //  - a size with a member price set in admin → (regular − member) per unit;
   //  - every other unit → the tier's % on their total, exactly as before.
-  const pricingCtx = { isMember: isSubscriber, discountPct: 'benefits' in membership ? membership.benefits.permanentDiscountPct : 0 }
+  const discountPct = 'benefits' in membership ? membership.benefits.permanentDiscountPct : 0
+  const pricingCtx = { isMember: isSubscriber, discountPct }
+  // Promotions for this shopper (same resolution as the price tags:
+  // getMemberPricing → /api/membership/pricing).
+  const promo = await getPromoPricing(membership.tier)
   let fixedMemberCents = 0
   let percentBase = 0
+  let promoDiscountCents = 0
   availableLines.forEach((l, idx) => {
     const paidUnits = l.quantity - (creditedPerLine.get(idx) ?? 0)
     if (paidUnits <= 0) return
     const explicit = isSubscriber && l.memberPrice != null && l.memberPrice > 0 && l.memberPrice < l.unitPrice
     if (explicit) fixedMemberCents += (l.unitPrice - memberUnitPrice(l.unitPrice, l.memberPrice, pricingCtx)) * paidUnits
     else percentBase += l.unitPrice * paidUnits
+    // Promo part, per unit, on top of the member unit price: exactly the
+    // difference between the member tag and the promo tag the shopper saw.
+    const memberUnit = memberUnitPrice(l.unitPrice, l.memberPrice, pricingCtx)
+    const promoUnit = promoUnitPrice(memberUnit, { productId: l.productId, variantId: l.variantId }, promo)
+    promoDiscountCents += (memberUnit - promoUnit) * paidUnits
   })
-  const memberDiscountCents = fixedMemberCents + calculateMemberDiscount(percentBase, membership.tier)
+  const memberDiscountCents = fixedMemberCents + calculateMemberDiscount(percentBase, discountPct)
   // The bundle % is computed on every qualifying unit, including units a
   // peptide credit has already made free, so credits + bundle could add up to
   // MORE than the merchandise (a Premium member with 2 credited peptides got
   // $189 off $180). Trim the bundle discount so the cart never discounts past
   // zero; the customer pays exactly what they did (nothing), but the order's
   // discount and the cart's bundle line are no longer larger than the goods.
-  const overshoot = Math.max(0, bundle.discountCents + memberDiscountCents + creditDiscountCents - subtotal)
+  const overshoot = Math.max(0, bundle.discountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents - subtotal)
   if (overshoot > 0) bundle.discountCents = Math.max(0, bundle.discountCents - overshoot)
-  const totalDiscount = bundle.discountCents + memberDiscountCents + creditDiscountCents
+  const totalDiscount = bundle.discountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents
   const total = Math.max(0, subtotal - totalDiscount)
 
   const unavailableCount = lines.filter((l) => !l.available).length
@@ -323,6 +328,8 @@ export async function computeCartTotal(
       peptideCreditsApplied,
       creditDiscountCents,
     },
+    promo: { discountCents: promoDiscountCents, labels: promo.labels, pointsMultiplierPct: promo.pointsMultiplierPct },
+    freeShipping: (isSubscriber && 'benefits' in membership && membership.benefits.freeShipping) || promo.freeShipping,
     totalDiscount,
     total,
     unavailableCount,
@@ -347,6 +354,8 @@ function emptyCart(): PricedCart {
       peptideCreditsApplied: 0,
       creditDiscountCents: 0,
     },
+    promo: { discountCents: 0, labels: [], pointsMultiplierPct: 100 },
+    freeShipping: false,
     totalDiscount: 0,
     total: 0,
     unavailableCount: 0,

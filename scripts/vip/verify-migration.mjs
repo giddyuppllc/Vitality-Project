@@ -29,7 +29,7 @@ import path from 'node:path'
 import { startThrowawayDb, pushSchema, run } from './throwaway-db.mjs'
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..')
-const sqlFiles = ['001_vip_clubhouse.sql', '002_vip_platform.sql', '004_pricing_wholesale.sql', '005_store_notifications.sql', '006_vip_notifications.sql', '007_vip_social.sql', '008_perf_indexes.sql', '010_vip_supplies.sql'].map((f) => path.join(root, 'prisma', 'migrations-manual', f))
+const sqlFiles = ['001_vip_clubhouse.sql', '002_vip_platform.sql', '004_pricing_wholesale.sql', '005_store_notifications.sql', '006_vip_notifications.sql', '007_vip_social.sql', '008_perf_indexes.sql', '009_tier_promos.sql', '010_vip_supplies.sql'].map((f) => path.join(root, 'prisma', 'migrations-manual', f))
 const schemaPath = path.join(root, 'prisma', 'schema.prisma')
 const baseRef = process.env.VIP_MIGRATION_BASE_REF || 'origin/master'
 
@@ -96,6 +96,34 @@ function additiveProblems(sql, file) {
       else console.log(`✓ [sql] ${name} additive only`)
     }
     await diffIsEmpty(db.url, '[sql] after 001 + 002')
+
+    // Data step 009b (one price per sellable unit): products without a size
+    // get one, economics follow it, products.price = cheapest size. Twice.
+    await db.exec(`
+      INSERT INTO products (id, name, slug, description, price, "memberPrice", sku, inventory, status, "updatedAt") VALUES
+        ('zz_mig_pr1', 'ZZ Unsized', 'zz-unsized', 'zz', 4500, 3999, 'ZZ-UNS', 7, 'ACTIVE', now()),
+        ('zz_mig_pr2', 'ZZ Sized', 'zz-sized', 'zz', 8000, NULL, NULL, 0, 'ACTIVE', now());
+      INSERT INTO product_variants (id, "productId", name, price, inventory) VALUES
+        ('zz_mig_v1', 'zz_mig_pr2', '10 mg', 6400, 1), ('zz_mig_v2', 'zz_mig_pr2', '20 mg', 9000, 1), ('zz_mig_v3', 'zz_mig_pr2', 'unpriced', 0, 0);
+      INSERT INTO product_economics (id, "productId", "variantKey", "wholesalePrice", "updatedAt") VALUES ('zz_mig_e1', 'zz_mig_pr1', '', 111, now());
+    `)
+    const data = readFileSync(path.join(root, 'prisma', 'migrations-manual', '009b_single_price_data.sql'), 'utf8')
+    await db.exec(data)
+    await db.exec(data)
+    const q = async (sql) => (await db.query(sql)).rows
+    const unsized = await q(`SELECT count(*)::int AS n FROM products p WHERE NOT EXISTS (SELECT 1 FROM product_variants v WHERE v."productId" = p.id)`)
+    const std = await q(`SELECT name, price, "memberPrice", sku, inventory FROM product_variants WHERE "productId" = 'zz_mig_pr1'`)
+    const prices = await q(`SELECT id, price FROM products WHERE id IN ('zz_mig_pr1','zz_mig_pr2') ORDER BY id`)
+    const econ = await q(`SELECT "variantKey" FROM product_economics WHERE id = 'zz_mig_e1'`)
+    const logs = await q(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'price.change' AND "entityId" LIKE 'zz_mig_pr%'`)
+    const ok =
+      Number(unsized[0].n) === 0 &&
+      std.length === 1 && std[0].name === 'Standard' && std[0].price === 4500 && std[0].memberPrice === 3999 && std[0].sku === 'ZZ-UNS' && std[0].inventory === 7 &&
+      prices[0].price === 4500 && prices[1].price === 6400 &&
+      econ[0].variantKey === 'std_zz_mig_pr1' &&
+      Number(logs[0].n) === 1
+    if (ok) console.log('✓ [sql] 009b_single_price_data.sql twice: every product has a size, price derived, economics moved, one history line')
+    else fail(`[sql] 009b result wrong: ${JSON.stringify({ unsized, std, prices, econ, logs })}`)
   } catch (err) {
     fail(`[sql] ${err?.stack || err}`)
   } finally {

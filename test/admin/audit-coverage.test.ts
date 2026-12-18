@@ -32,6 +32,8 @@ describe('admin audit coverage', () => {
       )
     ).json()
     await variantPATCH(req('http://localhost/x', { method: 'PATCH', body: { price: 1500 } }), params({ id: p.id, variantId: v.id }))
+    // A product keeps at least one size: add a second, then delete the first.
+    await variantPOST(req('http://localhost/x', { method: 'POST', body: { name: '20mg', price: 1900, inventory: 1 } }), params({ id: p.id }))
     await variantDELETE(req('http://localhost/x', { method: 'DELETE' }), params({ id: p.id, variantId: v.id }))
     const a = await actions()
     expect(a).toEqual(expect.arrayContaining(['product.variant.create', 'product.variant.update', 'product.variant.delete']))

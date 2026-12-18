@@ -35,6 +35,7 @@ interface PricedCart {
   subtotal: number
   bundle: { qualifyingCount: number; discountCents: number; tierLabel: string | null; discountPct: number; nextTier: { remaining: number; pct: number } | null }
   member: { tier: string; discountCents: number }
+  promo?: { discountCents: number; labels: string[] }
   totalDiscount: number
   total: number
   unavailableCount: number
@@ -148,6 +149,8 @@ export default function CheckoutPage() {
         nextTier: cart.bundle.nextTier,
         memberDiscountCents: cart.member.discountCents,
         memberTier: cart.member.tier,
+        promoDiscountCents: cart.promo?.discountCents ?? 0,
+        promoLabel: cart.promo?.labels.join(' + ') || 'Promotion',
         totalDiscountCents: cart.totalDiscount,
         finalTotalCents: cart.total,
       }
@@ -551,6 +554,13 @@ export default function CheckoutPage() {
                       −{formatPrice(discount.memberDiscountCents)}
                     </span>
                   }
+                />
+              ) : null}
+
+              {discount?.promoDiscountCents ? (
+                <Row
+                  label={<span className="text-amber-200/90">{discount.promoLabel}</span>}
+                  value={<span className="text-amber-200/90 tabular-nums">−{formatPrice(discount.promoDiscountCents)}</span>}
                 />
               ) : null}
 

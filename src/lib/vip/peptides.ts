@@ -1,6 +1,7 @@
 import library from '@/content/peptide-library.json'
 import { getProductsBySlugs } from '@/lib/catalog'
-import { TIER_BENEFITS } from '@/lib/membership-tiers'
+import { getTierBenefits } from '@/lib/tier-benefits'
+import { getPromoPricing } from '@/lib/promotions'
 import { memberDisplay } from '@/lib/member-price'
 import type { MembershipTier } from '@prisma/client'
 
@@ -64,7 +65,8 @@ export async function storeOffers(slugs: string[], accessTier: MembershipTier): 
   // is worked out below, per viewer, never cached.
   const products = await getProductsBySlugs(slugs)
   const isMember = accessTier !== 'NONE'
-  const pricing = { isMember, discountPct: TIER_BENEFITS[accessTier].permanentDiscountPct }
+  const [tiers, promo] = await Promise.all([getTierBenefits(), getPromoPricing(accessTier)])
+  const pricing = { isMember, discountPct: tiers[accessTier].permanentDiscountPct, promo }
   const out = new Map<string, StoreOffer>()
   for (const p of products) {
     const pair = memberDisplay(p, pricing)

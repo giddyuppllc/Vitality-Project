@@ -1,6 +1,6 @@
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { TIER_BENEFITS } from '@/lib/membership-tiers'
 import { getVipSettings } from './settings'
 import { addUtcMonths } from './time'
 import { money, rewardIssuedEmail } from './emails'

@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import type { VipViewer } from './access'
 import { getTierRewardSettings, periodFor, upcomingRewardExpiries, type RewardTier } from './rewards'
 import { getVipSetting } from './settings'
@@ -36,7 +36,7 @@ export function ledgerLabel(type: string, description: string): string {
 /**
  * What the rewards page shows. Every number is read from existing data:
  *  - balance + history: the StoreCredit ledger (.global's own)
- *  - member discount / free shipping: TIER_BENEFITS, i.e. what .global checkout
+ *  - member discount / free shipping: getTierBenefits(), i.e. what .global checkout
  *    already applies. Product-specific perks are deliberately NOT shown — the
  *    clubhouse carries no product surface; members see those at .global.
  *  - monthly clubhouse grant: the admin setting (defaults Club $5 / Plus $20 /
@@ -55,7 +55,7 @@ export async function getRewardsSummary(viewer: VipViewer) {
     upcomingRewardExpiries(viewer.userId),
     getVipSetting('vip.rewardExpiryMonths'),
   ])
-  const benefits = TIER_BENEFITS[viewer.tier]
+  const benefits = (await getTierBenefits())[viewer.tier]
   return {
     tier: viewer.tier,
     tierLabel: benefits.label,

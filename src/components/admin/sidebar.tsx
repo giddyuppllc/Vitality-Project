@@ -9,7 +9,7 @@ import {
   Settings, Tag, Truck, Link2, LogOut, Building2, Sparkles, Factory,
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
-  Menu, X, Calculator, Store,
+  Menu, X, Calculator, Store, BadgePercent, HeartPulse,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
@@ -31,6 +31,8 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/members', label: 'Members', icon: Crown },
   { href: '/admin/products', label: 'Products', icon: Package },
   { href: '/admin/pricing', label: 'Pricing & margins', icon: Calculator },
+  { href: '/admin/pricing-health', label: 'Pricing health', icon: HeartPulse },
+  { href: '/admin/membership', label: 'Membership & promos', icon: BadgePercent },
   { href: '/admin/support', label: 'Support', icon: MessageSquare },
 ]
 
@@ -61,7 +63,7 @@ const MORE: NavItem[] = [
 ]
 
 function isActive(pathname: string, item: NavItem): boolean {
-  return item.exact ? pathname === item.href : pathname.startsWith(item.href)
+  return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
 }
 
 export function AdminSidebar() {

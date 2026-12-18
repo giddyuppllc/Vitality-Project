@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
 import { membershipSignupReminder } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { trackCronRun } from '@/lib/cron-tracker'
 
 // Cron — nudges users who signed up for a membership but haven't sent the
@@ -159,7 +159,7 @@ async function doRun() {
     const amountCents =
       m.monthlyPriceCents > 0
         ? m.monthlyPriceCents
-        : TIER_BENEFITS[m.tier as 'CLUB' | 'PLUS' | 'PREMIUM']
+        : (await getTierBenefits())[m.tier as 'CLUB' | 'PLUS' | 'PREMIUM']
             ?.monthlyPriceCents ?? 0
 
     const tpl = membershipSignupReminder({

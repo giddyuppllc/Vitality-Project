@@ -23,7 +23,7 @@ export default function NewProductPage() {
       .catch(() => setCategories([]))
   }, [])
   const [form, setForm] = useState({
-    name: '', description: '', shortDesc: '', price: '', comparePrice: '',
+    name: '', description: '', shortDesc: '', sizeName: '', price: '', comparePrice: '',
     sku: '', inventory: '0', featured: false,
     status: 'DRAFT' as 'DRAFT' | 'ACTIVE' | 'ARCHIVED',
     tags: '', imageUrl: '', imageAlt: '', categoryId: '',
@@ -57,6 +57,7 @@ export default function NewProductPage() {
           description: form.description,
           shortDesc: form.shortDesc || undefined,
           price: priceCents,
+          sizeName: form.sizeName.trim() || undefined,
           comparePrice: form.comparePrice ? (parseMoneyToCents(form.comparePrice) ?? undefined) : undefined,
           sku: form.sku || undefined,
           inventory,
@@ -155,9 +156,16 @@ export default function NewProductPage() {
         </div>
 
         <div className="glass rounded-2xl p-6 space-y-4">
-          <h2 className="font-semibold">Pricing & Inventory</h2>
+          <h2 className="font-semibold">First size &amp; price</h2>
+          <p className="text-xs text-white/40">
+            Every product is sold in sizes, and each size has its own price — that is what checkout charges. Add more
+            sizes on the next screen.
+          </p>
           <div className="grid grid-cols-2 gap-4">
-            <Input label="Price ($) *" type="number" step="0.01" required {...f('price')} placeholder="49.99" />
+            <Input label="Size name" {...f('sizeName')} placeholder="10 mg (blank = Standard)" />
+            <Input label="Price of this size ($) *" type="number" step="0.01" required {...f('price')} placeholder="49.99" />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
             <Input label="Compare At Price ($)" type="number" step="0.01" {...f('comparePrice')} placeholder="69.99" />
           </div>
           <div className="grid grid-cols-2 gap-4">

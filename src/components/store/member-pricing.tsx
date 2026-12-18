@@ -33,12 +33,15 @@ export function MemberPricingProvider({ enabled = true, children }: { enabled?: 
   const [value, setValue] = useState<MemberPricing>(NON_MEMBER)
 
   useEffect(() => {
-    if (!enabled || status !== 'authenticated' || !userId) {
+    if (!enabled || status === 'loading') {
       setValue(NON_MEMBER)
       return
     }
+    // Guests ask too: a promotion for everyone (lib/promotions) shows them a
+    // sale price. The answer is per shopper and never cached.
+    const who = userId ?? 'guest'
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? 'null')
+      const saved = JSON.parse(sessionStorage.getItem(storageKey(who)) ?? 'null')
       setValue(isPricing(saved) ? saved : NON_MEMBER)
     } catch {
       setValue(NON_MEMBER)
@@ -50,7 +53,7 @@ export function MemberPricingProvider({ enabled = true, children }: { enabled?: 
         if (!live || !isPricing(p)) return
         setValue(p)
         try {
-          sessionStorage.setItem(storageKey(userId), JSON.stringify(p))
+          sessionStorage.setItem(storageKey(who), JSON.stringify(p))
         } catch {}
       })
       .catch(() => {})
@@ -82,13 +85,13 @@ export function PriceTag({
   size?: 'sm' | 'md' | 'lg'
   from?: boolean
 }) {
-  const { isMember, tierLabel } = useMemberPricing()
+  const { isMember, tierLabel, promo } = useMemberPricing()
   const big = size === 'lg' ? 'text-4xl' : size === 'md' ? 'text-lg' : 'text-sm'
   const small = size === 'lg' ? 'text-xl' : 'text-sm'
   const fromLabel = from ? (
     <span className="text-[11px] text-white/40 uppercase tracking-wider">from</span>
   ) : null
-  if (!isMember || member >= list) {
+  if (member >= list) {
     return (
       <span className="inline-flex items-baseline gap-1.5">
         {fromLabel}
@@ -104,7 +107,7 @@ export function PriceTag({
       </span>
       <span className={`${big} font-bold text-emerald-300`}>{formatPrice(member)}</span>
       <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">
-        {tierLabel ? `${tierLabel} member price` : 'Member price'}
+        {isMember ? (tierLabel ? `${tierLabel} member price` : 'Member price') : promo?.labels[0] ?? 'Sale price'}
       </span>
     </span>
   )

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefit } from '@/lib/tier-benefits'
 import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
@@ -47,7 +47,7 @@ const MEMBERSHIP_PRODUCT_SLUG = 'vitality-membership'
 // product if it's somehow ACTIVE — via setProductStatus so the correction
 // is itself audit-logged.
 async function ensureMembershipVariant(tier: 'CLUB' | 'PLUS' | 'PREMIUM') {
-  const benefits = TIER_BENEFITS[tier]
+  const benefits = await getTierBenefit(tier)
   const product = await prisma.product.upsert({
     where: { slug: MEMBERSHIP_PRODUCT_SLUG },
     update: {},
@@ -137,7 +137,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const benefits = TIER_BENEFITS[tier]
+    const benefits = await getTierBenefit(tier)
+    // A tier the admin closed to signups (/admin/membership) can't be joined.
+    if (!benefits.active) {
+      return NextResponse.json({ error: `${benefits.label} is not open to new members right now.` }, { status: 409 })
+    }
     const { product, variant } = await ensureMembershipVariant(tier)
 
     // An ACTIVE member changing tier keeps the tier they have paid for until

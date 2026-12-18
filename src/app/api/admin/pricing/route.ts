@@ -28,14 +28,22 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ rows }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
-/** PATCH /api/admin/pricing — { rows: [...] } applied in one transaction. */
+/**
+ * PATCH /api/admin/pricing — { rows: [...], dryRun? } applied in one
+ * transaction. dryRun: true runs the same writes and rolls them back (the
+ * sheet's "Review changes" preview); nothing is saved or audited.
+ */
 export async function PATCH(req: NextRequest) {
   const session = await admin()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const parsed = pricingPatchSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Some prices are not valid amounts.' }, { status: 400 })
   try {
-    const result = await applyPricing(parsed.data.rows)
+    if (parsed.data.dryRun) {
+      const preview = await applyPricing(parsed.data.rows, { dryRun: true })
+      return NextResponse.json({ preview: true, ...preview })
+    }
+    const result = await applyPricing(parsed.data.rows, { actor: { userId: session.user.id, userEmail: session.user.email }, source: 'pricing sheet' })
     if (result.changed) {
       await logAudit({
         userId: session.user.id ?? undefined,

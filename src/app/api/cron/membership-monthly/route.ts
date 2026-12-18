@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierBenefits } from '@/lib/tier-benefits'
 import { generateOrderNumber } from '@/lib/utils'
 import { trackCronRun } from '@/lib/cron-tracker'
 
@@ -131,7 +131,7 @@ async function doRun() {
     const amountCents =
       m.monthlyPriceCents > 0
         ? m.monthlyPriceCents
-        : TIER_BENEFITS[tierKey]?.monthlyPriceCents ?? 0
+        : (await getTierBenefits())[tierKey]?.monthlyPriceCents ?? 0
     // Belt and braces: a paid tier misconfigured to $0 would otherwise email
     // an invoice asking for nothing. Nobody should ever receive that.
     if (amountCents <= 0) {

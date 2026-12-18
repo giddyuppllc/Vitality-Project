@@ -3124,3 +3124,107 @@ model NotificationLog {
   @@index([status, createdAt])
   @@map("notification_logs")
 }
+
+// ─── Membership & promos (admin: /admin/membership) ─────────────────────────
+// Admin overrides of TIER_BENEFITS (lib/membership-tiers.ts stays the default
+// starting point). A null column = "use the default". Read through
+// getTierBenefits() (lib/tier-benefits.ts) everywhere benefits are needed.
+// Monthly store credit lives in vip_tier_rewards and the points multiplier in
+// site_settings (vip.points.mult*) — the editor writes those, not copies.
+model TierBenefitOverride {
+  tier                        MembershipTier @id
+  monthlyPriceCents           Int?
+  permanentDiscountPct        Int?
+  freePeptideCreditsPerPeriod Int?
+  freeShipping                Boolean?
+  freeBacAndSyringes          Boolean?
+  /// Free-text supply perks shown to admins and on the tier card.
+  supplyPerks                 String?
+  /// false = closed to new signups (existing members keep their benefits).
+  active                      Boolean        @default(true)
+  updatedById                 String?
+  updatedAt                   DateTime       @updatedAt
+
+  @@map("tier_benefit_overrides")
+}
+
+enum PromotionKind {
+  PERCENT_OFF // extra % off what the buyer pays after member pricing
+  FIXED_PRICE // a fixed unit price on listed products/sizes
+  BONUS_POINTS // purchase points multiplier
+  GRANT // one-time points / store credit / peptide credits to every member of the audience
+  FREE_SHIPPING
+}
+
+enum PromotionAudience {
+  EVERYONE // every shopper, signed in or not
+  MEMBERS // every ACTIVE member, any tier
+  TIERS // ACTIVE members of the listed tiers
+}
+
+// Time-boxed promotion. Stacking rule: lib/promotions.ts (header).
+model Promotion {
+  id                  String            @id @default(cuid())
+  name                String
+  kind                PromotionKind
+  audience            PromotionAudience @default(MEMBERS)
+  tiers               MembershipTier[]
+  /// PERCENT_OFF: whole percent (1–90).
+  percentOff          Int?
+  /// BONUS_POINTS: 200 = 2× purchase points.
+  pointsMultiplierPct Int?
+  /// GRANT amounts.
+  grantPoints         Int?
+  grantCreditCents    Int?
+  grantPeptideCredits Int?
+  startsAt            DateTime
+  endsAt              DateTime
+  active              Boolean           @default(true)
+  /// Higher runs first. A non-stackable promo stops lower ones of its kind.
+  priority            Int               @default(0)
+  stackable           Boolean           @default(false)
+  /// GRANT: when it was last run (each member is granted once, ever).
+  grantedAt           DateTime?
+  createdById         String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  items               PromotionItem[]
+
+  @@index([active, endsAt])
+  @@map("promotions")
+}
+
+// FIXED_PRICE targets: one row per product (variantKey "") or size.
+model PromotionItem {
+  id          String    @id @default(cuid())
+  promotionId String
+  productId   String
+  variantKey  String    @default("")
+  priceCents  Int
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionId, productId, variantKey])
+  @@index([productId])
+  @@map("promotion_items")
+}
+
+// Every admin change to a member's account (points, store credit, peptide
+// credits, tier, comp/extend days, note) and every promo grant. The unique
+// key IS the idempotency guard: it is written in the same transaction as the
+// change, so a repeated submit changes nothing.
+model AccountAdjustment {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  userId    String
+  adminId   String?
+  kind      String // POINTS | CREDIT | PEPTIDE_CREDITS | TIER | EXTEND_DAYS | NOTE
+  amount    Int      @default(0)
+  detail    String?
+  reason    String
+  batchKey  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([batchKey])
+  @@map("account_adjustments")
+}
