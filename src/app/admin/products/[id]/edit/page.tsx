@@ -5,7 +5,8 @@ import { useRouter, useParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ArrowLeft, Save, Loader2 } from 'lucide-react'
-import { ProductVariantsEditor } from '@/components/admin/product-variants-editor'
+import { ProductVariantsEditor, SIZES_AUTH_LOST } from '@/components/admin/product-variants-editor'
+import { RestoreDraftBar, SaveStatus, UnsavedBadge, adminRequest, requestReauth, useDraft, useLeaveWarning, type SaveState } from '@/components/admin/save-guard'
 import { ProductImagesEditor } from '@/components/admin/product-images-editor'
 import { parseMoneyToCents } from '@/lib/money'
 import { PriceHistory } from '@/components/admin/price-history'
@@ -80,6 +81,10 @@ export default function EditProductPage() {
   const [form, setForm] = useState<Form>(empty)
   /** What the server held when the form was (re)loaded: the stale-form baseline. */
   const [loaded, setLoaded] = useState<ProductRow | null>(null)
+  /** The values the form's edits started from (= loaded, or a restored draft's): diff + stale-form baseline. */
+  const [formBase, setFormBase] = useState<ProductRow | null>(null)
+  const [sizesDirty, setSizesDirty] = useState(0)
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -98,11 +103,15 @@ export default function EditProductPage() {
   }, [])
 
   const reload = useCallback(async (replaceForm: boolean) => {
-    const r = await fetch(`/api/admin/products/${id}`, { cache: 'no-store' })
-    const p = await r.json().catch(() => ({}))
-    if (!r.ok) throw new Error(p?.error ?? `Could not load this product (${r.status})`)
+    const r = await adminRequest<ProductRow>(`/api/admin/products/${id}`)
+    if (r.authLost) requestReauth(() => reload(replaceForm))
+    if (!r.ok) throw new Error(r.data.error ?? `Could not load this product (${r.status})`)
+    const p = r.data
     setLoaded(p)
-    if (replaceForm) setForm(formOf(p))
+    if (replaceForm) {
+      setForm(formOf(p))
+      setFormBase(p)
+    }
     return p as ProductRow
   }, [id])
 
@@ -123,60 +132,93 @@ export default function EditProductPage() {
   ) => setForm((f) => ({ ...f, [field]: e.target.value }))
 
   const sized = (variantCount ?? 0) > 0
+  const formDirty = !!formBase && JSON.stringify(form) !== JSON.stringify(formOf(formBase))
+  const dirty = formDirty || sizesDirty > 0
+  useLeaveWarning(dirty, 'This product has unsaved changes. Leave without saving?')
+  // Typed edits are kept on this device until saved (reload / crash / expired sign-in).
+  const draft = useDraft<{ form: Form; base: ProductRow | null }>(
+    `product:${id}`,
+    { form, base: formBase },
+    (d) => !d.base || JSON.stringify(d.form) === JSON.stringify(formOf(d.base)),
+    !loading,
+  )
+  const restoreDraft = () => {
+    const d = draft.restore()
+    if (!d?.base) return
+    setForm(d.form)
+    setFormBase(d.base)
+  }
+  useEffect(() => {
+    if (saveState.kind !== 'saved') return
+    const t = setTimeout(() => setSaveState({ kind: 'idle' }), 6000)
+    return () => clearTimeout(t)
+  }, [saveState])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!loaded) return
+    void save()
+  }
+
+  const fail = (text: string) => {
+    setError(text)
+    setSaveState({ kind: 'error', text })
+  }
+
+  const save = async (): Promise<void> => {
+    if (!formBase) return
     setSaving(true)
     setError('')
     setStale(false)
     setSuccess('')
+    setSaveState({ kind: 'saving' })
     try {
       // 1. Sizes first (their prices are what checkout charges).
       const sizeError = saveSizes.current ? await saveSizes.current() : null
-      if (sizeError) {
-        setError(sizeError)
+      if (sizeError === SIZES_AUTH_LOST) {
+        fail('Not saved — your sign-in expired. Your edits are kept; sign in again, then retry.')
+        requestReauth(save)
         return
       }
+      if (sizeError) return fail(sizeError)
       // 2. Only the product fields that changed, with the values the form
       //    showed for them — a form opened before someone else's save is
       //    refused instead of writing the stale values back.
       const next = valuesOf(form, sized)
-      if (typeof next === 'string') {
-        setError(next)
-        return
-      }
-      const base = valuesOf(formOf(loaded), sized) as Record<string, unknown>
+      if (typeof next === 'string') return fail(next)
+      const base = valuesOf(formOf(formBase), sized) as Record<string, unknown>
       const changed = Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(base[k]))
       if (changed.length === 0) {
-        setSuccess(saveSizes.current ? 'Saved.' : 'Nothing to save.')
+        setSuccess(sizesDirty || saveSizes.current ? 'Saved.' : 'Nothing to save.')
+        setSaveState({ kind: 'saved' })
         setHistoryKey((k) => k + 1)
         return
       }
-      const raw = loaded as unknown as Record<string, unknown>
+      const raw = formBase as unknown as Record<string, unknown>
       const body = {
         ...Object.fromEntries(changed.map((k) => [k, next[k]])),
         expected: Object.fromEntries(changed.map((k) => [k, k === 'shortDesc' && raw[k] == null ? null : raw[k]])),
       }
       // shortDesc: an empty box means "none".
       if ('shortDesc' in body && body.shortDesc === '') (body as Record<string, unknown>).shortDesc = undefined
-      const res = await fetch(`/api/admin/products/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      const d = await res.json().catch(() => null)
-      if (!res.ok) {
-        if (res.status === 409) setStale(true)
-        setError(res.status === 401 ? 'Not saved — your admin session expired. Reload and sign in again.' : typeof d?.error === 'string' ? d.error : `Save failed (${res.status})`)
+      const r = await adminRequest<ProductRow>(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+      if (r.authLost) {
+        fail('Not saved — your sign-in expired. Your edits are kept; sign in again, then retry.')
+        requestReauth(save)
         return
       }
-      // Show exactly what the server stored.
-      await reload(true)
+      if (!r.ok) {
+        if (r.status === 409) setStale(true)
+        return fail(r.data.error ?? `Save failed (${r.status}) — your edits are still here.`)
+      }
+      // Show exactly what the server stored (the save returns the row).
+      setLoaded((cur) => ({ ...(cur ?? r.data), ...r.data }))
+      setFormBase(r.data)
+      setForm(formOf(r.data))
       setHistoryKey((k) => k + 1)
       setSuccess('Product saved — live on the store now.')
+      setSaveState({ kind: 'saved' })
     } catch {
-      setError('Save failed — check your connection and try again')
+      fail('Save failed — check your connection and try again. Your edits are still here.')
     } finally {
       setSaving(false)
     }
@@ -200,7 +242,13 @@ export default function EditProductPage() {
           <h1 className="text-2xl font-bold">Edit Product</h1>
           <p className="text-white/40 text-sm mt-0.5">{form.name}</p>
         </div>
+        {dirty && <span className="ml-auto"><UnsavedBadge /></span>}
       </div>
+      {draft.pending && (
+        <div className="mb-5">
+          <RestoreDraftBar savedAt={draft.pending.savedAt} what="product edits" onRestore={restoreDraft} onDiscard={draft.discard} />
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Basic Info */}
@@ -223,7 +271,7 @@ export default function EditProductPage() {
             <h2 className="font-semibold text-white/80">Product Images</h2>
             <p className="text-xs text-white/40 mt-1">
               The <strong className="text-white/60">Card</strong> image (first one) is what shows on the shop &amp; homepage cards.
-              Add a photo, then hover any image to make it the card image or remove it. Changes go live right away.
+              Add a photo, then hover any image to make it the card image or remove it. Pick a size under a photo to show it only when that size is selected (cards show the cheapest size’s photo). Changes go live right away.
             </p>
           </div>
           <ProductImagesEditor productId={id as string} />
@@ -318,7 +366,7 @@ export default function EditProductPage() {
             Each size (dose or pack) has its own price and stock — that is exactly what the store shows and checkout charges.
             Save changes saves every edited size too.
           </p>
-          <ProductVariantsEditor productId={id as string} onCountChange={setVariantCount} onSaved={onSizesSaved} registerSaveAll={registerSaveAll} />
+          <ProductVariantsEditor productId={id as string} onCountChange={setVariantCount} onSaved={onSizesSaved} registerSaveAll={registerSaveAll} onDirtyChange={setSizesDirty} />
         </div>
 
         <PriceHistory productId={id as string} refreshKey={historyKey} onReverted={() => { onSizesSaved(); window.location.reload() }} />
@@ -327,19 +375,21 @@ export default function EditProductPage() {
         {error && (
           <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300 flex flex-wrap items-center gap-3">
             <span className="flex-1">{error}</span>
-            {stale && <button type="button" onClick={() => { setStale(false); setError(''); reload(true) }} className="underline">Reload current values</button>}
+            {stale && <button type="button" onClick={() => { setStale(false); setError(''); setSaveState({ kind: 'idle' }); reload(true) }} className="underline">Reload current values (drops your edits to this form)</button>}
           </div>
         )}
         {success && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-emerald-300 text-sm">✓ {success}</p>}
 
-        <div className="flex gap-3">
-          <Button type="submit" disabled={saving} size="lg">
+        <div className="flex flex-wrap items-center gap-3 sticky bottom-0 py-3 bg-[#0f0f12]/90 backdrop-blur z-10">
+          <Button type="submit" disabled={saving} size="lg" data-testid="product-save" className={dirty && !saving ? 'shadow-[0_0_22px_-4px_rgba(99,102,241,0.85)]' : ''}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-            Save Changes
+            {saving ? 'Saving…' : 'Save Changes'}
           </Button>
           <Button type="button" variant="secondary" size="lg" onClick={() => router.push('/admin/products')}>
             Cancel
           </Button>
+          {dirty && saveState.kind === 'idle' && <UnsavedBadge />}
+          <SaveStatus state={saveState} />
         </div>
       </form>
     </div>
