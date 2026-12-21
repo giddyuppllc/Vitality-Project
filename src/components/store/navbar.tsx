@@ -5,7 +5,8 @@ import Image from 'next/image'
 import { ShoppingCart, User, Menu, X, ChevronDown, Search } from 'lucide-react'
 import { useCart, useCartItemCount, useCartHydrated } from '@/hooks/useCart'
 import { useSession, signOut } from 'next-auth/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { buttonClasses } from '@/components/ui/button'
 import { SearchBar } from '@/components/store/search-bar'
 import { useAccountPortals } from '@/components/store/account-portals'
@@ -39,9 +40,19 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
   const portals = portalLinks(useAccountPortals())
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const pathname = usePathname()
+  // Something just landed in the cart: bump re-keys the badge + icon so their
+  // pop animation plays (only on an increase after hydration, never on load).
+  const [bump, setBump] = useState(0)
+  const prevCount = useRef<number | null>(null)
+  useEffect(() => {
+    if (!hydrated) return
+    if (prevCount.current !== null && itemCount > prevCount.current) setBump((b) => b + 1)
+    prevCount.current = itemCount
+  }, [itemCount, hydrated])
 
   return (
-    <nav className="fixed top-0 w-full z-50 glass-elevated border-b border-white/10">
+    <nav aria-label="Main" className="store-nav relative w-full glass-elevated !rounded-none !border-x-0 !border-t-0 border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20 md:h-44">
 
@@ -52,7 +63,7 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
               alt="The Vitality Project"
               width={900}
               height={900}
-              className="h-16 md:h-40 w-auto object-contain"
+              className="h-20 md:h-40 w-auto object-contain -my-1 md:my-0"
               style={{ filter: 'invert(1) hue-rotate(180deg) brightness(1.15)' }}
               priority
             />
@@ -63,10 +74,10 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
             {/* Shop dropdown */}
             <div className="relative group">
               <button type="button" aria-haspopup="true" className="flex items-center gap-1 text-sm text-white/60 hover:text-white transition-colors py-2">
-                Shop <ChevronDown className="w-3.5 h-3.5 mt-0.5" />
+                Shop <ChevronDown className="w-3.5 h-3.5 mt-0.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />
               </button>
-              <div className="absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-150">
-                <div className="glass rounded-xl py-1.5 w-52 shadow-xl">
+              <div className="store-menu absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                <div className="glass rounded-xl py-1.5 w-52 shadow-xl shadow-black/40">
                   {shopCategories.map((cat) => (
                     <Link
                       key={cat.href}
@@ -87,10 +98,10 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
             {/* Learn dropdown */}
             <div className="relative group">
               <button type="button" aria-haspopup="true" className="flex items-center gap-1 text-sm text-white/60 hover:text-white transition-colors py-2">
-                Learn <ChevronDown className="w-3.5 h-3.5 mt-0.5" />
+                Learn <ChevronDown className="w-3.5 h-3.5 mt-0.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />
               </button>
-              <div className="absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-150">
-                <div className="glass rounded-xl py-1.5 w-56 shadow-xl">
+              <div className="store-menu absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                <div className="glass rounded-xl py-1.5 w-56 shadow-xl shadow-black/40">
                   {learnLinks.map((link) => (
                     <Link
                       key={link.href}
@@ -106,33 +117,38 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
 
             <Link
               href="/membership"
-              className="text-sm text-brand-300 hover:text-brand-200 transition-colors font-medium flex items-center gap-1.5"
+              aria-current={pathname === '/membership' ? 'page' : undefined}
+              className="store-nav-link py-2 text-sm text-brand-300 hover:text-brand-200 transition-colors font-medium flex items-center gap-1.5"
             >
               Membership
             </Link>
 
             <Link
               href="/blog"
-              className="text-sm text-white/60 hover:text-white transition-colors"
+              aria-current={pathname === '/blog' ? 'page' : undefined}
+              className="store-nav-link py-2 text-sm text-white/60 hover:text-white aria-[current=page]:text-white transition-colors"
             >
               Blog
             </Link>
 
             <Link
               href="/about"
-              className="text-sm text-white/60 hover:text-white transition-colors"
+              aria-current={pathname === '/about' ? 'page' : undefined}
+              className="store-nav-link py-2 text-sm text-white/60 hover:text-white aria-[current=page]:text-white transition-colors"
             >
               About
             </Link>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-2">
             {/* Search */}
             <button
+              type="button"
               onClick={() => setSearchOpen((v) => !v)}
-              className="p-2 text-white/60 hover:text-white transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/5 transition-colors"
               aria-label="Search"
+              aria-expanded={searchOpen}
             >
               <Search className="w-5 h-5" />
             </button>
@@ -141,11 +157,14 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
             <Link
               href="/cart"
               aria-label={hydrated && itemCount > 0 ? `Cart, ${itemCount} item${itemCount === 1 ? '' : 's'}` : 'Cart'}
-              className="relative p-2 text-white/60 hover:text-white transition-colors"
+              className="relative w-11 h-11 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/5 transition-colors"
             >
-              <ShoppingCart className="w-5 h-5" />
+              <ShoppingCart key={`c${bump}`} className={`w-5 h-5 ${bump ? 'store-cart-nudge' : ''}`} />
               {hydrated && itemCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-brand-500 rounded-full text-xs flex items-center justify-center text-white font-bold">
+                <span
+                  key={`b${bump}`}
+                  className={`absolute top-0 right-0 min-w-5 h-5 px-1 bg-brand-500 rounded-full text-xs flex items-center justify-center text-white font-bold shadow-[0_0_12px_rgba(98,112,242,0.8)] ${bump ? 'store-badge' : ''}`}
+                >
                   {itemCount > 9 ? '9+' : itemCount}
                 </span>
               )}
@@ -154,10 +173,10 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
             {/* Account */}
             {session ? (
               <div className="relative group">
-                <button type="button" aria-label="Account menu" aria-haspopup="true" className="flex items-center gap-2 p-2 text-white/60 hover:text-white transition-colors">
+                <button type="button" aria-label="Account menu" aria-haspopup="true" className="w-11 h-11 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/5 transition-colors">
                   <User className="w-5 h-5" />
                 </button>
-                <div className="absolute right-0 top-full mt-2 w-48 glass rounded-xl p-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all">
+                <div className="store-menu absolute right-0 top-full mt-2 w-48 glass rounded-xl p-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                   <Link href="/account" className="block px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-lg">My Account</Link>
                   <Link href="/account/orders" className="block px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-lg">Orders</Link>
                   {portals.map((p) =>
@@ -188,7 +207,7 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
             {/* Mobile toggle */}
             <button
               type="button"
-              className="md:hidden p-2 text-white/60 hover:text-white"
+              className="md:hidden w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-white/70 hover:text-white hover:bg-white/5"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileOpen}
@@ -201,7 +220,7 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
 
       {/* Search drawer */}
       {searchOpen && (
-        <div className="border-t border-white/10 bg-dark-900/70 backdrop-blur px-4 py-3">
+        <div className="store-drop border-t border-white/10 bg-[#0d0f22]/95 backdrop-blur-xl px-4 py-3">
           <div className="max-w-2xl mx-auto">
             <SearchBar autoFocus variant="full" onClose={() => setSearchOpen(false)} />
           </div>
@@ -210,7 +229,7 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
 
       {/* Mobile nav */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-white/10 px-4 py-4 space-y-1">
+        <div className="store-drop md:hidden border-t border-white/10 bg-[#0d0f22]/95 backdrop-blur-xl px-4 py-4 space-y-1 max-h-[75dvh] overflow-y-auto overscroll-contain shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]">
           <p className="text-xs font-medium text-white/30 uppercase tracking-wider px-3 pb-1">Shop</p>
           {shopCategories.map((cat) => (
             <Link

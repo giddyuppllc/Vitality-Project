@@ -27,7 +27,8 @@ export function CoaPublicSearchBar({ defaultValue = '' }: { defaultValue?: strin
   return (
     <form
       onSubmit={submit}
-      className="glass rounded-2xl flex items-center gap-3 px-5 py-4"
+      role="search"
+      className="glass rounded-2xl flex items-center gap-2 sm:gap-3 pl-4 pr-2 sm:px-5 py-2 sm:py-3 focus-within:!border-brand-400/60 focus-within:shadow-[0_0_0_4px_rgba(129,147,248,0.15),0_16px_40px_-20px_rgba(98,112,242,0.8)]"
     >
       <Search className="w-5 h-5 text-white/40 shrink-0" />
       <input
@@ -35,14 +36,15 @@ export function CoaPublicSearchBar({ defaultValue = '' }: { defaultValue?: strin
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Search by compound name, lot number, or strength..."
-        className="flex-1 bg-transparent text-base text-white placeholder:text-white/35 outline-none"
+        aria-label="Search certificates by compound name, lot number, or strength"
+        className="flex-1 min-w-0 min-h-11 bg-transparent text-base text-white placeholder:text-white/50 outline-none"
         autoFocus
       />
       {value && (
         <button
           type="button"
           onClick={clear}
-          className="p-1.5 text-white/40 hover:text-white transition-colors"
+          className="w-11 h-11 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/5 transition-colors"
           aria-label="Clear search"
         >
           <X className="w-4 h-4" />
@@ -50,7 +52,7 @@ export function CoaPublicSearchBar({ defaultValue = '' }: { defaultValue?: strin
       )}
       <button
         type="submit"
-        className="text-xs uppercase tracking-widest text-brand-300 hover:text-brand-200 px-3 py-1.5 font-semibold"
+        className="min-h-11 rounded-xl text-xs uppercase tracking-widest text-brand-200 hover:text-white hover:bg-brand-500/20 px-3 sm:px-4 font-semibold"
       >
         Search
       </button>

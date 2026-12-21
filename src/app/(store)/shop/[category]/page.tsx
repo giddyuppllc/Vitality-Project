@@ -28,7 +28,7 @@ export default async function CategoryPage({ params }: Props) {
   if (!category) notFound();
 
   return (
-    <main className="min-h-screen bg-[#0a0d12] text-white">
+    <div className="min-h-screen text-white">
       <div className="mx-auto max-w-6xl px-6 py-12">
         {/* Breadcrumb */}
         <nav className="text-xs text-white/40 mb-4">
@@ -58,13 +58,13 @@ export default async function CategoryPage({ params }: Props) {
             No products in this category yet.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="store-grid grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
             {category.products.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

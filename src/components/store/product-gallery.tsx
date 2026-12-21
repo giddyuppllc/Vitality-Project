@@ -29,7 +29,7 @@ export function ProductGallery({
   const shown = (sel?.variantId && sizeImages[sel.variantId]) || main
   return (
     <div className="space-y-4">
-      <div className="relative aspect-square rounded-2xl overflow-hidden glass group">
+      <div className="relative aspect-square rounded-2xl overflow-hidden glass group" data-tilt="0.6">
         <Image
           key={shown.url}
           src={shown.url}

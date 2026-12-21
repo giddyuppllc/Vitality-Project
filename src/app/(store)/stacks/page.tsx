@@ -27,7 +27,7 @@ const TIERS = [
 export default async function StacksIndexPage() {
   const stacks = await availableStacks();
   return (
-    <main className="min-h-screen bg-[#0a0d12] text-white">
+    <div className="min-h-screen text-white">
       <div className="mx-auto max-w-6xl px-6 py-16">
         {/* ── Hero with discount ladder ───────────────────────── */}
         <div className="mb-10 grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-8 items-center">
@@ -81,14 +81,14 @@ export default async function StacksIndexPage() {
         </div>
 
         {/* ── Stack cards ─────────────────────────────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="store-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {stacks.map(({ stack: s, count }) => {
             const tier = TIERS.slice().reverse().find((t) => count >= t.count);
             return (
               <Link
                 key={s.slug}
                 href={`/stacks/${s.slug}`}
-                className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] overflow-hidden hover:border-emerald-400/45 hover:bg-white/[0.04] transition-all hover:-translate-y-0.5"
+                className="group glass card-hover rounded-2xl overflow-hidden"
                 data-testid={`stack-card-${s.slug}`}
               >
                 <div className={`relative aspect-[5/3] bg-gradient-to-br ${s.accentClass ?? "from-white/[0.06] to-white/[0.02]"} overflow-hidden`}>
@@ -148,6 +148,6 @@ export default async function StacksIndexPage() {
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

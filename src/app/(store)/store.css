@@ -1,0 +1,428 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   STOREFRONT MOTION + POLISH LAYER (vitalityproject.global)
+
+   The store's counterpart to the clubhouse motion layer (src/app/vip/vip.css).
+   Same tokens (src/lib/vip/motion.ts), same rules of the road:
+   - per-frame work is transform / opacity / translate / scale only;
+   - scroll reveals are CSS scroll-driven animations inside @supports, so a
+     browser without them shows the static page, and nothing here ever hides
+     content the static page would show;
+   - big movement (entrances, reveals, tilt, Ken Burns) is desktop-only, as in
+     the clubhouse; phones keep the press / glow feedback;
+   - everything stops under prefers-reduced-motion (bottom of file).
+   Everything is scoped to .store-scope (the store layout's wrapper), so the
+   admin and the clubhouse are untouched even after a client navigation.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.store-scope {
+  --s-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --s-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --s-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --s-dur-tap: 120ms;
+  --s-dur-fast: 180ms;
+  --s-dur: 320ms;
+  --s-accent-rgb: 129 147 248; /* brand-400 */
+}
+
+/* In-page anchors land below the sticky header, not under it. */
+.store-scope [id] { scroll-margin-top: calc(var(--store-header-h, 6rem) + 1rem); }
+
+/* ── Readability: very faint text on the dark field failed WCAG AA (4.5:1).
+   Lift the faintest white tints to a readable level — still visibly
+   secondary. (Mirrors the clubhouse rule in vip.css.) ── */
+@layer utilities {
+  /* Zero-specificity scope (:where) so hover:/group-hover: colour variants
+     still win over these. */
+  :where(.store-scope) :is(.text-white\/20, .text-white\/25, .text-white\/30, .text-white\/35, .text-white\/40, .text-white\/45) {
+    color: rgb(255 255 255 / 0.6);
+  }
+  :where(.store-scope) .text-white\/50 { color: rgb(255 255 255 / 0.64); }
+  :where(.store-scope) :is(.placeholder\:text-white\/20, .placeholder\:text-white\/30, .placeholder\:text-white\/40)::placeholder {
+    color: rgb(255 255 255 / 0.5);
+  }
+}
+
+/* ── Focus: every interactive element shows where the keyboard is. ── */
+/* In the base layer, so a component's own focus ring (focus-visible:ring-*
+   with outline-none) still wins and nothing gets a double ring. */
+@layer base {
+  :where(.store-scope) :is(a, button, summary, [role='button'], select):focus-visible {
+    outline: 2px solid rgb(var(--s-accent-rgb) / 0.9);
+    outline-offset: 2px;
+  }
+}
+
+/* ── Sticky header: a deeper shadow and a lit hairline once the page moves. ── */
+#store-header { transition: box-shadow var(--s-dur) var(--s-ease-out); }
+#store-header[data-scrolled] {
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9), 0 1px 0 rgb(var(--s-accent-rgb) / 0.18);
+}
+#store-header .store-nav,
+#store-header .store-nav:hover {
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  transition: background-color var(--s-dur) ease;
+}
+/* Once content scrolls under it, the bar turns near-opaque so text passing
+   beneath never tangles with the menu. */
+#store-header[data-scrolled] .store-nav,
+#store-header[data-scrolled] .store-nav:hover {
+  background-color: rgba(13, 15, 34, 0.9);
+}
+/* Phones: the bar is small and always over content, so keep it solid. */
+@media (max-width: 767.98px) {
+  #store-header .store-nav,
+  #store-header .store-nav:hover { background-color: rgba(13, 15, 34, 0.92); }
+}
+/* Nav links: an underline that draws in from the left. */
+.store-nav-link { position: relative; }
+.store-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(var(--s-accent-rgb)), rgb(167 139 250));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--s-dur) var(--s-ease-out);
+}
+@media (hover: hover) {
+  .store-nav-link:hover::after { transform: scaleX(1); }
+}
+.store-nav-link[aria-current='page']::after { transform: scaleX(1); }
+
+/* Dropdown menus drop in rather than blink on. */
+.store-menu { transform: translate3d(0, -6px, 0); transition: opacity var(--s-dur-fast) ease, transform var(--s-dur) var(--s-ease-out), visibility 0s linear var(--s-dur-fast); }
+.group:hover > .store-menu,
+.group:focus-within > .store-menu { transform: none; transition-delay: 0s; }
+
+/* Mobile menu slides down. */
+@keyframes store-drop {
+  from { opacity: 0; transform: translate3d(0, -8px, 0); }
+  to { opacity: 1; transform: none; }
+}
+.store-drop { animation: store-drop 260ms var(--s-ease-out); }
+
+/* ── Cart badge: pops when something lands in the cart. ── */
+@keyframes store-badge-pop {
+  0% { transform: scale(0.4); }
+  55% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@keyframes store-badge-ring {
+  from { opacity: 0.85; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.4); }
+}
+.store-badge { animation: store-badge-pop 520ms var(--s-ease-spring); }
+.store-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px rgb(var(--s-accent-rgb));
+  animation: store-badge-ring 700ms var(--s-ease-out) forwards;
+  pointer-events: none;
+}
+@keyframes store-cart-nudge {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-12deg) scale(1.12); }
+  60% { transform: rotate(8deg) scale(1.05); }
+}
+.store-cart-nudge { animation: store-cart-nudge 600ms var(--s-ease-out); }
+
+/* Added-to-cart confirmation on the button. */
+@keyframes store-swap-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.store-swap { display: inline-flex; align-items: center; gap: inherit; animation: store-swap-in 360ms var(--s-ease-spring); }
+
+/* ── Page entrance: the page's top-level blocks rise in a short stagger
+   (desktop). `backwards` fill, so nothing stays transformed afterwards and
+   fixed dialogs inside a page stay fixed. The first block (usually the LCP)
+   never starts invisible. ── */
+@keyframes store-enter {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes store-enter-soft {
+  from { transform: translate3d(0, 8px, 0); }
+  to { transform: none; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .store-main > * { animation: store-enter-soft 620ms var(--s-ease-out) backwards; }
+  .store-main > * > :where(section, div, header, aside, nav):not(:has(.fixed)) {
+    animation: store-enter 640ms var(--s-ease-out) backwards;
+  }
+  .store-main > * > :first-child { animation-name: store-enter-soft; }
+  .store-main > * > :nth-child(2) { animation-delay: 70ms; }
+  .store-main > * > :nth-child(3) { animation-delay: 130ms; }
+  .store-main > * > :nth-child(n + 4) { animation-delay: 180ms; }
+}
+
+/* Hero copy: each line rises in turn (opt-in with .store-rise + --i). */
+.store-rise { animation: store-enter 760ms var(--s-ease-out) backwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+
+/* ── Scroll reveals: card grids and opt-in `.store-reveal` blocks rise into
+   place as they enter the viewport. Pure CSS (view timelines); anything
+   already on screen at load is past the range, so it renders final. ── */
+@keyframes store-reveal {
+  from { opacity: 0; transform: translate3d(0, 30px, 0) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .store-main .store-grid > *,
+    .store-main .store-reveal {
+      animation: store-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 160px;
+    }
+    .store-main .store-grid > :nth-child(4n + 2) { animation-range: entry 0% entry 200px; }
+    .store-main .store-grid > :nth-child(4n + 3) { animation-range: entry 0% entry 240px; }
+    .store-main .store-grid > :nth-child(4n + 4) { animation-range: entry 0% entry 280px; }
+  }
+}
+
+/* ── Cards: lift, accent edge glow, pointer spotlight, tilt, picture pan.
+   .card-hover is the store's card class (globals.css gives it the base lift);
+   this adds the light that follows the pointer and the depth. ── */
+.store-scope .card-hover {
+  position: relative;
+  isolation: isolate;
+  transition:
+    translate var(--s-dur) var(--s-ease-out),
+    scale var(--s-dur-fast) var(--s-ease-out),
+    transform 420ms var(--s-ease-out),
+    box-shadow var(--s-dur) var(--s-ease-out),
+    border-color var(--s-dur) var(--s-ease-out),
+    background-color var(--s-dur-fast) ease;
+}
+.store-scope .card-hover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgb(var(--s-accent-rgb) / 0.16), transparent 62%);
+  transition: opacity var(--s-dur) ease;
+}
+/* Sheen: a soft diagonal light crosses the card once on hover. */
+.store-scope .card-hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.07) 50%, transparent 60%);
+  background-size: 250% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
+  transition: background-position 900ms var(--s-ease-out);
+}
+@media (hover: hover) {
+  .store-scope .card-hover:hover {
+    transform: none;
+    translate: 0 -4px;
+    border-color: rgb(var(--s-accent-rgb) / 0.45);
+    box-shadow:
+      0 0 0 1px rgb(var(--s-accent-rgb) / 0.10) inset,
+      0 26px 54px -26px rgb(var(--s-accent-rgb) / 0.65),
+      0 14px 30px -18px rgba(0, 0, 0, 0.85);
+  }
+  .store-scope .card-hover:hover::before { opacity: 1; }
+  .store-scope .card-hover:hover::after { background-position: -30% 0; }
+}
+.store-scope .card-hover:active { scale: 0.985; transition-duration: var(--s-dur-tap); }
+.store-tilt-on {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) !important;
+  transition-duration: var(--s-dur), var(--s-dur-fast), 90ms, var(--s-dur), var(--s-dur), var(--s-dur-fast);
+}
+.store-tilt-on .store-pan { translate: calc(var(--px, 0) * -8px) calc(var(--py, 0) * -6px); }
+.store-pan { transition: translate 500ms var(--s-ease-out); }
+
+/* Icon chips inside cards glow and nudge up on hover. */
+.store-icon { transition: transform 420ms var(--s-ease-spring), box-shadow var(--s-dur) ease, background-color var(--s-dur) ease; }
+@media (hover: hover) {
+  .group:hover .store-icon {
+    transform: translate3d(0, -2px, 0) scale(1.08);
+    background-color: rgb(var(--s-accent-rgb) / 0.2);
+    box-shadow: 0 0 22px -4px rgb(var(--s-accent-rgb) / 0.8);
+  }
+}
+
+/* Product-card photo: a second photo (when the product has one) cross-fades
+   in on hover; otherwise the vial eases closer. */
+.store-photo-alt { opacity: 0; transition: opacity 520ms var(--s-ease-out), scale 700ms var(--s-ease-out); }
+@media (hover: hover) {
+  .group:hover .store-photo-alt { opacity: 1; }
+  .group:hover .store-photo-main { scale: 1.06; }
+}
+.store-photo-main { transition: scale 700ms var(--s-ease-out), opacity 520ms ease; }
+.group:hover .store-photo-main.has-alt { opacity: 0; }
+
+/* Size chips on cards light up one after another on hover. */
+.store-chip { transition: color var(--s-dur-fast) ease, border-color var(--s-dur-fast) ease, background-color var(--s-dur-fast) ease, transform var(--s-dur) var(--s-ease-spring); }
+@media (hover: hover) {
+  .group:hover .store-chip {
+    color: rgb(224 231 255);
+    border-color: rgb(var(--s-accent-rgb) / 0.45);
+    background-color: rgb(var(--s-accent-rgb) / 0.12);
+    transform: translate3d(0, -1px, 0);
+  }
+  .group:hover .store-chip:nth-child(2) { transition-delay: 40ms; }
+  .group:hover .store-chip:nth-child(3) { transition-delay: 80ms; }
+  .group:hover .store-chip:nth-child(n + 4) { transition-delay: 120ms; }
+}
+
+/* ── Buttons: solid brand buttons get a light sheen on hover and a soft
+   glow; every button and pill link presses in on tap. ── */
+.store-scope :is(a, button):is([class*='bg-brand-500'], [class*='bg-brand-600']):not([class*='bg-brand-500/']):not([class*='bg-brand-600/']) {
+  background-image: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.28) 50%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 135% 0;
+  background-repeat: no-repeat;
+  transition:
+    background-position 800ms var(--s-ease-out),
+    background-color var(--s-dur-fast) ease,
+    color var(--s-dur-fast) ease,
+    border-color var(--s-dur-fast) ease,
+    box-shadow var(--s-dur) var(--s-ease-out),
+    scale var(--s-dur-tap) var(--s-ease-out),
+    translate var(--s-dur) var(--s-ease-out),
+    opacity var(--s-dur-fast) ease;
+}
+@media (hover: hover) {
+  .store-scope :is(a, button):is([class*='bg-brand-500'], [class*='bg-brand-600']):not([class*='bg-brand-500/']):not([class*='bg-brand-600/']):not(:disabled):hover {
+    background-position: -35% 0;
+    translate: 0 -1px;
+    box-shadow: 0 14px 34px -12px rgb(98 112 242 / 0.85), 0 0 0 1px rgb(255 255 255 / 0.08) inset;
+  }
+  .store-scope :is(a, button)[class*='border-brand-500']:not(:disabled):hover {
+    box-shadow: 0 0 24px -6px rgb(98 112 242 / 0.7);
+  }
+}
+.store-scope button:not(:disabled):active,
+.store-scope a[class*='rounded']:not(.card-hover):active,
+.store-scope summary:active { scale: 0.965; }
+@layer components {
+  .store-scope button,
+  .store-scope a[class*='rounded'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate, background-position;
+    transition-duration: var(--s-dur-fast);
+    transition-timing-function: var(--s-ease-out);
+  }
+}
+
+/* Fields light up while you type. */
+.store-scope :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) {
+  transition: border-color var(--s-dur-fast) ease, box-shadow var(--s-dur) var(--s-ease-out), background-color var(--s-dur-fast) ease;
+}
+.store-scope :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):focus {
+  border-color: rgb(var(--s-accent-rgb) / 0.65);
+  box-shadow: 0 0 0 4px rgb(var(--s-accent-rgb) / 0.15), 0 12px 30px -16px rgb(var(--s-accent-rgb) / 0.7);
+}
+
+/* ── Hero + banners ── */
+@keyframes store-kenburns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.1) translate3d(-1.5%, -1%, 0); }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .store-kenburns { animation: store-kenburns 34s ease-in-out infinite alternate; transform-origin: 60% 40%; }
+}
+/* A glow that breathes behind a call to action. */
+@keyframes store-aurora {
+  0% { transform: translate3d(-8%, 0, 0) scale(1); opacity: 0.55; }
+  50% { transform: translate3d(6%, -6%, 0) scale(1.1); opacity: 0.85; }
+  100% { transform: translate3d(-4%, 4%, 0) scale(1.04); opacity: 0.6; }
+}
+.store-aurora {
+  position: absolute;
+  inset: -30% 10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 50% at 30% 50%, rgb(98 112 242 / 0.35), transparent 70%),
+    radial-gradient(35% 45% at 70% 45%, rgb(167 139 250 / 0.28), transparent 70%);
+  filter: blur(30px);
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .store-aurora { animation: store-aurora 16s var(--s-ease-io) infinite alternate; }
+}
+/* Gradient headline text that slowly shifts its light. */
+@keyframes store-gradient-shift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+.store-shine-text {
+  background-image: linear-gradient(100deg, #a5b8fc 0%, #8193f8 30%, #c4b5fd 55%, #8193f8 80%, #a5b8fc 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 10px rgb(98 112 242 / 0.35));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .store-shine-text { animation: store-gradient-shift 7s var(--s-ease-io) infinite alternate; }
+}
+
+/* Scroll cue under the hero. */
+@keyframes store-cue { 0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.6; } 50% { transform: translate3d(0, 6px, 0); opacity: 1; } }
+.store-cue { animation: store-cue 2.2s ease-in-out infinite; }
+
+/* Skeletons (loading.tsx) match the final layout and shimmer. */
+@keyframes store-skel { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+.store-skel { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.05); border-radius: 12px; }
+.store-skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+  animation: store-skel 1.4s ease-in-out infinite;
+}
+
+/* Horizontal chip rail (category filter on phones). */
+.store-rail { scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.store-rail::-webkit-scrollbar { display: none; }
+
+/* ── Phones: footer and list links get a comfortable tap target. ── */
+@media (max-width: 767.98px) {
+  .store-footer-links a { display: inline-flex; align-items: center; min-height: 40px; }
+  .store-footer-links { row-gap: 0 !important; }
+  .store-footer-links > li { margin-top: 0 !important; }
+}
+
+/* ── Reduced motion: same content, no movement. ── */
+@media (prefers-reduced-motion: reduce) {
+  .store-main > *,
+  .store-main > * > *,
+  .store-rise,
+  .store-badge,
+  .store-badge::after,
+  .store-cart-nudge,
+  .store-swap,
+  .store-drop,
+  .store-kenburns,
+  .store-aurora,
+  .store-shine-text,
+  .store-cue,
+  .store-skel::after {
+    animation: none !important;
+  }
+  .store-tilt-on { transform: none !important; }
+  .store-tilt-on .store-pan { translate: none !important; }
+  .store-scope .card-hover:hover { translate: none; }
+  .store-scope .card-hover::after { display: none; }
+  .store-scope :is(a, button):active,
+  .store-scope summary:active { scale: none; }
+  .store-photo-main, .store-photo-alt, .store-chip, .store-icon, .store-menu { transition: none; }
+  .group:hover .store-photo-main { scale: none; }
+  .group:hover .store-icon, .group:hover .store-chip { transform: none; }
+}
