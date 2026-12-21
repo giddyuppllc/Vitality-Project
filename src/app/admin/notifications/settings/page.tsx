@@ -8,6 +8,7 @@ import { NOTIFICATIONS, NOTIFY_GROUP_ORDER, getNotificationDef } from '@/lib/not
 import { getNotificationToggles } from '@/lib/notify'
 import { STUCK_DAYS_SETTING } from '@/lib/notify/jobs'
 import { NotificationSettingsClient } from './settings-client'
+import { ownerAlertEmail } from '@/lib/site-settings'
 
 export const dynamic = 'force-dynamic'
 
@@ -73,7 +74,7 @@ export default async function NotificationSettingsPage() {
         groups={groups}
         toggles={toggles}
         stuckOrderDays={stuck ? Number.parseInt(stuck.value, 10) || 3 : 3}
-        adminEmailSet={!!process.env.ADMIN_EMAIL}
+        adminEmailSet={!!(await ownerAlertEmail())}
       />
 
       <section id="log" className="mt-10">

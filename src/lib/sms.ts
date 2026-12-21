@@ -11,6 +11,8 @@
  * Same fallback pattern as src/lib/email.ts so dev/CI builds never fail.
  */
 
+import { getSiteConfig } from '@/lib/site-settings'
+
 interface SmsArgs {
   to: string         // E.164 format, e.g. "+15555551234"
   body: string       // SMS text — Twilio caps each segment at 160 chars (or 70 for unicode)
@@ -76,18 +78,25 @@ export async function sendSMS({ to, body }: SmsArgs): Promise<SmsResult> {
 
 /**
  * Notify the business owner's cell of a site event (new order, new
- * application/lead, contact-form message). Destination is OWNER_SMS_NUMBER.
+ * application/lead, contact-form message). Destination is the alert phone in
+ * admin → Settings → Alerts & contacts, else OWNER_SMS_NUMBER.
  *
- * Best-effort and SELF-DISABLING: no-ops when OWNER_SMS_NUMBER isn't set, and
+ * Best-effort and SELF-DISABLING: no-ops when no number is set, and
  * the underlying sendSMS() dev-logs (no real send) when the Twilio creds are
  * absent — so the site runs fine before the number + creds are wired in.
  * Never throws; call it `void sendOwnerSms(...)` from request handlers so an
  * SMS hiccup can't break a checkout / application / contact submit.
  */
 export async function sendOwnerSms(body: string): Promise<void> {
-  const owner = process.env.OWNER_SMS_NUMBER
+  let owner: string | null = null
+  try {
+    // Admin → Settings → Alerts & contacts, then OWNER_SMS_NUMBER.
+    owner = (await getSiteConfig()).ownerSmsNumber
+  } catch {
+    owner = process.env.OWNER_SMS_NUMBER?.trim() || null
+  }
   if (!owner) {
-    console.info('[sms] owner alert skipped — OWNER_SMS_NUMBER not set')
+    console.info('[sms] owner alert skipped — no alert phone number set')
     return
   }
   try {

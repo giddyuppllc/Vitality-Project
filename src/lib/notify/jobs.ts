@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { adminAlertEmail, backInStock, lowStockAlert, reviewRequest } from '@/lib/email-templates'
 import { notifyAdmin, notifyEmail } from './index'
+import { ownerAlertEmail } from '@/lib/site-settings'
 
 /**
  * Scheduled store notifications, run by /api/cron/store-notifications.
@@ -222,9 +223,9 @@ export async function runStockNotifications(now = new Date()) {
     const r = await notifyAdmin({
       key: 'admin.low_stock',
       dedupeKey: `digest:${ymd(now)}`,
-      email: () =>
+      email: async () =>
         lowStockAlert({
-          adminEmail: process.env.ADMIN_EMAIL ?? '',
+          adminEmail: (await ownerAlertEmail()) ?? '',
           products: low.map((l) => ({ name: l.name, sku: l.sku, inventory: l.inventory })),
         }),
     })
