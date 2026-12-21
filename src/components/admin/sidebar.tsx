@@ -9,11 +9,15 @@ import {
   Settings, Tag, Truck, Link2, LogOut, Building2, Sparkles, Factory,
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
-  Menu, X, Calculator, Store, BadgePercent, HeartPulse, Server,
+  Menu, X, Calculator, Store, BadgePercent, HeartPulse, Server, Mail, ShoppingCart, Bot,
+  ShieldCheck, Undo2, HelpCircle,
 } from 'lucide-react'
+import { Gift, UserPlus } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
+import { Boxes } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
+import { visibleAdminLinks } from '@/lib/admin/permissions'
 
 interface NavItem {
   href: string
@@ -31,6 +35,7 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/customers', label: 'Customers', icon: Users },
   { href: '/admin/members', label: 'Members', icon: Crown },
   { href: '/admin/products', label: 'Products', icon: Package },
+  { href: '/admin/stock', label: 'Stock', icon: Boxes },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
   { href: '/admin/pricing', label: 'Pricing & margins', icon: Calculator },
   { href: '/admin/pricing-health', label: 'Pricing health', icon: HeartPulse },
@@ -49,19 +54,28 @@ const MORE: NavItem[] = [
   { href: '/admin/organizations', label: 'Organizations', icon: Building2 },
   { href: '/admin/wholesale', label: 'Wholesale', icon: Store },
   { href: '/admin/campaigns', label: 'Campaigns', icon: Send },
+  { href: '/admin/newsletter', label: 'Newsletter', icon: Mail },
+  { href: '/admin/abandoned-carts', label: 'Abandoned carts', icon: ShoppingCart },
   { href: '/admin/segments', label: 'Segments', icon: Filter },
   { href: '/admin/affiliates', label: 'Affiliates', icon: Link2 },
   { href: '/admin/discounts', label: 'Discounts', icon: Tag },
   { href: '/admin/credits', label: 'Credits & Loyalty', icon: Sparkles },
+  { href: '/admin/gift-codes', label: 'Gift codes', icon: Gift },
+  { href: '/admin/referrals', label: 'Referrals', icon: UserPlus },
   { href: '/admin/tags', label: 'Tags', icon: TagsIcon },
   { href: '/admin/tasks', label: 'Tasks', icon: CheckSquare },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
+  { href: '/admin/questions', label: 'Product Q&A', icon: HelpCircle },
+  { href: '/admin/returns', label: 'Returns', icon: Undo2 },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
+  { href: '/admin/reports', label: 'Sales reports', icon: BarChart2 },
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
+  { href: '/admin/chats', label: 'AI chat transcripts', icon: Bot },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },
   { href: '/admin/audit', label: 'Audit Log', icon: FileSearch },
   { href: '/admin/system', label: 'System Health', icon: Server },
   { href: '/admin/cron-status', label: 'Cron Status', icon: Activity },
+  { href: '/admin/staff', label: 'Staff & roles', icon: ShieldCheck },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -69,8 +83,12 @@ function isActive(pathname: string, item: NavItem): boolean {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
 }
 
-export function AdminSidebar() {
+export function AdminSidebar({ role = 'ADMIN' }: { role?: string }) {
   const pathname = usePathname()
+  // Staff (FULFILMENT) see only the pages they may open, as one flat list.
+  const allowed = visibleAdminLinks(role)
+  const staffItems = allowed ? [...PRIMARY, ...MORE].filter((i) => allowed.includes(i.href)) : null
+  const showBell = allowed === null
   const inMore = MORE.some((i) => isActive(pathname, i))
   const [moreOpen, setMoreOpen] = useState(inMore)
   // Mobile drawer state. On desktop (lg+) the sidebar is always in-flow and
@@ -134,7 +152,7 @@ export function AdminSidebar() {
           <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 leading-none">Admin</div>
           <div className="font-bold text-gradient text-sm leading-tight truncate">VITALITY PROJECT</div>
         </div>
-        <NotificationBell />
+        {showBell ? <NotificationBell /> : null}
       </div>
 
       {/* Overlay behind the drawer (below lg only) */}
@@ -164,7 +182,7 @@ export function AdminSidebar() {
           </div>
           {/* Bell on desktop; close button on mobile drawer. */}
           <div className="hidden lg:block">
-            <NotificationBell />
+            {showBell ? <NotificationBell /> : null}
           </div>
           <button
             type="button"
@@ -178,18 +196,24 @@ export function AdminSidebar() {
 
         {/* Nav */}
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {PRIMARY.map(renderItem)}
+          {staffItems ? (
+            staffItems.map(renderItem)
+          ) : (
+            <>
+              {PRIMARY.map(renderItem)}
 
-          <button
-            type="button"
-            onClick={() => setMoreOpen((v) => !v)}
-            aria-expanded={moreOpen}
-            className="mt-3 flex w-full items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white/30 hover:text-white/70 hover:bg-white/5 transition-all"
-          >
-            <span>More</span>
-            <ChevronDown className={cn('w-4 h-4 transition-transform', moreOpen ? '' : '-rotate-90')} />
-          </button>
-          {moreOpen ? <div className="space-y-1">{MORE.map(renderItem)}</div> : null}
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+                className="mt-3 flex w-full items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white/30 hover:text-white/70 hover:bg-white/5 transition-all"
+              >
+                <span>More</span>
+                <ChevronDown className={cn('w-4 h-4 transition-transform', moreOpen ? '' : '-rotate-90')} />
+              </button>
+              {moreOpen ? <div className="space-y-1">{MORE.map(renderItem)}</div> : null}
+            </>
+          )}
         </nav>
 
         {/* Footer */}

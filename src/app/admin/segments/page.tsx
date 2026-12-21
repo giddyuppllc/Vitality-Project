@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Plus, Edit, Users } from 'lucide-react'
+import { Plus, Edit, Users, Download } from 'lucide-react'
 import { parseSegmentFilters, quickCount } from '@/lib/segments'
 
 export const dynamic = 'force-dynamic'
@@ -91,10 +91,21 @@ export default async function AdminSegmentsPage() {
                   <td className="px-5 py-4 text-sm text-white/60">
                     {formatDate(segment.createdAt)}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-5 py-4 whitespace-nowrap">
+                    {count > 0 && (
+                      <a
+                        href={`/api/admin/segments/${segment.id}/customers?format=csv`}
+                        className="p-1.5 text-white/30 hover:text-brand-400 transition-colors inline-flex"
+                        aria-label={`Export customers in ${segment.name} (CSV)`}
+                        title="Export customers in this segment (CSV)"
+                      >
+                        <Download className="w-4 h-4" />
+                      </a>
+                    )}
                     <Link
                       href={`/admin/segments/${segment.id}`}
                       className="p-1.5 text-white/30 hover:text-brand-400 transition-colors inline-flex"
+                      aria-label={`Edit ${segment.name}`}
                     >
                       <Edit className="w-4 h-4" />
                     </Link>

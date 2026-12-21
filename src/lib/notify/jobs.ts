@@ -1,7 +1,9 @@
 import { prisma } from '@/lib/prisma'
 import { adminAlertEmail, backInStock, lowStockAlert, reviewRequest } from '@/lib/email-templates'
 import { notifyAdmin, notifyEmail } from './index'
-import { ownerAlertEmail } from '@/lib/site-settings'
+import { DEFAULT_LOW_STOCK_THRESHOLD, getSiteConfig, ownerAlertEmail } from '@/lib/site-settings'
+import { lowStockLevel } from '@/lib/stock-ledger'
+import { runRestockAlerts } from '@/lib/restock-signup'
 
 /**
  * Scheduled store notifications, run by /api/cron/store-notifications.
@@ -17,7 +19,8 @@ export const STUCK_DAYS_SETTING = 'notify.stuckOrderDays'
 const STUCK_DAYS_DEFAULT = 3
 /** Ignore orders older than this — the job is for live problems, not history. */
 const LOOKBACK_DAYS = 45
-export const LOW_STOCK_THRESHOLD = 5
+/** @deprecated default only — the live level is Settings → Storefront (getSiteConfig().lowStockThreshold). */
+export const LOW_STOCK_THRESHOLD = DEFAULT_LOW_STOCK_THRESHOLD
 const STOCK_STATE_PREFIX = 'stock_state_'
 
 const isInvoiceNote = (notes: string | null) => !!notes && (notes.startsWith('MEMBERSHIP:') || notes.startsWith('TRAINING:'))
@@ -131,6 +134,7 @@ async function activeProductsWithStock() {
       slug: true,
       sku: true,
       inventory: true,
+      lowStockThreshold: true,
       variants: { select: { id: true, name: true, sku: true, inventory: true } },
     },
   })
@@ -139,13 +143,15 @@ async function activeProductsWithStock() {
 /**
  * Daily low-stock digest (email, once per day) + sold-out alerts (bell, once
  * per sell-out) + back-in-stock emails to everyone who wishlisted a product
- * that was sold out and is available again.
+ * that was sold out and is available again, + the one-off emails shoppers
+ * asked for on a sold-out size (lib/restock-signup.ts runRestockAlerts).
  *
  * Sell-out state is remembered per product in SiteSetting stock_state_<id>
  * ("OUT:<iso>" / "IN:<iso>"); the OUT timestamp names the sell-out, so each
  * one alerts once and each restock emails each wishlister once.
  */
 export async function runStockNotifications(now = new Date()) {
+  const threshold = (await getSiteConfig()).lowStockThreshold
   const products = await activeProductsWithStock()
   const low: StockRow[] = []
   let soldOutAlerts = 0
@@ -163,7 +169,7 @@ export async function runStockNotifications(now = new Date()) {
   for (const p of products) {
     const units = p.variants.length ? p.variants : [{ id: p.id, name: '', sku: p.sku, inventory: p.inventory }]
     for (const u of units) {
-      if (u.inventory <= LOW_STOCK_THRESHOLD) {
+      if (u.inventory <= lowStockLevel(p, threshold)) {
         low.push({ productId: p.id, name: u.name ? `${p.name} (${u.name})` : p.name, slug: p.slug, sku: u.sku, inventory: Math.max(0, u.inventory) })
       }
     }
@@ -232,7 +238,11 @@ export async function runStockNotifications(now = new Date()) {
     digest = r.email
   }
 
-  return { products: products.length, lowSkus: low.length, digest, soldOutAlerts, restocked, backInStockEmails }
+  // "Email me when it's back" requests on sizes that have stock again —
+  // once per request (lib/restock-signup.ts).
+  const restockAlerts = await runRestockAlerts(now)
+
+  return { products: products.length, lowSkus: low.length, digest, soldOutAlerts, restocked, backInStockEmails, restockAlerts: restockAlerts.sent }
 }
 
 /**

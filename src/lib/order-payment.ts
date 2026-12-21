@@ -16,16 +16,17 @@ import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
 import { routeOrderToFacilities } from '@/lib/fulfillment'
 import { awardPointsForOrder } from '@/lib/loyalty'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
-import { decrementStock } from '@/lib/inventory'
+import { takeStockForPaidOrder } from '@/lib/stock-sale'
 import { outstandingOrderCredit } from '@/lib/order-credit'
 import { sendClubhouseWelcome } from '@/lib/vip/mailer'
 import { awardReferralOnFirstPayment } from '@/lib/vip/referrals'
+import { awardCustomerReferral } from '@/lib/customer-referral'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { logAudit } from '@/lib/audit'
+import { getSiteConfig } from '@/lib/site-settings'
 import { tierPlanName } from '@/lib/membership-tiers'
 
 export const MEMBERSHIP_NOTE_PREFIX = 'MEMBERSHIP:'
-const LOW_STOCK_THRESHOLD = 5
 
 // If this order is a membership invoice (notes starts with "MEMBERSHIP:<id>:<tier>"),
 // flip the Membership to ACTIVE, stamp paymentConfirmedAt, push renewsAt 30d
@@ -302,57 +303,8 @@ export async function confirmOrderPayment(
     // whole branch only runs on the UNPAID→PAID transition (a repeat call hits
     // the alreadyPaid early-return). Ported from the order-detail PATCH so both
     // confirm paths now run the same full pipeline.
-    for (const item of order.items) {
-      try {
-        if (item.variantId) {
-          // Guarded: never below zero, oversell logged. src/lib/inventory.ts
-          const res = await decrementStock(
-            { variantId: item.variantId, productId: item.productId, quantity: item.quantity },
-            'mark-paid',
-          )
-          const v = await prisma.productVariant.findUnique({
-            where: { id: item.variantId },
-            include: { product: { select: { name: true } } },
-          })
-          if (v && res.remaining <= LOW_STOCK_THRESHOLD) {
-            await notifyAdmin({
-              key: 'admin.low_stock',
-              dedupeKey: `variant:${v.id}:order:${order.id}`,
-              inapp: {
-                type: 'LOW_STOCK',
-                title: `Low stock: ${v.product.name} (${v.name})`,
-                body: `Variant inventory is at ${res.remaining}.`,
-                link: `/admin/products/${v.productId}/edit`,
-                entityType: 'ProductVariant',
-                entityId: v.id,
-              },
-            })
-          }
-        } else {
-          const res = await decrementStock(
-            { productId: item.productId, quantity: item.quantity },
-            'mark-paid',
-          )
-          const p = await prisma.product.findUnique({ where: { id: item.productId } })
-          if (p && res.remaining <= LOW_STOCK_THRESHOLD) {
-            await notifyAdmin({
-              key: 'admin.low_stock',
-              dedupeKey: `product:${p.id}:order:${order.id}`,
-              inapp: {
-                type: 'LOW_STOCK',
-                title: `Low stock: ${p.name}`,
-                body: `Product inventory is at ${res.remaining}.`,
-                link: `/admin/products/${p.id}/edit`,
-                entityType: 'Product',
-                entityId: p.id,
-              },
-            })
-          }
-        }
-      } catch (err) {
-        console.error('[mark-paid] inventory decrement failed:', err)
-      }
-    }
+    // Guarded take + SALE ledger row + low-stock alert (lib/stock-sale.ts).
+    await takeStockForPaidOrder(order, 'mark-paid')
 
     // Loyalty points — award after payment confirmation (not at placement)
     // so partial-pay or cancelled orders never earn points. Memberships
@@ -369,6 +321,15 @@ export async function confirmOrderPayment(
         })
       } catch (err) {
         console.error('[mark-paid] loyalty award failed:', err)
+      }
+    }
+    // Refer a friend: both sides get store credit on the friend's first paid
+    // store order (exactly once; off while the reward settings are 0).
+    if (order.userId && !isWholesale) {
+      try {
+        await awardCustomerReferral(order.id)
+      } catch (err) {
+        console.error('[mark-paid] referral reward failed:', err)
       }
     }
 

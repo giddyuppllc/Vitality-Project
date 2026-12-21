@@ -62,6 +62,11 @@ function RegisterInner() {
           </div>
           <h1 className="text-2xl font-bold">Create Account</h1>
           <p className="text-white/40 mt-1">Join The Vitality Project</p>
+          {params.get('invited') === '1' && (
+            <p className="mt-4 rounded-xl border border-brand-500/25 bg-brand-500/[0.07] px-4 py-2.5 text-sm text-brand-200">
+              A friend invited you. Your welcome store credit is added when your first order is paid.
+            </p>
+          )}
         </div>
         <div className="glass rounded-2xl p-8">
           <form onSubmit={handleSubmit} className="space-y-4">

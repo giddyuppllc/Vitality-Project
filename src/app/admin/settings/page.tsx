@@ -14,10 +14,16 @@ type Settings = {
   defaultCommissionRate: string
   // Storefront
   freeShippingThreshold: string
+  lowStockThreshold: string
   maintenanceMode: string
+  // Refer a friend
+  referralRewardReferrer: string
+  referralRewardFriend: string
 
   // Fulfillment
   fulfillmentAutoNotify: string
+  returnsEnabled: string
+  returnWindowDays: string
 
   // Zelle
   zelleEmail: string
@@ -54,8 +60,13 @@ const DEFAULTS: Settings = {
   affiliateCookieDays: '',
   defaultCommissionRate: '',
   freeShippingThreshold: '',
+  lowStockThreshold: '',
   maintenanceMode: '',
+  referralRewardReferrer: '',
+  referralRewardFriend: '',
   fulfillmentAutoNotify: '',
+  returnsEnabled: '',
+  returnWindowDays: '',
   zelleEmail: '',
   zelleDisplayName: 'The Vitality Project',
   zellePhone: '',
@@ -372,6 +383,38 @@ export default function AdminSettingsPage() {
           </div>
         </Section>
 
+        {/* Refer a friend */}
+        <Section
+          title="Refer a Friend"
+          subtitle="Store credit for customers who bring a friend (separate from affiliates). Both 0 = programme off and hidden."
+          onSave={() => saveSection('referral', ['referralRewardReferrer', 'referralRewardFriend'])}
+          saving={saving}
+          savedNow={savedKey === 'referral'}
+        >
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Reward to the customer who referred ($)"
+              type="number"
+              min={0}
+              max={1000}
+              step="0.01"
+              {...s('referralRewardReferrer')}
+              placeholder="0"
+              hint="Store credit, once, when the friend's first store order is marked paid."
+            />
+            <Input
+              label="Reward to the friend ($)"
+              type="number"
+              min={0}
+              max={1000}
+              step="0.01"
+              {...s('referralRewardFriend')}
+              placeholder="0"
+              hint="Store credit to the new customer at the same moment. Referrals list: Admin → Referrals."
+            />
+          </div>
+        </Section>
+
         {/* Storefront */}
         <Section
           title="Storefront"
@@ -379,6 +422,7 @@ export default function AdminSettingsPage() {
           onSave={() =>
             saveSection('storefront', [
               'freeShippingThreshold',
+              'lowStockThreshold',
               'maintenanceMode',
             ])
           }
@@ -390,6 +434,16 @@ export default function AdminSettingsPage() {
             type="number"
             {...s('freeShippingThreshold')}
             placeholder="0 = always charge"
+          />
+          <Input
+            label="Low-stock alert level (units)"
+            type="number"
+            min={0}
+            max={1000}
+            step="1"
+            {...s('lowStockThreshold')}
+            placeholder={fb('lowStockThreshold')}
+            hint={hint('lowStockThreshold', 'A size at or below this many units shows as low stock on the dashboard and in the daily stock alert.')}
           />
           <label className="flex items-center gap-3 cursor-pointer pt-2">
             <input
@@ -417,7 +471,7 @@ export default function AdminSettingsPage() {
         <Section
           title="Fulfillment"
           subtitle="Drop-ship pipeline routing"
-          onSave={() => saveSection('fulfillment', ['fulfillmentAutoNotify'])}
+          onSave={() => saveSection('fulfillment', ['fulfillmentAutoNotify', 'returnsEnabled', 'returnWindowDays'])}
           saving={saving}
           savedNow={savedKey === 'fulfillment'}
         >
@@ -446,6 +500,32 @@ export default function AdminSettingsPage() {
               </p>
             </div>
           </label>
+          <label className="flex items-start gap-3 cursor-pointer pt-2">
+            <input
+              type="checkbox"
+              checked={settings.returnsEnabled === 'true'}
+              onChange={(e) => setSettings({ ...settings, returnsEnabled: e.target.checked ? 'true' : '' })}
+              className="w-4 h-4 mt-0.5 rounded accent-brand-500"
+            />
+            <div>
+              <p className="text-sm font-medium">Customers can request returns</p>
+              <p className="text-xs text-white/40 mt-1 leading-relaxed">
+                Off by default: the published shipping &amp; refund policy says all sales are final. Turn this on only
+                after changing that policy — customers then see &ldquo;Request a return&rdquo; on paid orders, and
+                requests land in Returns for you to approve or reject.
+              </p>
+            </div>
+          </label>
+          <Input
+            label="Return window (days after the order)"
+            type="number"
+            min={1}
+            max={365}
+            step="1"
+            {...s('returnWindowDays')}
+            placeholder={fb('returnWindowDays')}
+            hint={hint('returnWindowDays', 'How long after an order is placed a return can be requested (1–365).')}
+          />
         </Section>
 
         {/* Alerts & contacts */}

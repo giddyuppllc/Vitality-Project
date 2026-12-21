@@ -19,6 +19,13 @@ import { getProductCoas, getProductDetail } from '@/lib/catalog'
 import { ReviewAction } from '@/components/store/review-action'
 import { SelectedSizeProvider } from '@/components/store/selected-size'
 import { ProductGallery } from '@/components/store/product-gallery'
+import { getBoughtTogether } from '@/lib/bought-together'
+import { BoughtTogether, type BundleItem } from '@/components/store/bought-together'
+import { RecentlyViewed, RecordRecentlyViewed } from '@/components/store/recently-viewed'
+import { getReviewExtras, reviewPhotoUrl } from '@/lib/review-photos'
+import { QA_RUO_NOTICE, getPublishedQuestions } from '@/lib/product-questions'
+import { AskQuestionForm } from '@/components/store/ask-question-form'
+import { BadgeCheck } from 'lucide-react'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
 
@@ -60,10 +67,25 @@ export default async function ProductPage({ params }: Props) {
 
   // Independent reads run together, from the shared catalogue cache. (Live
   // TTFB for a product page was ~5.3 s: some 40 database round trips.)
-  const [related, coas] = await Promise.all([
+  const [related, coas, together, reviewExtras, questions] = await Promise.all([
     getRelatedProducts(product.id, 4),
     getProductCoas(product.slug, product.name),
+    getBoughtTogether(product.id, 3),
+    // Approved-review photos + verified-buyer flags, and published Q&A
+    // (shared catalogue cache, like the reviews themselves).
+    getReviewExtras(product.id),
+    getPublishedQuestions(product.id),
   ])
+  const verifiedReviews = new Set(reviewExtras.verified)
+  // Public fields only go to the client component.
+  const bundleItem = (p: { id: string; name: string; slug: string; price: number; images: { url: string }[]; variants: { id: string; name: string; price: number }[] }): BundleItem => ({
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    price: p.price,
+    image: p.images[0]?.url ?? null,
+    variants: p.variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+  })
 
   const productJsonLd = {
     '@context': 'https://schema.org',
@@ -228,6 +250,11 @@ export default async function ProductPage({ params }: Props) {
       {/* Third-party lab reports (CoA) — only renders when this product has one */}
       <ProductCoaSection coas={coas} />
 
+      {/* Bought together (real paid orders), else a labelled related pick */}
+      {together.products.length > 0 && (
+        <BoughtTogether current={bundleItem(product)} others={together.products.map(bundleItem)} source={together.source} />
+      )}
+
       {/* Pair-with anti-inflammatory recommendation (BPC-157 + TB-500) */}
       <PairWithAntiInflammatory
         currentSlug={product.slug}
@@ -268,6 +295,11 @@ export default async function ProductPage({ params }: Props) {
                   <span className="font-semibold text-sm">
                     {review.user.name ?? 'Anonymous'}
                   </span>
+                  {verifiedReviews.has(review.id) ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-300/90" title="Bought this product from us">
+                      <BadgeCheck className="w-3.5 h-3.5" aria-hidden /> Verified buyer
+                    </span>
+                  ) : null}
                 </div>
                 {review.title && (
                   <h4 className="font-medium mb-1">{review.title}</h4>
@@ -275,6 +307,16 @@ export default async function ProductPage({ params }: Props) {
                 {review.body && (
                   <p className="text-white/60 text-sm">{review.body}</p>
                 )}
+                {reviewExtras.photos[review.id]?.length ? (
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    {reviewExtras.photos[review.id].map((pid, i) => (
+                      <a key={pid} href={reviewPhotoUrl(pid)} target="_blank" rel="noopener" className="block w-24 h-24 rounded-xl overflow-hidden border border-white/10 hover:border-brand-400/60 transition-colors">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={reviewPhotoUrl(pid)} alt={`Customer photo ${i + 1} from ${review.user.name ?? 'a reviewer'}`} loading="lazy" className="w-full h-full object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
@@ -284,6 +326,29 @@ export default async function ProductPage({ params }: Props) {
           </div>
         )}
       </div>
+
+      {/* Questions & answers: shopper questions, shown only once answered and published by us */}
+      <section className="mt-12" aria-labelledby="qa-heading">
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+          <h2 id="qa-heading" className="text-2xl font-bold">
+            Questions &amp; answers{questions.length ? ` (${questions.length})` : ''}
+          </h2>
+        </div>
+        {questions.length > 0 ? (
+          <div className="space-y-4 mb-6">
+            {questions.map((qa) => (
+              <div key={qa.id} className="glass rounded-2xl p-6">
+                <p className="font-medium"><span className="text-brand-400 mr-2" aria-hidden>Q.</span>{qa.question}</p>
+                {qa.name ? <p className="text-xs text-white/35 mt-1">Asked by {qa.name}</p> : null}
+                <p className="text-sm text-white/70 mt-3 whitespace-pre-wrap"><span className="text-emerald-400 font-medium mr-2" aria-hidden>A.</span>{qa.answer}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-white/40 mb-4">No questions answered yet.</p>
+        )}
+        <AskQuestionForm productId={product.id} notice={QA_RUO_NOTICE} />
+      </section>
 
       {/* You May Also Like */}
       {related.length > 0 && (
@@ -337,6 +402,10 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </div>
       )}
+
+      {/* This device's recently viewed products (ids in localStorage) */}
+      <RecordRecentlyViewed productId={product.id} />
+      <RecentlyViewed excludeIds={[product.id]} />
     </div>
   )
 }

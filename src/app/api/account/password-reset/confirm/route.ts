@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { notifyEmail } from '@/lib/notify'
 import { passwordChanged } from '@/lib/email-templates'
+import { revokeOtherSessions } from '@/lib/account-sessions'
 
 // Same regex as register API. Lives here too so the reset-password flow
 // (used by tenant + admin invites for first-time activation) can let
@@ -70,6 +71,9 @@ export async function POST(req: NextRequest) {
         ...(usernameLower && !user.username ? { username: usernameLower } : {}),
       },
     })
+
+    // Whoever knew the old password is signed out everywhere.
+    if (user.passwordHash) await revokeOtherSessions(user.id, null, 'password_reset')
 
     // Security notice — only when a password is REPLACED. First-time
     // activation (invite / wholesale approval link) had no password before.

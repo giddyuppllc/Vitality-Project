@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { slugify } from '@/lib/utils'
 import { logAudit } from '@/lib/audit'
+import { recordStockMovement } from '@/lib/stock-ledger'
 import { findSimilarProduct } from '@/lib/similar-product'
 import { revalidateCatalog } from '@/lib/catalog-cache'
 import { DEFAULT_SIZE_NAME, recordPriceChanges, syncProductPrice } from '@/lib/product-price'
@@ -89,6 +90,13 @@ export async function POST(req: NextRequest) {
       })
       await recordPriceChanges(tx, [{ productId: created.id, variantId: created.variants[0].id, field: 'price', from: null, to: fields.price }], actor, 'admin/products created')
       await syncProductPrice(created.id, tx, actor)
+      const v = created.variants[0]
+      if (v.inventory !== 0) {
+        await recordStockMovement(
+          { productId: created.id, productName: created.name, variantId: v.id, variantName: v.name, delta: v.inventory, resultingLevel: v.inventory, reason: 'ADJUSTMENT', note: 'Opening stock (product created)', actor: { id: actor.userId, email: actor.userEmail } },
+          tx,
+        )
+      }
       return created
     })
     await logAudit({

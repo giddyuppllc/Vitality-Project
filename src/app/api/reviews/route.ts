@@ -5,12 +5,15 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { notifyAdmin } from '@/lib/notify'
 import { adminAlertEmail } from '@/lib/email-templates'
+import { MAX_PHOTOS_PER_REVIEW, attachReviewPhotos } from '@/lib/review-photos'
 
 const schema = z.object({
   productId: z.string(),
   rating: z.number().int().min(1).max(5),
   title: z.string().max(120).optional(),
   body: z.string().max(2000).optional(),
+  // Uploaded first via /api/reviews/photos; private until the review is approved.
+  photoIds: z.array(z.string().min(1).max(40)).max(MAX_PHOTOS_PER_REVIEW).optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -61,6 +64,7 @@ export async function POST(req: NextRequest) {
         approved: false,
       },
     })
+    const photos = data.photoIds?.length ? await attachReviewPhotos(session.user.id, review.id, data.photoIds) : 0
 
     // Reviews are held for approval — tell the owner one is waiting.
     const product = await prisma.product.findUnique({ where: { id: data.productId }, select: { name: true } })
@@ -71,7 +75,7 @@ export async function POST(req: NextRequest) {
       inapp: {
         type: 'REVIEW_NEW',
         title: `New ${data.rating}★ review on ${productName} — needs approval`,
-        body: [data.title, data.body].filter(Boolean).join(' — ').slice(0, 300) || 'No text, rating only.',
+        body: ([data.title, data.body].filter(Boolean).join(' — ').slice(0, 300) || 'No text, rating only.') + (photos ? ` (${photos} photo${photos === 1 ? '' : 's'})` : ''),
         link: '/admin/reviews',
         entityType: 'Review',
         entityId: review.id,
@@ -84,6 +88,7 @@ export async function POST(req: NextRequest) {
           rows: [
             ['Product', productName],
             ['Rating', `${data.rating} / 5`],
+            ['Photos', photos ? String(photos) : 'None'],
             ['From', session.user.email ?? null],
           ],
           linkPath: '/admin/reviews',

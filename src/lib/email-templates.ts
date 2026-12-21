@@ -2513,6 +2513,30 @@ If you didn't expect this, reply to this email.
   return { subject: `Order #${args.orderNumber} has been cancelled`, html: wrap(body, { preheader: `Order #${args.orderNumber} was cancelled.` }), text }
 }
 
+/**
+ * Transactional (requested): the shopper asked "email me when it's back" on a
+ * sold-out size. Sent once per request, with a link to cancel the request.
+ */
+export function restockAlert(args: { productName: string; sizeName: string | null; productUrl: string; cancelUrl: string }) {
+  const label = args.sizeName ? `${args.productName} (${args.sizeName})` : args.productName
+  const body = `
+    ${h1(`${escapeHtml(label)} is back in stock`)}
+    ${p(`You asked us to email you when ${escapeHtml(label)} was available again. It is now.`)}
+    ${button('View product', args.productUrl)}
+    ${p(`Stock on research compounds moves quickly — we can't hold items.`)}
+    <p style="margin:14px 0 0 0;font-size:12px;color:#6b7280;">This is the only email you'll get for this request. Didn't ask for it? <a href="${args.cancelUrl}" style="color:#8193f8;text-decoration:underline;">Remove this request</a>.</p>
+  `
+  const text = `${label} is back in stock
+
+You asked us to email you when ${label} was available again. It is now: ${args.productUrl}
+
+This is the only email you'll get for this request. Didn't ask for it? Remove it: ${args.cancelUrl}
+
+— The Vitality Project
+`
+  return { subject: `${label} is back in stock`, html: wrap(body, { preheader: `You asked to hear when ${label} was back.` }), text }
+}
+
 /** Marketing: a wishlisted product is available again. */
 export function backInStock(args: { name: string; productName: string; productUrl: string }) {
   const body = `
@@ -2721,4 +2745,31 @@ ${url}
 — The Vitality Project (Admin)
 `
   return { subject: args.subject, html: wrap(body, { preheader: args.intro.slice(0, 120) }), text }
+}
+
+/** Gift code issued by the store owner (admin ticks "email it"). */
+export function giftCodeIssued(args: { amountCents: number; code: string; expiresAt: Date | null; note?: string | null }) {
+  const amount = formatMoney(args.amountCents)
+  const expiry = args.expiresAt ? args.expiresAt.toUTCString().slice(0, 16) : null
+  const redeemUrl = `${APP_URL}/account/credits#gift-code`
+  const body = `
+    ${h1(`You have a ${escapeHtml(amount)} gift code`)}
+    ${p(`The Vitality Project sent you a gift code worth <strong style="color:#ffffff;">${escapeHtml(amount)}</strong> in store credit.`)}
+    ${args.note ? p(escapeHtml(args.note)) : ''}
+    ${box(`<p style="margin:0;font-size:20px;letter-spacing:2px;font-family:monospace;color:#ffffff;text-align:center;">${escapeHtml(args.code)}</p>`)}
+    ${p(`Sign in (or create an account with this email address), open <strong style="color:#ffffff;">Account → Credits &amp; Rewards</strong> and enter the code. The credit is applied at checkout.${expiry ? ` Redeem it by ${escapeHtml(expiry)}.` : ''}`)}
+    ${button('Redeem my code', redeemUrl)}
+    ${supportLine()}
+  `
+  const text = `You have a ${amount} gift code
+
+The Vitality Project sent you a gift code worth ${amount} in store credit.
+${args.note ? `\n${args.note}\n` : ''}
+Code: ${args.code}
+
+Sign in, open Account → Credits & Rewards and enter the code: ${redeemUrl}${expiry ? `\nRedeem it by ${expiry}.` : ''}
+
+— The Vitality Project
+`
+  return { subject: `Your ${amount} gift code from The Vitality Project`, html: wrap(body, { preheader: `${amount} in store credit for you.` }), text }
 }

@@ -5,10 +5,37 @@ import { Truck, Plus } from 'lucide-react'
 import { ZoneEditor } from './zone-editor'
 import { RateEditor } from './rate-editor'
 import { ToggleZoneActiveButton, DeleteZoneButton, DeleteRateButton } from './row-actions'
+import { RegionInterestTab } from './interest-tab'
+import { TabLinks } from '@/components/admin/list-kit'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AdminShippingPage() {
+export default async function AdminShippingPage({ searchParams }: { searchParams: Promise<{ tab?: string; country?: string }> }) {
+  const sp = await searchParams
+  const tab = sp.tab === 'interest' ? 'interest' : 'zones'
+  const interestCount = await prisma.shippingRegionInterest.count()
+  const tabs = (
+    <TabLinks
+      active={tab}
+      tabs={[
+        { key: 'zones', label: 'Zones & rates', href: '/admin/shipping' },
+        { key: 'interest', label: 'Region interest', href: '/admin/shipping?tab=interest', count: interestCount },
+      ]}
+    />
+  )
+  if (tab === 'interest') {
+    const country = sp.country && /^[A-Za-z ]{2,60}$/.test(sp.country) ? sp.country.toUpperCase() : null
+    return (
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2 mb-4">
+          <Truck className="w-5 h-5" /> Shipping
+        </h1>
+        {tabs}
+        <RegionInterestTab country={country} />
+      </div>
+    )
+  }
+
   const zones = await prisma.shippingZone.findMany({
     include: { rates: { orderBy: { price: 'asc' } } },
     orderBy: { name: 'asc' },
@@ -29,6 +56,7 @@ export default async function AdminShippingPage() {
         </div>
         <ZoneEditor mode="create" />
       </div>
+      {tabs}
 
       {zones.length === 0 ? (
         <div className="glass rounded-2xl p-12 text-center">

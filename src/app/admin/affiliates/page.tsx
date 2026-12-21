@@ -44,6 +44,12 @@ export default async function AdminAffiliatesPage() {
             Commissions →
           </a>
           <a
+            href="/admin/affiliates/clicks"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 border border-white/10 text-sm text-white/70 hover:text-white transition-colors"
+          >
+            Click log →
+          </a>
+          <a
             href="/api/admin/affiliates/commissions/export"
             className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 border border-white/10 text-sm text-white/70 hover:text-white transition-colors"
           >

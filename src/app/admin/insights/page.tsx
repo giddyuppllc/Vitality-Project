@@ -7,7 +7,7 @@ import {
   SEGMENT_RECOMMENDATIONS,
   type RFMSegment,
 } from '@/lib/rfm-scoring'
-import { TrendingUp, AlertTriangle, Trophy } from 'lucide-react'
+import { TrendingUp, AlertTriangle, Trophy, Download } from 'lucide-react'
 
 const SEGMENT_META: Record<
   RFMSegment,
@@ -61,14 +61,24 @@ export default async function InsightsPage() {
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <TrendingUp className="w-6 h-6 text-brand-400" /> Customer Insights
-        </h1>
-        <p className="text-white/40 mt-1">
-          RFM-based segmentation across {total.toLocaleString()} paying
-          customer{total === 1 ? '' : 's'}.
-        </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <TrendingUp className="w-6 h-6 text-brand-400" /> Customer Insights
+          </h1>
+          <p className="text-white/40 mt-1">
+            RFM-based segmentation across {total.toLocaleString()} paying
+            customer{total === 1 ? '' : 's'}.
+          </p>
+        </div>
+        {total > 0 && (
+          <a
+            href="/api/admin/insights/rfm?format=csv"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 border border-white/10 text-sm text-white/70 hover:text-white transition-colors"
+          >
+            <Download className="w-4 h-4" /> Export all scores (CSV)
+          </a>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
@@ -126,8 +136,18 @@ export default async function InsightsPage() {
                           {SEGMENT_META[seg].label}
                         </span>
                       </span>
-                      <span className="text-white/50">
+                      <span className="flex items-center gap-2 text-white/50">
                         {count} &middot; {pct}%
+                        {count > 0 && (
+                          <a
+                            href={`/api/admin/insights/rfm?format=csv&segment=${seg}`}
+                            aria-label={`Export ${SEGMENT_META[seg].label} customers as CSV`}
+                            title={`Export ${SEGMENT_META[seg].label} (CSV)`}
+                            className="p-0.5 text-white/30 hover:text-brand-400"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        )}
                       </span>
                     </li>
                   )

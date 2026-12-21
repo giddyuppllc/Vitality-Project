@@ -15,9 +15,11 @@ interface Props {
     carrier: string | null
     notes: string | null
   }
+  /** Cancelling a fulfilment is owner-only (fulfilment staff ship, never cancel). */
+  canCancel?: boolean
 }
 
-export function FulfillmentActions({ fulfillment }: Props) {
+export function FulfillmentActions({ fulfillment, canCancel = true }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [tracking, setTracking] = useState(fulfillment.trackingNumber ?? '')
@@ -95,7 +97,7 @@ export function FulfillmentActions({ fulfillment }: Props) {
               <CheckCircle className="w-3.5 h-3.5" /> Mark Delivered
             </button>
           )}
-          {fulfillment.status !== 'CANCELLED' && fulfillment.status !== 'DELIVERED' && (
+          {canCancel && fulfillment.status !== 'CANCELLED' && fulfillment.status !== 'DELIVERED' && (
             <button
               onClick={() => call({ status: 'CANCELLED' })}
               disabled={loading}

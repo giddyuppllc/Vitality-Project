@@ -5,10 +5,24 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
-import { Sparkles, Lock, Loader2, ShoppingBag } from 'lucide-react'
+import { Sparkles, Lock, Loader2, ShoppingBag, MapPin, Plus } from 'lucide-react'
 import { useCart } from '@/hooks/useCart'
 import { NoRefundsNotice } from '@/components/store/no-refunds-notice'
 import { UsOnlyNotice } from '@/components/store/us-only-notice'
+import { DiscountCodeField } from '@/components/store/discount-code-field'
+import { useAppliedDiscount } from '@/hooks/useAppliedDiscount'
+import type { DiscountPreview } from '@/lib/checkout-discount'
+
+interface SavedAddress {
+  id: string
+  name: string
+  line1: string
+  line2: string | null
+  city: string
+  state: string
+  zip: string
+  isDefault: boolean
+}
 
 const US_STATES = [
   'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS',
@@ -85,7 +99,38 @@ export default function CheckoutPage() {
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
   const [zip, setZip] = useState('')
-  const [discountCode, setDiscountCode] = useState('')
+  // Discount code: applied on the cart or here (DiscountCodeField), checked
+  // against this cart by /api/cart/discount, and validated again on submit.
+  const [codePreview, setCodePreview] = useState<DiscountPreview | null>(null)
+  const [codeDraft, setCodeDraft] = useState('')
+  const clearAppliedCode = useAppliedDiscount((s) => s.setCode)
+
+  // Saved addresses (signed-in shoppers). The default is preselected; 'new'
+  // shows the form. Only the id is sent — the server re-reads the address
+  // and refuses an id that isn't this shopper's.
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([])
+  const [addressChoice, setAddressChoice] = useState<string>('new')
+  const [saveAddress, setSaveAddress] = useState(true)
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setSavedAddresses([])
+      setAddressChoice('new')
+      return
+    }
+    let cancelled = false
+    fetch('/api/account/addresses')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: SavedAddress[]) => {
+        if (cancelled || !Array.isArray(rows)) return
+        setSavedAddresses(rows)
+        if (rows.length > 0) setAddressChoice((rows.find((a) => a.isDefault) ?? rows[0]).id)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user?.id])
+  const usingSaved = addressChoice !== 'new' && savedAddresses.some((a) => a.id === addressChoice)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -157,7 +202,9 @@ export default function CheckoutPage() {
         finalTotalCents: cart.total,
       }
     : null
-  const finalTotal = cart?.total ?? 0
+  const codeDiscount = codePreview?.status === 'applied' ? codePreview.amountCents : 0
+  const codeFreeShipping = codePreview?.status === 'applied' && codePreview.freeShipping
+  const finalTotal = Math.max(0, (cart?.total ?? 0) - codeDiscount)
   // Estimated credit applied before shipping/tax; the server applies it to
   // the full amount (shipping + tax included) when the order is placed.
   const creditEstimate =
@@ -196,8 +243,13 @@ export default function CheckoutPage() {
     e.preventDefault()
     setError(null)
 
-    if (!name || !line1 || !city || !state || !zip) {
+    if (!usingSaved && (!name || !line1 || !city || !state || !zip)) {
       setError('Please fill in all required shipping fields.')
+      return
+    }
+    const appliedCode = codePreview && codePreview.status !== 'invalid' ? codePreview.code : null
+    if (codeDraft.trim() && codeDraft.trim().toUpperCase() !== appliedCode) {
+      setError(`Tap Apply to use the code ${codeDraft.trim().toUpperCase()}, or clear the discount box.`)
       return
     }
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
@@ -217,16 +269,21 @@ export default function CheckoutPage() {
             quantity: i.quantity,
           })),
           email,
-          shippingAddress: {
-            name,
-            line1,
-            line2: line2 || undefined,
-            city,
-            state,
-            zip,
-            country: 'US',
-          },
-          discountCode: discountCode || undefined,
+          ...(usingSaved
+            ? { addressId: addressChoice }
+            : {
+                shippingAddress: {
+                  name,
+                  line1,
+                  line2: line2 || undefined,
+                  city,
+                  state,
+                  zip,
+                  country: 'US',
+                },
+                ...(session?.user ? { saveAddress } : {}),
+              }),
+          discountCode: appliedCode || undefined,
           loyaltyPointsToRedeem: pointsToRedeem > 0 ? pointsToRedeem : undefined,
           useStoreCredit: creditBalance > 0 ? useCredit : false,
         }),
@@ -238,6 +295,7 @@ export default function CheckoutPage() {
       }
 
       clearCart()
+      clearAppliedCode(null)
       router.push(`/checkout/confirmation?orderId=${result.orderId}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not place order')
@@ -284,6 +342,61 @@ export default function CheckoutPage() {
           <div className="glass rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-semibold">Shipping address</h2>
 
+            {savedAddresses.length > 0 && (
+              <fieldset className="space-y-2" data-testid="saved-addresses">
+                <legend className="text-xs uppercase tracking-wider text-white/50 mb-2">Ship to</legend>
+                {savedAddresses.map((a) => (
+                  <label
+                    key={a.id}
+                    className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${
+                      addressChoice === a.id ? 'border-brand/60 bg-brand/5' : 'border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shipTo"
+                      value={a.id}
+                      checked={addressChoice === a.id}
+                      onChange={() => setAddressChoice(a.id)}
+                      className="mt-1 accent-brand"
+                    />
+                    <MapPin className="w-4 h-4 text-white/40 mt-0.5 shrink-0" aria-hidden />
+                    <span className="text-sm leading-relaxed">
+                      <span className="font-medium text-white">{a.name}</span>
+                      {a.isDefault && (
+                        <span className="ml-2 text-[10px] uppercase tracking-wider text-brand-300 border border-brand/40 rounded px-1.5 py-0.5">Default</span>
+                      )}
+                      <br />
+                      <span className="text-white/60">
+                        {a.line1}
+                        {a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.state} {a.zip}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+                <label
+                  className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${
+                    addressChoice === 'new' ? 'border-brand/60 bg-brand/5' : 'border-white/10 hover:border-white/20'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="shipTo"
+                    value="new"
+                    checked={addressChoice === 'new'}
+                    onChange={() => setAddressChoice('new')}
+                    className="accent-brand"
+                  />
+                  <Plus className="w-4 h-4 text-white/40" aria-hidden />
+                  <span className="text-sm text-white/80">Use a new address</span>
+                </label>
+                <p className="text-xs text-white/40">
+                  Manage these in <Link href="/account/addresses" className="text-brand-400 hover:underline">your address book</Link>.
+                </p>
+              </fieldset>
+            )}
+
+            {!usingSaved && (
             <div className="grid grid-cols-1 gap-4">
               <Field
                 label="Full name *"
@@ -308,10 +421,11 @@ export default function CheckoutPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Field label="City *" value={city} onChange={setCity} required />
                 <div>
-                  <label className="text-xs uppercase tracking-wider text-white/50 block mb-1.5">
+                  <label htmlFor="checkout-state" className="text-xs uppercase tracking-wider text-white/50 block mb-1.5">
                     State *
                   </label>
                   <select
+                    id="checkout-state"
                     value={state}
                     onChange={(e) => setState(e.target.value)}
                     required
@@ -327,17 +441,28 @@ export default function CheckoutPage() {
                 </div>
                 <Field label="ZIP *" value={zip} onChange={setZip} required />
               </div>
+              {session?.user && (
+                <label className="flex items-center gap-3 text-sm text-white/70 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveAddress}
+                    onChange={(e) => setSaveAddress(e.target.checked)}
+                    className="h-4 w-4 accent-brand"
+                  />
+                  Save this address to my account for next time
+                </label>
+              )}
             </div>
+            )}
           </div>
 
           {/* Discount */}
           <div className="glass rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-semibold">Discount code</h2>
-            <Field
-              label="Got a code?"
-              value={discountCode}
-              onChange={(v) => setDiscountCode(v.toUpperCase())}
-              placeholder="OPTIONAL"
+            <DiscountCodeField
+              items={items.map((i) => ({ productId: i.productId, variantId: i.variantId ?? null, quantity: i.quantity }))}
+              onPreview={setCodePreview}
+              onDraftChange={setCodeDraft}
             />
           </div>
 
@@ -586,6 +711,18 @@ export default function CheckoutPage() {
                 </p>
               ) : null}
 
+              {/* Applied discount code — same figure the order is charged */}
+              {codePreview?.status === 'applied' && (codeDiscount > 0 || codeFreeShipping) ? (
+                <Row
+                  label={<span className="text-sky-300/90">Code {codePreview.code}</span>}
+                  value={
+                    <span className="text-sky-300/90 tabular-nums" data-testid="summary-discount-code">
+                      {codeFreeShipping && codeDiscount === 0 ? 'Free shipping' : `−${formatPrice(codeDiscount)}`}
+                    </span>
+                  }
+                />
+              ) : null}
+
               {/* Loyalty points applied */}
               {pointsToRedeem > 0 && (
                 <Row
@@ -614,7 +751,7 @@ export default function CheckoutPage() {
                 />
               )}
 
-              <Row label="Shipping" value="Calculated next" muted />
+              <Row label="Shipping" value={codeFreeShipping ? 'Free' : 'Calculated next'} muted />
               <Row label="Tax" value="Calculated next" muted />
             </div>
 
@@ -650,12 +787,14 @@ function Field({
   placeholder?: string
   required?: boolean
 }) {
+  const id = `checkout-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`
   return (
     <div>
-      <label className="text-xs uppercase tracking-wider text-white/50 block mb-1.5">
+      <label htmlFor={id} className="text-xs uppercase tracking-wider text-white/50 block mb-1.5">
         {label}
       </label>
       <input
+        id={id}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}

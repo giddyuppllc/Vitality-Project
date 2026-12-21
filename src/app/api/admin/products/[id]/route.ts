@@ -21,6 +21,8 @@ const updateSchema = z.object({
   sku: z.string().trim().nullable().optional().transform((v) => (v === '' ? null : v)),
   categoryId: z.string().nullable().optional(),
   inventory: z.number().int().min(0).optional(),
+  /** Low-stock alert level for this product; null = the store-wide level. */
+  lowStockThreshold: z.number().int().min(0).max(1000).nullable().optional(),
   featured: z.boolean().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).optional(),
   tags: z.array(z.string()).optional(),
@@ -139,9 +141,27 @@ export async function PATCH(
         metadata: JSON.stringify({ changes: Object.keys(data) }),
       },
     ]
+    // A stock edit on a product sold without sizes goes on the stock ledger.
+    const stockEdit = rest.inventory !== undefined && rest.inventory !== before.inventory ? rest.inventory : null
     const [product] = await prisma.$transaction([
       Object.keys(update).length ? prisma.product.update({ where: { id }, data: update }) : prisma.product.findUniqueOrThrow({ where: { id } }),
       prisma.auditLog.createMany({ data: auditRows }),
+      ...(stockEdit !== null
+        ? [
+            prisma.stockMovement.create({
+              data: {
+                productId: id,
+                productName: rest.name ?? before.name,
+                delta: stockEdit - before.inventory,
+                resultingLevel: stockEdit,
+                reason: 'ADJUSTMENT',
+                note: 'Stock set in the product editor',
+                actorId: actor.userId ?? null,
+                actorEmail: actor.userEmail ?? null,
+              },
+            }),
+          ]
+        : []),
     ])
     if (statusChange) await notifyIfHidden(before, statusChange, { ...actor, source: 'admin/products PATCH' })
 

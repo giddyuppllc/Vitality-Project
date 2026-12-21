@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { notifyEmail } from '@/lib/notify'
 import { emailChanged, passwordChanged } from '@/lib/email-templates'
+import { revokeOtherSessions } from '@/lib/account-sessions'
 
 const settingsSchema = z.object({
   name: z.string().optional(),
@@ -93,6 +94,8 @@ export async function PATCH(req: NextRequest) {
     const stamp = saved.updatedAt.getTime()
     const name = user.name || 'there'
     if (updateData.passwordHash) {
+      // A new password signs every other browser out (this one stays in).
+      await revokeOtherSessions(user.id, session.user.sid ?? null, 'password_changed')
       void notifyEmail({
         key: 'account.password_changed',
         dedupeKey: `${user.id}:settings:${stamp}`,

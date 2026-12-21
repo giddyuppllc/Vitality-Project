@@ -51,7 +51,7 @@ export async function recordClickAndRedirect(
 
     try {
       await prisma.affiliateClick.create({
-        data: { affiliateId: affiliate.id, ip, userAgent, referrer, sessionId },
+        data: { affiliateId: affiliate.id, ip, userAgent, referrer, sessionId, landingPath: landingPathOf(destination) },
       })
 
       if (opts.slug) {
@@ -110,4 +110,14 @@ export async function resolveOrderAffiliate(
   const buyerEmail = buyer.email?.trim().toLowerCase()
   if (buyerEmail && aff.user.email.trim().toLowerCase() === buyerEmail) return null
   return { id: aff.id, code: aff.code, commissionRate: aff.commissionRate }
+}
+
+/** Path + query of a landing destination ("/products/x?y=1"), capped; null if unparseable. */
+export function landingPathOf(destination: string): string | null {
+  try {
+    const u = new URL(destination, 'http://local.invalid')
+    return `${u.pathname}${u.search}`.slice(0, 500)
+  } catch {
+    return null
+  }
 }

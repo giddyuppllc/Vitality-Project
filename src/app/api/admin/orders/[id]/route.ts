@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { staffSession } from '@/lib/admin/session'
+import { SHIPPING_STATUSES } from '@/lib/admin/permissions'
 import { prisma } from '@/lib/prisma'
 import {
   orderShipped,
@@ -13,14 +13,14 @@ import {
   adminAlertEmail,
 } from '@/lib/email-templates'
 import { logAudit } from '@/lib/audit'
+import { getSiteConfig } from '@/lib/site-settings'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { z } from 'zod'
-import { decrementStock } from '@/lib/inventory'
+import { takeStockForPaidOrder } from '@/lib/stock-sale'
 import { outstandingOrderCredit, restoreOrderCredit } from '@/lib/order-credit'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { awardPointsForOrder } from '@/lib/loyalty'
 
-const LOW_STOCK_THRESHOLD = 5
 
 const updateSchema = z.object({
   status: z.enum(['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED']).optional(),
@@ -39,12 +39,27 @@ export const dynamic = 'force-dynamic'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'ADMIN') {
+  // ADMIN: every field. Fulfilment staff: tracking + Processing / Shipped /
+  // Delivered only (lib/admin/permissions.ts) — never payment, cancel,
+  // refund or the internal notes.
+  const staff = await staffSession('orders.ship')
+  if (!staff) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  const session = { user: { id: staff.id, email: staff.email } }
   try {
     const data = updateSchema.parse(await req.json())
+    if (
+      staff.role !== 'ADMIN' &&
+      (data.paymentStatus !== undefined ||
+        data.notes !== undefined ||
+        (data.status !== undefined && !(SHIPPING_STATUSES as readonly string[]).includes(data.status)))
+    ) {
+      return NextResponse.json(
+        { error: 'Fulfilment staff can set tracking and Processing / Shipped / Delivered only.' },
+        { status: 403 },
+      )
+    }
 
     // Snapshot the order BEFORE update so we can detect status transitions
     const prev = await prisma.order.findUnique({
@@ -145,56 +160,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           }
         }
       }
-      // Decrement inventory on payment confirmation
-      if (order) {
-        for (const item of order.items) {
-          if (item.variantId) {
-            // Guarded: never below zero, oversell logged. src/lib/inventory.ts
-            const res = await decrementStock(
-              { variantId: item.variantId, productId: item.productId, quantity: item.quantity },
-              'order-patch',
-            )
-            const v = await prisma.productVariant.findUnique({
-              where: { id: item.variantId },
-              include: { product: { select: { name: true } } },
-            })
-            if (v && res.remaining <= LOW_STOCK_THRESHOLD) {
-              await notifyAdmin({
-                key: 'admin.low_stock',
-                dedupeKey: `variant:${v.id}:order:${order.id}`,
-                inapp: {
-                  type: 'LOW_STOCK',
-                  title: `Low stock: ${v.product.name} (${v.name})`,
-                  body: `Variant inventory is at ${res.remaining}.`,
-                  link: `/admin/products/${v.productId}/edit`,
-                  entityType: 'ProductVariant',
-                  entityId: v.id,
-                },
-              })
-            }
-          } else {
-            const res = await decrementStock(
-              { productId: item.productId, quantity: item.quantity },
-              'order-patch',
-            )
-            const p = await prisma.product.findUnique({ where: { id: item.productId } })
-            if (p && res.remaining <= LOW_STOCK_THRESHOLD) {
-              await notifyAdmin({
-                key: 'admin.low_stock',
-                dedupeKey: `product:${p.id}:order:${order.id}`,
-                inapp: {
-                  type: 'LOW_STOCK',
-                  title: `Low stock: ${p.name}`,
-                  body: `Product inventory is at ${res.remaining}.`,
-                  link: `/admin/products/${p.id}/edit`,
-                  entityType: 'Product',
-                  entityId: p.id,
-                },
-              })
-            }
-          }
-        }
-      }
+      // Decrement inventory on payment confirmation: guarded take, SALE ledger
+      // row and low-stock alert (lib/stock-sale.ts — same as mark-paid).
+      if (order) await takeStockForPaidOrder(order, 'order-patch')
       // Purchase points-back (tier-scaled for members, lib/loyalty.ts) — the
       // same award mark-paid makes. Keyed `purchase:<orderId>`, so an order
       // paid through either path earns exactly once. Membership invoices
@@ -382,8 +350,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'ADMIN') {
+  if (!(await staffSession('orders.view'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const order = await prisma.order.findUnique({

@@ -2,6 +2,7 @@ import { getServerSession } from 'next-auth'
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
+import { can } from '@/lib/admin/permissions'
 import { prisma } from '@/lib/prisma'
 import { formatPrice, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -15,7 +16,7 @@ export default async function AdminFulfillmentDetailPage({
 }) {
   const { id } = await params
   const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'ADMIN') redirect('/auth/login')
+  if (!session || !can(session.user.role, 'fulfillments.manage')) redirect('/auth/login')
 
   const fulfillment = await prisma.fulfillment.findUnique({
     where: { id },
@@ -124,6 +125,7 @@ export default async function AdminFulfillmentDetailPage({
               carrier: fulfillment.carrier,
               notes: fulfillment.notes,
             }}
+            canCancel={session.user.role === 'ADMIN'}
           />
         </div>
 
@@ -149,12 +151,16 @@ export default async function AdminFulfillmentDetailPage({
           {/* Facility info */}
           <div className="glass rounded-2xl p-6">
             <h2 className="font-semibold mb-4">Facility</h2>
-            <Link
-              href={`/admin/facilities/${fulfillment.facilityId}`}
-              className="text-brand-400 hover:underline text-sm font-medium"
-            >
-              {fulfillment.facility.name}
-            </Link>
+            {session.user.role === 'ADMIN' ? (
+              <Link
+                href={`/admin/facilities/${fulfillment.facilityId}`}
+                className="text-brand-400 hover:underline text-sm font-medium"
+              >
+                {fulfillment.facility.name}
+              </Link>
+            ) : (
+              <p className="text-sm font-medium">{fulfillment.facility.name}</p>
+            )}
             <div className="text-xs text-white/50 mt-2 space-y-0.5">
               <p>{fulfillment.facility.addressLine1}</p>
               {fulfillment.facility.addressLine2 && <p>{fulfillment.facility.addressLine2}</p>}

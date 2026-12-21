@@ -3,7 +3,7 @@ import { Sparkles, ArrowRight } from 'lucide-react'
 import { ProductCard } from '@/components/store/product-card'
 import { SortSelect } from '@/components/store/sort-select'
 import type { Metadata } from 'next'
-import { getActiveCategories, getProductList } from '@/lib/catalog'
+import { getActiveCategories, getProductListing } from '@/lib/catalog'
 
 // Was missing: /products carried the homepage's title.
 export const metadata: Metadata = { title: 'Products' }
@@ -13,15 +13,33 @@ interface Props {
     category?: string
     search?: string
     sort?: string
+    min?: string
+    max?: string
+    stock?: string
+    size?: string
   }>
 }
 
 export default async function ProductsPage({ searchParams }: Props) {
   const params = await searchParams
-  const [products, categories] = await Promise.all([
-    getProductList(params),
+  const [listing, categories] = await Promise.all([
+    getProductListing(params),
     getActiveCategories(),
   ])
+  const { products, sizes, priceBounds, facets } = listing
+  const filtered = facets.minCents !== null || facets.maxCents !== null || facets.inStock || !!facets.size
+  // "Clear filters" keeps the category / search / sort the shopper chose.
+  const clearHref = (() => {
+    const p = new URLSearchParams()
+    if (params.category) p.set('category', params.category)
+    if (params.search) p.set('search', params.search)
+    if (params.sort) p.set('sort', params.sort)
+    const qs = p.toString()
+    return `/products${qs ? `?${qs}` : ''}`
+  })()
+  const dollars = (c: number | null) => (c === null ? '' : String(c / 100))
+  const inputCls =
+    'w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/10 text-sm text-white placeholder:text-white/30 focus:border-brand focus:outline-none'
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -90,6 +108,74 @@ export default async function ProductsPage({ searchParams }: Props) {
                 </a>
               ))}
             </nav>
+
+            {/* Facets — a plain GET form, so filtering works without JavaScript
+                and every filtered view has its own shareable URL. */}
+            <form method="GET" action="/products" className="mt-6 pt-5 border-t border-white/10 space-y-4" aria-label="Filter products">
+              {params.category && <input type="hidden" name="category" value={params.category} />}
+              {params.search && <input type="hidden" name="search" value={params.search} />}
+              {params.sort && <input type="hidden" name="sort" value={params.sort} />}
+              <h3 className="font-semibold text-sm uppercase tracking-wider text-white/50">Filter</h3>
+
+              <fieldset>
+                <legend className="text-xs text-white/50 mb-2">Price (USD)</legend>
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor="facet-min">Minimum price</label>
+                  <input
+                    id="facet-min"
+                    name="min"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="1"
+                    defaultValue={dollars(facets.minCents)}
+                    placeholder={priceBounds ? `$${Math.floor(priceBounds.min / 100)}` : 'Min'}
+                    className={inputCls}
+                  />
+                  <span className="text-white/30 text-xs">to</span>
+                  <label className="sr-only" htmlFor="facet-max">Maximum price</label>
+                  <input
+                    id="facet-max"
+                    name="max"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="1"
+                    defaultValue={dollars(facets.maxCents)}
+                    placeholder={priceBounds ? `$${Math.ceil(priceBounds.max / 100)}` : 'Max'}
+                    className={inputCls}
+                  />
+                </div>
+              </fieldset>
+
+              {sizes.length > 0 && (
+                <div>
+                  <label htmlFor="facet-size" className="text-xs text-white/50 block mb-2">Size</label>
+                  <select id="facet-size" name="size" defaultValue={facets.size ?? ''} className={inputCls}>
+                    <option value="">Any size</option>
+                    {sizes.map((sz) => (
+                      <option key={sz} value={sz}>{sz}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 text-sm text-white/70 cursor-pointer">
+                <input type="checkbox" name="stock" value="1" defaultChecked={facets.inStock} className="h-4 w-4 accent-brand" />
+                In stock only
+              </label>
+
+              <div className="flex items-center gap-3">
+                <button type="submit" className="flex-1 px-3 py-2 rounded-lg bg-brand-500 hover:bg-brand-400 text-white text-sm font-medium transition-colors">
+                  Apply
+                </button>
+                {filtered && (
+                  <a href={clearHref} className="text-xs text-white/50 hover:text-white transition-colors">
+                    Clear
+                  </a>
+                )}
+              </div>
+            </form>
           </div>
         </aside>
 
@@ -97,13 +183,21 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="flex-1">
           {/* Sort bar */}
           <div className="flex items-center justify-between mb-6">
-            <p className="text-white/40 text-sm">{products.length} products</p>
+            <p className="text-white/40 text-sm" aria-live="polite">
+              {products.length} product{products.length === 1 ? '' : 's'}
+              {filtered ? ' match your filters' : ''}
+            </p>
             <SortSelect current={params.sort ?? ''} />
           </div>
 
           {products.length === 0 ? (
             <div className="text-center py-24 text-white/30">
-              <p className="text-lg">No products found.</p>
+              <p className="text-lg">{filtered ? 'No products match these filters.' : 'No products found.'}</p>
+              {filtered && (
+                <a href={clearHref} className="inline-block mt-4 text-sm text-brand-400 hover:text-brand-300">
+                  Clear filters
+                </a>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">

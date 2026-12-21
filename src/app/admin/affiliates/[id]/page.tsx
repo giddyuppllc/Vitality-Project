@@ -73,7 +73,9 @@ export default async function AffiliateDetailPage({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
-          <Stat icon={<MousePointer className="w-4 h-4 text-purple-400" />} label="Clicks" value={String(aff._count.clicks)} />
+          <Link href={`/admin/affiliates/clicks?affiliateId=${aff.id}`} className="rounded-xl hover:ring-1 hover:ring-brand-400/40" title="Open this affiliate's click log">
+            <Stat icon={<MousePointer className="w-4 h-4 text-purple-400" />} label="Clicks · view log" value={String(aff._count.clicks)} />
+          </Link>
           <Stat icon={<Tag className="w-4 h-4 text-blue-400" />} label="Commissions" value={String(aff._count.commissions)} />
           <Stat icon={<DollarSign className="w-4 h-4 text-emerald-400" />} label="Earned" value={formatPrice(earned)} />
           <Stat

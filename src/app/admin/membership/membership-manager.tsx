@@ -486,7 +486,35 @@ function PromoEditor({ draft, setDraft, onSave, onCancel, products, tiers, membe
   const set = <K extends keyof PromoDraft>(k: K, v: PromoDraft[K]) => setDraft({ ...draft, [k]: v })
   const [pick, setPick] = useState({ productId: '', variantId: '' })
   const reachTiers: readonly PaidTier[] = draft.audience === 'TIERS' ? draft.tiers : PAID_TIERS
-  const reachMembers = reachTiers.reduce((s, t) => s + members[t], 0)
+  const pageReach = reachTiers.reduce((s, t) => s + members[t], 0)
+  // Live count from the server (POST /api/admin/membership/promotions/reach),
+  // refreshed whenever the audience changes, so the owner sees exactly who a
+  // promotion will reach before saving. The page-load count is the fallback.
+  const [live, setLive] = useState<{ key: string; members: number } | null>(null)
+  const reachKey = `${draft.audience}:${[...draft.tiers].sort().join(',')}`
+  useEffect(() => {
+    let cancelled = false
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/admin/membership/promotions/reach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audience: draft.audience, tiers: draft.tiers }),
+        })
+        if (!res.ok) return
+        const body = (await res.json()) as { members?: unknown }
+        if (!cancelled && typeof body.members === 'number') setLive({ key: reachKey, members: body.members })
+      } catch {
+        /* keep the page-load count */
+      }
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [reachKey, draft.audience, draft.tiers])
+  const liveCurrent = live && live.key === reachKey ? live.members : null
+  const reachMembers = liveCurrent ?? pageReach
   const chosen = products.find((p) => p.id === pick.productId)
 
   const addItem = () => {
@@ -535,9 +563,14 @@ function PromoEditor({ draft, setDraft, onSave, onCancel, products, tiers, membe
       )}
       <p className="text-xs text-white/50 inline-flex items-center gap-1.5" data-testid="promo-reach">
         <Users className="w-3.5 h-3.5" />
-        Affects {draft.audience === 'EVERYONE' ? 'every shopper, including guests, and ' : ''}{reachMembers} active member{reachMembers === 1 ? '' : 's'}
+        Will reach {draft.audience === 'EVERYONE' ? 'every shopper, including guests, and ' : ''}
+        <strong className="text-white tabular-nums" data-testid="promo-reach-count">{reachMembers}</strong> active member{reachMembers === 1 ? '' : 's'}
         {draft.kind === 'GRANT' && draft.audience === 'EVERYONE' ? ' (grants go to members only)' : ''}
+        <span className="text-white/30">{liveCurrent === null ? '· checking…' : '· live count'}</span>
       </p>
+      {draft.audience === 'TIERS' && draft.tiers.length === 0 && (
+        <p className="text-xs text-amber-300 inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Pick at least one tier — as it stands this reaches no one.</p>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {draft.kind === 'PERCENT_OFF' && (
@@ -610,6 +643,7 @@ function PromoEditor({ draft, setDraft, onSave, onCancel, products, tiers, membe
       </div>
       <div className="flex gap-2">
         <button type="button" className={btnPrimary} onClick={onSave}><Save className="w-4 h-4" /> {draft.id ? 'Save promotion' : 'Create promotion'}</button>
+        <span className="self-center text-xs text-white/45">Reaches {reachMembers} member{reachMembers === 1 ? '' : 's'}{draft.audience === 'EVERYONE' ? ' + guests' : ''}</span>
         <button type="button" className={btnQuiet} onClick={onCancel}>Cancel</button>
       </div>
     </div>

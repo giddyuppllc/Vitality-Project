@@ -78,6 +78,8 @@ declare module 'next-auth' {
       name?: string | null
       image?: string | null
       role: string
+      /** This browser's AccountSession id (lib/account-sessions.ts). */
+      sid?: string | null
     }
   }
 }

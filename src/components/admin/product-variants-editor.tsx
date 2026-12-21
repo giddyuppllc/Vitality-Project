@@ -79,8 +79,11 @@ export function ProductVariantsEditor({
   onSaved,
   registerSaveAll,
   onDirtyChange,
+  stockRefreshKey,
 }: {
   productId: string
+  /** Bump after stock changes elsewhere (Adjust stock): re-reads each size's stock, keeping typed edits. */
+  stockRefreshKey?: number
   /** Lets the parent form show a read-only derived stock total. */
   onCountChange?: (n: number) => void
   /** After any size write (the product's "from" price may have moved). */
@@ -141,6 +144,28 @@ export function ProductVariantsEditor({
   useEffect(() => {
     load()
   }, [load])
+
+  // Stock moved outside this editor (Adjust stock): take the new levels as the
+  // baseline; a row whose stock box was being edited keeps the typed value.
+  useEffect(() => {
+    if (!stockRefreshKey) return
+    let live = true
+    adminRequest<Variant[]>(`/api/admin/products/${productId}/variants`).then((r) => {
+      if (!live || !r.ok || !Array.isArray(r.data)) return
+      const fresh = new Map((r.data as Variant[]).map((v) => [v.id, v]))
+      setDrafts((ds) =>
+        ds.map((d) => {
+          const v = d.id ? fresh.get(d.id) : undefined
+          if (!v || !d.original) return d
+          const untouched = d.inventory === String(d.original.inventory)
+          return { ...d, inventory: untouched ? String(v.inventory) : d.inventory, original: { ...d.original, inventory: v.inventory } }
+        }),
+      )
+    })
+    return () => {
+      live = false
+    }
+  }, [stockRefreshKey, productId])
 
   const explain = async (res: Response, what: string) => {
     let detail = ''

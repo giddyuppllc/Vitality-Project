@@ -467,6 +467,7 @@ export async function POST(req: NextRequest) {
       await decrementStock(
         { variantId: item.variantId, productId: item.productId, quantity: item.quantity },
         'checkout',
+        { orderId: order.id },
       )
     }
 

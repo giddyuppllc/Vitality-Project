@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { publicUrl } from '@/lib/public-url'
+import { FULFILMENT_HOME, adminPageAccess } from '@/lib/admin/permissions'
 import { isMaintenanceExempt, loadMaintenance, maintenanceLoaded, maintenanceOn, maintenanceResponse } from '@/lib/maintenance'
 import {
   DEV_HOST_PARAM,
@@ -89,8 +90,16 @@ async function sessionRole(request: NextRequest): Promise<unknown> {
 }
 
 async function guardAdmin(request: NextRequest): Promise<NextResponse> {
-  if ((await sessionRole(request)) !== 'ADMIN') {
+  // ADMIN: every page. FULFILMENT staff: orders + fulfilments only, anything
+  // else sends them to their start page (lib/admin/permissions.ts).
+  const access = adminPageAccess(await sessionRole(request), request.nextUrl.pathname)
+  if (access === 'login') {
     return NextResponse.redirect(publicUrl(request, '/auth/login'), {
+      headers: { 'Cache-Control': 'no-store', [EDGE_CDN_HEADER]: EDGE_PRIVATE_VALUE },
+    })
+  }
+  if (access === 'home') {
+    return NextResponse.redirect(publicUrl(request, FULFILMENT_HOME), {
       headers: { 'Cache-Control': 'no-store', [EDGE_CDN_HEADER]: EDGE_PRIVATE_VALUE },
     })
   }

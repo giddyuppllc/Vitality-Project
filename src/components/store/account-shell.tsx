@@ -21,6 +21,9 @@ import {
   DoorOpen,
   Building2,
   Store,
+  ShieldCheck,
+  FileLock,
+  Gift,
 } from 'lucide-react'
 import { useState } from 'react'
 import { portalLinks, type PortalFlags, type PortalLink } from '@/lib/account-portals-shared'
@@ -38,10 +41,13 @@ const navItems = [
   { href: '/account/credits', label: 'Credits & Rewards', icon: Sparkles },
   { href: '/account/addresses', label: 'Addresses', icon: MapPin },
   { href: '/account/settings', label: 'Settings', icon: Settings },
+  { href: '/account/security', label: 'Security', icon: ShieldCheck },
+  { href: '/account/refer', label: 'Refer a friend', icon: Gift, referral: true },
   { href: '/account/notifications', label: 'Notifications', icon: Bell },
   { href: '/account/affiliate', label: 'Affiliate', icon: Users },
   { href: '/account/wishlist', label: 'Wishlist', icon: Heart },
   { href: '/account/support', label: 'Support', icon: MessageSquare },
+  { href: '/account/privacy', label: 'Privacy & data', icon: FileLock },
 ]
 
 /**
@@ -49,7 +55,7 @@ const navItems = [
  * (app/(store)/account/layout.tsx), one query, so the portal links are right
  * on first paint.
  */
-export function AccountShell({ portals, children }: { portals: PortalFlags; children: React.ReactNode }) {
+export function AccountShell({ portals, referralOn = false, children }: { portals: PortalFlags; referralOn?: boolean; children: React.ReactNode }) {
   const pathname = usePathname()
   const { data: session } = useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -91,7 +97,7 @@ export function AccountShell({ portals, children }: { portals: PortalFlags; chil
 
             {/* Nav links */}
             <nav className="space-y-1">
-              {navItems.map((item) => {
+              {navItems.filter((item) => referralOn || !('referral' in item)).map((item) => {
                 const active = isActive(item.href, item.exact)
                 return (
                   <Link

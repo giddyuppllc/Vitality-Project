@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { authorizeCredentials } from '@/lib/auth'
+import { verifyLogin } from '@/lib/auth'
 import { setSessionCookie } from '@/lib/vip/session'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { notifyNewDevice } from '@/lib/vip/notification-hooks'
@@ -11,12 +11,16 @@ export const dynamic = 'force-dynamic'
 const schema = z.object({
   identifier: z.string().min(1).max(200),
   password: z.string().min(1).max(200),
+  // Two-step code or recovery code — sent on the second try when the account has it on.
+  code: z.string().max(40).optional(),
 })
 
 /**
  * POST /api/vip/auth/login — direct sign-in on vitalityproject.vip with the
  * same email/username + password as .global (same User table, same check:
- * authorizeCredentials in lib/auth.ts, which also writes the audit rows).
+ * verifyLogin in lib/auth.ts, which also writes the audit rows). Accounts with
+ * two-step sign-in answer 401 { twoFactorRequired: true } until a valid code
+ * is sent with the same email + password.
  */
 export async function POST(req: NextRequest) {
   const limited = checkRateLimit(req, 'vip-login', { limit: 10, windowMs: 15 * 60_000 })
@@ -34,13 +38,24 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Enter your email (or username) and password.' }, { status: 400 })
   }
-  const user = await authorizeCredentials({
+  const result = await verifyLogin({
     email: parsed.data.identifier,
     password: parsed.data.password,
+    code: parsed.data.code,
   })
-  if (!user) {
+  if (!result.ok) {
+    if (result.reason === 'TWO_FACTOR_REQUIRED') {
+      return NextResponse.json({ error: 'Enter the 6-digit code from your authenticator app.', twoFactorRequired: true }, { status: 401 })
+    }
+    if (result.reason === 'TWO_FACTOR_INVALID') {
+      return NextResponse.json({ error: 'That code did not match. Try the newest code, or a recovery code.', twoFactorRequired: true }, { status: 401 })
+    }
+    if (result.reason === 'TWO_FACTOR_LOCKED') {
+      return NextResponse.json({ error: 'Too many wrong codes. Wait 15 minutes and try again.', twoFactorRequired: true }, { status: 429 })
+    }
     return NextResponse.json({ error: 'That email/username and password did not match.' }, { status: 401 })
   }
+  const user = result.user
   const res = NextResponse.json({ ok: true })
   res.headers.set('Cache-Control', 'no-store')
   await setSessionCookie(res, { id: user.id, email: user.email, name: user.name, role: user.role })

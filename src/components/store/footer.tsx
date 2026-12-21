@@ -54,6 +54,7 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
               <li><Link href="/coa" className="hover:text-white transition-colors">Certificates of Analysis</Link></li>
               <li><Link href="/faq" className="hover:text-white transition-colors">FAQ</Link></li>
               <li><Link href="/contact" className="hover:text-white transition-colors">Contact</Link></li>
+              <li><Link href="/track" className="hover:text-white transition-colors">Track Your Order</Link></li>
               <li><Link href="/shipping" className="hover:text-white transition-colors">Shipping Policy</Link></li>
               <li><Link href="/affiliate" className="hover:text-white transition-colors">Affiliates</Link></li>
               <li><Link href="/wholesale" className="hover:text-white transition-colors">Wholesale</Link></li>

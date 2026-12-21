@@ -30,6 +30,10 @@ export const DEFAULT_CONTACT_EMAIL = 'vital@vitalityproject.global'
 export const DEFAULT_COMPANY_ADDRESS = 'The Vitality Project · Research-grade peptides · Florida, USA'
 export const DEFAULT_AFFILIATE_COOKIE_DAYS = 30
 export const DEFAULT_COMMISSION_RATE = 0.1
+/** Stock at or below this counts as low (alerts, dashboard). */
+export const DEFAULT_LOW_STOCK_THRESHOLD = 5
+/** Days after an order was placed during which a return can be requested (when returns are on). */
+export const DEFAULT_RETURN_WINDOW_DAYS = 30
 
 /** site_settings keys read here (all written by /api/admin/settings). */
 export const SITE_CONFIG_KEYS = [
@@ -38,6 +42,13 @@ export const SITE_CONFIG_KEYS = [
   'maintenanceMode',
   'affiliateCookieDays',
   'defaultCommissionRate',
+  'lowStockThreshold',
+  // Returns (off by default: the published policy is all sales final)
+  'returnsEnabled',
+  'returnWindowDays',
+  // Refer a friend (store credit, dollars; 0/blank = programme off)
+  'referralRewardReferrer',
+  'referralRewardFriend',
   // Alerts & contacts
   'adminEmail',
   'ownerSmsNumber',
@@ -74,6 +85,14 @@ export interface SiteConfig {
   affiliateCookieDays: number
   /** Fraction, e.g. 0.1 = 10%. */
   defaultCommissionRate: number
+  /** Units at or below which a size is "low stock" (0–1000). */
+  lowStockThreshold: number
+  /** Customers may request a return (RMA). OFF unless the owner turns it on. */
+  returnsEnabled: boolean
+  /** Days after an order is placed that a return can be requested (1–365). */
+  returnWindowDays: number
+  /** Refer-a-friend store credit in cents; enabled when either side is > 0. */
+  referral: { referrerCents: number; friendCents: number; enabled: boolean }
   /** Owner alert email; null = not configured (bell alerts still work). */
   adminEmail: string | null
   /** Owner SMS alert number; null = SMS alerts off. */
@@ -94,6 +113,22 @@ function parseDays(v: string | undefined | null): number | null {
   if (!t || !/^\d+$/.test(t)) return null
   const n = Number.parseInt(t, 10)
   return n >= 1 && n <= 365 ? n : null
+}
+
+/** Whole units 0–1000; anything else = default. */
+function parseThreshold(v: string | undefined | null): number | null {
+  const t = v?.trim()
+  if (!t || !/^\d+$/.test(t)) return null
+  const n = Number.parseInt(t, 10)
+  return n <= 1000 ? n : null
+}
+
+/** Dollars 0–1000 (two decimals) → cents; anything else = 0 (off). */
+export function parseRewardDollars(v: string | undefined | null): number {
+  const t = v?.trim()
+  if (!t || !/^\d+(\.\d{1,2})?$/.test(t)) return 0
+  const n = Math.round(Number(t) * 100)
+  return n <= 100_000 ? n : 0
 }
 
 /** Admin enters a percent ("12.5"); stored as entered; returned as a fraction. */
@@ -123,6 +158,14 @@ export function resolveSiteConfig(rows: SiteConfigRows): SiteConfig {
     affiliateCookieDays:
       parseDays(rows.affiliateCookieDays) ?? parseDays(env('AFFILIATE_COOKIE_DAYS')) ?? DEFAULT_AFFILIATE_COOKIE_DAYS,
     defaultCommissionRate: parsePercent(rows.defaultCommissionRate) ?? DEFAULT_COMMISSION_RATE,
+    lowStockThreshold: parseThreshold(rows.lowStockThreshold) ?? DEFAULT_LOW_STOCK_THRESHOLD,
+    returnsEnabled: r('returnsEnabled') === 'true',
+    returnWindowDays: parseDays(rows.returnWindowDays) ?? DEFAULT_RETURN_WINDOW_DAYS,
+    referral: (() => {
+      const referrerCents = parseRewardDollars(rows.referralRewardReferrer)
+      const friendCents = parseRewardDollars(rows.referralRewardFriend)
+      return { referrerCents, friendCents, enabled: referrerCents > 0 || friendCents > 0 }
+    })(),
     adminEmail: r('adminEmail') ?? nonEmpty(env('ADMIN_EMAIL')),
     ownerSmsNumber: r('ownerSmsNumber') ?? nonEmpty(env('OWNER_SMS_NUMBER')),
     // `??` on the env var on purpose: same as before this was a setting.

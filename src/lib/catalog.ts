@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { CATALOG_TAG, catalogCached } from '@/lib/catalog-cache'
 import { registerWarmer } from '@/lib/data-cache'
 import { displayPrice } from '@/lib/display-price'
+import { indexDocs, rankProducts, type SearchDoc } from '@/lib/search'
 
 /**
  * Public catalogue reads for the store pages.
@@ -20,7 +21,8 @@ import { displayPrice } from '@/lib/display-price'
  * Every select is explicit: Product.cost (cost of goods) and ProductEconomics
  * never enter the snapshot or a customer page. (A product card used to
  * receive the whole Product row, cost included, in its client props.)
- * Free-text search reads the database directly (unbounded inputs).
+ * Free-text search ranks the same snapshot in memory (lib/search.ts:
+ * typo-tolerant, synonyms, "did you mean").
  */
 
 /** What a ProductCard renders — and nothing else (the card is a client component). */
@@ -175,12 +177,6 @@ export function cardImage<I extends { variantId: string | null }>(images: I[], v
   return (cheapest && images.find((i) => i.variantId === cheapest.id)) || images.find((i) => !i.variantId) || images[0]
 }
 
-/** Card rows read straight from the database (search): reduce images to the card's one photo. */
-const oneCardImage = <T extends { images: { variantId: string | null }[]; variants: { id: string; price: number }[] }>(row: T): T => {
-  const img = cardImage(row.images, row.variants)
-  return { ...row, images: img ? [img] : [] }
-}
-
 const card = (s: Snapshot, p: ProductRow): CardProductRow => {
   const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
   const img = cardImage(s.images[p.id] ?? [], s.variants[p.id] ?? [])
@@ -225,6 +221,73 @@ export interface ProductListQuery {
   category?: string
   search?: string
   sort?: string
+  /** Price range in whole dollars (URL ?min= / ?max=), on the price a shopper pays for a size. */
+  min?: string
+  max?: string
+  /** "1" = only products with a size in stock (?stock=1). */
+  stock?: string
+  /** A size name, e.g. "10 mg" (?size=). */
+  size?: string
+}
+
+/** Facet filters parsed from the URL: bad values are ignored, never an error. */
+export interface ProductFacets {
+  minCents: number | null
+  maxCents: number | null
+  inStock: boolean
+  size: string | null
+}
+
+export function parseFacets(q: ProductListQuery): ProductFacets {
+  const dollars = (v: unknown) => {
+    if (typeof v !== 'string' || !v.trim()) return null
+    const n = Number(v)
+    return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? Math.round(n * 100) : null
+  }
+  let minCents = dollars(q.min)
+  let maxCents = dollars(q.max)
+  if (minCents !== null && maxCents !== null && minCents > maxCents) [minCents, maxCents] = [maxCents, minCents]
+  const size = typeof q.size === 'string' && q.size.trim() ? q.size.trim().slice(0, 60) : null
+  return { minCents, maxCents, inStock: q.stock === '1' || q.stock === 'true', size }
+}
+
+const sizeKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ')
+
+/**
+ * The buyable options of a card: each sellable size (price above $0), or the
+ * product itself when it has no sizes. Stock follows the product page: a size
+ * is in stock when its inventory is above zero (no sizes → product inventory).
+ */
+function buyableOptions(row: CardProductRow, productInventory: number) {
+  if (row.variants.length === 0) {
+    return row.price > 0 ? [{ size: null as string | null, price: row.price, inStock: productInventory > 0 }] : []
+  }
+  return row.variants.filter((v) => v.price > 0).map((v) => ({ size: v.name as string | null, price: v.price, inStock: v.inventory > 0 }))
+}
+
+/** True when ONE buyable option meets every active facet (price, size and stock together). */
+export function matchesFacets(row: CardProductRow, productInventory: number, f: ProductFacets): boolean {
+  if (f.minCents === null && f.maxCents === null && !f.inStock && !f.size) return true
+  const want = f.size ? sizeKey(f.size) : null
+  return buyableOptions(row, productInventory).some(
+    (o) =>
+      (f.minCents === null || o.price >= f.minCents) &&
+      (f.maxCents === null || o.price <= f.maxCents) &&
+      (!f.inStock || o.inStock) &&
+      (want === null || (o.size !== null && sizeKey(o.size) === want)),
+  )
+}
+
+/** Natural order for size names ("5 mg" before "10 mg"). */
+const bySizeName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
+export interface ProductListing {
+  products: CardProductRow[]
+  /** Sizes sold among the products in view before the facets were applied. */
+  sizes: string[]
+  /** Lowest / highest buyable price among those products, in cents (null when none). */
+  priceBounds: { min: number; max: number } | null
+  facets: ProductFacets
 }
 
 /** Price sorts use the price shoppers see (lib/display-price); unavailable products last. */
@@ -243,22 +306,92 @@ function sortByShownPrice<T extends { price: number; variants?: { price: number 
   })
 }
 
-async function searchProductList(category: string | undefined, search: string, sort: Sort) {
-  const where: Prisma.ProductWhereInput = {
-    status: 'ACTIVE',
-    OR: [
-      { name: { contains: search, mode: 'insensitive' } },
-      { description: { contains: search, mode: 'insensitive' } },
-      { tags: { has: search } },
-    ],
-  }
-  if (category) where.category = { slug: category }
-  const orderBy: Prisma.ProductOrderByWithRelationInput =
-    sort === 'newest' ? { createdAt: 'desc' } : sort === 'name-asc' ? { name: 'asc' } : { featured: 'desc' }
-  return sortByShownPrice((await prisma.product.findMany({ where, select: CARD_SELECT, orderBy })).map(oneCardImage), sort)
+/** The search index over the snapshot (public fields only), rebuilt with it. */
+function searchIndex() {
+  return catalogCached(
+    'search-index',
+    async () => {
+      const s = await snapshot()
+      const docs: SearchDoc[] = s.products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        sku: p.sku,
+        tags: p.tags,
+        category: p.categoryId ? s.categories.find((c) => c.id === p.categoryId)?.name ?? null : null,
+        shortDesc: p.shortDesc,
+        description: p.description,
+        sizes: (s.variants[p.id] ?? []).map((v) => ({ name: v.name, sku: v.sku })),
+        featured: p.featured,
+      }))
+      return { docs, index: indexDocs(docs) }
+    },
+    { shared: true },
+  )
 }
 
-/** The /products grid: browse by category and sort from the snapshot; free-text search from the database. */
+/**
+ * The /products grid plus its facets: category / search / sort as before,
+ * then the price, stock and size filters from the URL, applied on the server.
+ * The size list and price bounds describe the products in view BEFORE the
+ * facets, so a shopper can always widen a filter again.
+ */
+export async function getProductListing(q: ProductListQuery): Promise<ProductListing> {
+  const [rows, s] = await Promise.all([getProductList(q), snapshot()])
+  const inventory = new Map(s.products.map((p) => [p.id, p.inventory]))
+  const facets = parseFacets(q)
+  const sizes = new Map<string, string>()
+  let lo = Infinity
+  let hi = -Infinity
+  for (const r of rows) {
+    for (const o of buyableOptions(r, inventory.get(r.id) ?? 0)) {
+      if (o.size && !sizes.has(sizeKey(o.size))) sizes.set(sizeKey(o.size), o.size.trim())
+      lo = Math.min(lo, o.price)
+      hi = Math.max(hi, o.price)
+    }
+  }
+  return {
+    products: rows.filter((r) => matchesFacets(r, inventory.get(r.id) ?? 0, facets)),
+    sizes: [...sizes.values()].sort(bySizeName),
+    priceBounds: Number.isFinite(lo) ? { min: lo, max: hi } : null,
+    facets,
+  }
+}
+
+export interface CatalogSearchResult {
+  products: CardProductRow[]
+  /** Every hit needed a typo correction (or nothing matched). */
+  weak: boolean
+  /** A corrected query from real catalogue words, when the query looks misspelt. */
+  didYouMean: string | null
+}
+
+/**
+ * Free-text search over the active catalogue, best match first
+ * (lib/search.ts rankProducts). Optional category filter.
+ */
+export async function searchCatalog(query: string, opts: { category?: string; limit?: number } = {}): Promise<CatalogSearchResult> {
+  const [s, idx] = await Promise.all([snapshot(), searchIndex()])
+  const r = rankProducts(idx.docs, query, idx.index)
+  const byId = new Map(s.products.map((p) => [p.id, p]))
+  const cat = opts.category ? s.categories.find((c) => c.slug === opts.category) : null
+  let rows = r.hits.map((h) => byId.get(h.id)).filter((p): p is ProductRow => !!p)
+  if (opts.category) rows = cat ? rows.filter((p) => p.categoryId === cat.id) : []
+  if (opts.limit) rows = rows.slice(0, opts.limit)
+  return { products: rows.map((p) => card(s, p)), weak: r.weak, didYouMean: r.didYouMean }
+}
+
+async function searchProductList(category: string | undefined, search: string, sort: Sort) {
+  const { products } = await searchCatalog(search, { category })
+  // 'featured' (the default) keeps best-match order for a search.
+  if (sort === 'newest') {
+    const created = new Map((await snapshot()).products.map((p) => [p.id, p.createdAt.getTime()]))
+    return products.slice().sort((a, b) => (created.get(b.id) ?? 0) - (created.get(a.id) ?? 0))
+  }
+  if (sort === 'name-asc') return products.slice().sort((a, b) => a.name.localeCompare(b.name))
+  return sortByShownPrice(products, sort)
+}
+
+/** The /products grid: browse by category and sort from the snapshot; free-text search ranked by lib/search.ts. */
 export async function getProductList(q: ProductListQuery): Promise<CardProductRow[]> {
   const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
   const sort: Sort = (SORTS as readonly string[]).includes(str(q.sort) ?? '') ? (q.sort as Sort) : 'featured'
@@ -366,6 +499,13 @@ export async function getRelatedTiles(productId: string, limit = 4): Promise<Til
   const picked = new Set(same.map((p) => p.id))
   const extra = others.filter((p) => !picked.has(p.id)).sort(order).slice(0, limit - same.length)
   return [...same, ...extra].map((p) => tile(s, p))
+}
+
+/** Tiles for ACTIVE products among `ids`, in the order given (unknown / inactive ids dropped). */
+export async function getTilesByIds(ids: string[]): Promise<TileProduct[]> {
+  const s = await snapshot()
+  const byId = new Map(s.products.map((p) => [p.id, p]))
+  return ids.map((id) => byId.get(id)).filter((p): p is ProductRow => !!p).map((p) => tile(s, p))
 }
 
 /** ACTIVE products among `slugs`, for the "Pairs With This Compound" panel. */

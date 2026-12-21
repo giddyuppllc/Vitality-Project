@@ -92,6 +92,7 @@ Research-Use-Only footer.
 |---|---|---|---|---|---|---|---|
 | `cart.abandoned` | Signed-in customer leaves items in the cart 1 hour – 7 days (abandoned-carts cron). | Customer | Email | Still thinking it over, {name}? | Marketing (opt-out: `cart_reminders`) | `notify.cart.abandoned.email` | existing |
 | `stock.back_in_stock` | A wishlisted product goes from sold out to in stock (store-notifications cron). | Customer | Email | {product} is back in stock | Marketing (opt-out: `back_in_stock`) | `notify.stock.back_in_stock.email` | new |
+| `stock.restock_alert` | A shopper pressed "Email me when it's back" on a sold-out size and that size has stock again (store-notifications cron). Once per request; the email links to cancel the request. | Customer (who asked) | Email | {product} ({size}) is back in stock | Transactional (requested) | `notify.stock.restock_alert.email` | new |
 | `review.request` | 7 days after an order is delivered (or 14 after shipped), if the customer has not reviewed (store-notifications cron). | Customer | Email | How did order #{orderNumber} go? | Marketing (opt-out: `review_requests`) | `notify.review.request.email` | new |
 
 ### Membership

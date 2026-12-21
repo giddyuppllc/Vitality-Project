@@ -1,7 +1,10 @@
 import Link from 'next/link'
 import { getServerSession } from 'next-auth'
+import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getSiteConfig } from '@/lib/site-settings'
+import { lowStockLevel } from '@/lib/stock-ledger'
 import { formatPrice, formatDate } from '@/lib/utils'
 import {
   ShoppingBag,
@@ -24,6 +27,8 @@ async function getDashboardStats(adminUserId: string | null) {
   // Month-to-date window for the P&L card.
   const now = new Date()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+  // Settings → Storefront → low-stock alert level.
+  const lowStock = (await getSiteConfig()).lowStockThreshold
 
   const [
     totalOrders,
@@ -48,11 +53,14 @@ async function getDashboardStats(adminUserId: string | null) {
       orderBy: { createdAt: 'desc' },
       include: { items: { take: 1 } },
     }),
-    prisma.product.findMany({
-      where: { inventory: { lte: 5 }, status: 'ACTIVE' },
-      take: 5,
-      orderBy: { inventory: 'asc' },
-    }),
+    // Each product's own alert level when set, else the store-wide one.
+    prisma.product
+      .findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true, name: true, inventory: true, lowStockThreshold: true },
+        orderBy: { inventory: 'asc' },
+      })
+      .then((rows) => rows.filter((p) => p.inventory <= lowStockLevel(p, lowStock)).slice(0, 5)),
     adminUserId
       ? prisma.adminTask.findMany({
           where: {
@@ -180,6 +188,8 @@ async function getDashboardStats(adminUserId: string | null) {
 
 export default async function AdminDashboard() {
   const session = await getServerSession(authOptions)
+  // Fulfilment staff have no dashboard (it is all money); their home is orders.
+  if (session?.user?.role !== 'ADMIN') redirect('/admin/orders')
   const stats = await getDashboardStats(session?.user?.id ?? null)
 
   const statCards = [
