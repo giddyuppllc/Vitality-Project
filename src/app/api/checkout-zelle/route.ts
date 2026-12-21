@@ -3,6 +3,7 @@ import { confirmOrderPayment } from '@/lib/order-payment'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getZelleIdentity as getSharedZelleIdentity } from '@/lib/zelle'
 import { generateOrderNumber, formatPrice } from '@/lib/utils'
 import { resolveTenantFromHost } from '@/lib/tenant'
 import { sendOwnerSms } from '@/lib/sms'
@@ -89,22 +90,13 @@ async function getZelleConfig(): Promise<{
   displayName?: string
   phone?: string
 }> {
-  const rows = await prisma.siteSetting.findMany({
-    where: { key: { in: ['zelleEmail', 'zelleDisplayName', 'zellePhone'] } },
-  })
-  const map = Object.fromEntries(rows.map((r) => [r.key, r.value?.trim() || '']))
-  const primary =
-    map.zelleEmail ||
-    map.zellePhone ||
-    process.env.ADMIN_EMAIL ||
-    'edward@giddyupp.com'
-  // Only surface the secondary "Or by phone" line if BOTH email AND phone are
-  // set distinctly — avoids showing the same value twice when phone-only.
-  const showSecondary = !!map.zelleEmail && !!map.zellePhone
+  // One source of truth (lib/zelle): phone first, then the Zelle tag/email;
+  // never a hardcoded fallback.
+  const z = await getSharedZelleIdentity()
   return {
-    email: primary,
-    displayName: map.zelleDisplayName || undefined,
-    phone: showSecondary ? map.zellePhone : undefined,
+    email: z.primary,
+    displayName: z.displayName,
+    phone: z.altHandle,
   }
 }
 

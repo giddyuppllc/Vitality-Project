@@ -174,19 +174,19 @@ export default function AdminSettingsPage() {
             placeholder="The Vitality Project"
           />
           <Input
-            label="Zelle email *"
-            type="email"
+            label="Zelle tag or email"
+            type="text"
             {...s('zelleEmail')}
-            placeholder="payments@vitalityproject.global"
+            placeholder="thevitalityproject"
           />
           <Input
-            label="Zelle phone (optional — banks that don't accept email)"
+            label="Zelle phone (shown first to customers)"
             type="tel"
             {...s('zellePhone')}
             placeholder="+1 555 555 5555"
           />
           <Note>
-            One of <strong>email or phone</strong> must be set, and it must be
+            One of <strong>phone or tag/email</strong> must be set, and it must be
             registered with your bank for Zelle. Customers will see this on
             their order confirmation and on the in-app checkout page.
           </Note>

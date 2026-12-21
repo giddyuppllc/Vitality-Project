@@ -2,31 +2,22 @@ import Link from 'next/link'
 import { CheckCircle, ArrowRight, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { prisma } from '@/lib/prisma'
+import { getZelleIdentity as getSharedZelleIdentity } from '@/lib/zelle'
 import { PurchasePixel } from '@/components/store/purchase-pixel'
 
 interface Props {
   searchParams: Promise<{ order?: string; orderId?: string }>
 }
 
+// One source of truth for the Zelle destination (lib/zelle): phone first,
+// then the Zelle tag/email; never a hardcoded fallback.
 async function getZelleIdentity(): Promise<{
   primary: string
   displayName: string | null
   phone: string | null
 }> {
-  const rows = await prisma.siteSetting.findMany({
-    where: { key: { in: ['zelleEmail', 'zelleDisplayName', 'zellePhone'] } },
-  })
-  const map = Object.fromEntries(rows.map((r) => [r.key, r.value?.trim() || '']))
-  const primary =
-    map.zelleEmail ||
-    map.zellePhone ||
-    process.env.ADMIN_EMAIL ||
-    'edward@giddyupp.com'
-  return {
-    primary,
-    displayName: map.zelleDisplayName || null,
-    phone: map.zelleEmail && map.zellePhone ? map.zellePhone : null,
-  }
+  const z = await getSharedZelleIdentity()
+  return { primary: z.primary, displayName: z.displayName ?? null, phone: z.altHandle ?? null }
 }
 
 export default async function ConfirmationPage({ searchParams }: Props) {
