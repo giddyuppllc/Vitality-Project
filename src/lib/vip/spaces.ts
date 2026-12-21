@@ -2,8 +2,6 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import type { VipViewer } from './access'
-import { notify } from './notification-center'
-import { applyModeration } from './moderation'
 import { blockedIdSet } from './blocks'
 
 /**
@@ -148,6 +146,7 @@ async function notifyModerators(space: { id: string; slug: string; name: string 
   const mods = await prisma.vipSpaceMember.findMany({ where: { spaceId: space.id, role: 'MODERATOR', status: 'ACTIVE' }, select: { userId: true } })
   const admins = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })
   const ids = [...new Set([...mods.map((m) => m.userId), ...admins.map((a) => a.id)])]
+  const { notify } = await import('./notification-center')
   for (const userId of ids) {
     await notify({
       type: 'space.join_request',
@@ -201,6 +200,7 @@ export async function spaceAction(viewer: VipViewer, slug: string, action: Space
   if (action === 'approve') {
     if (m.status !== 'PENDING') return { ok: true, status: 'ACTIVE' }
     await prisma.vipSpaceMember.update({ where: { id: m.id }, data: { status: 'ACTIVE' } })
+    const { notify } = await import('./notification-center')
     await notify({
       type: 'space.request_approved',
       userId: targetUserId,
@@ -223,6 +223,8 @@ export async function moderateSpacePost(viewer: VipViewer, postId: string, actio
   if (!post?.spaceId) return { ok: false, status: 404, error: 'Not found' }
   if (!(await isSpaceModerator(viewer, post.spaceId))) return { ok: false, status: 403, error: 'Only this space’s moderators can do that.' }
   if (post.author.role === 'ADMIN' && !viewer.isAdmin) return { ok: false, status: 403, error: 'Team posts are handled by the team.' }
+  // Imported lazily: moderation → … → feed → spaces would otherwise be a cycle.
+  const { applyModeration } = await import('./moderation')
   const r = await applyModeration(viewer.userId, { action: action === 'hide' ? 'hide_post' : 'restore_post', postId, reason: 'Hidden by a space moderator' })
   if (!r.ok) return { ok: false, status: r.status ?? 400, error: r.error ?? 'Failed' }
   return { ok: true }

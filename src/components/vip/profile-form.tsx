@@ -15,6 +15,7 @@ export interface ProfileFormValues {
   interests: string[]
   profileVisibility: 'MEMBERS' | 'FOLLOWERS'
   dmPolicy: 'EVERYONE' | 'FOLLOWING' | 'NOBODY'
+  hideActivity?: boolean
 }
 
 const MAX_INTERESTS = 10
@@ -40,6 +41,7 @@ export function ProfileForm({
   const [interestDraft, setInterestDraft] = useState('')
   const [visibility, setVisibility] = useState(initial.profileVisibility)
   const [dmPolicy, setDmPolicy] = useState(initial.dmPolicy)
+  const [showActivity, setShowActivity] = useState(!initial.hideActivity)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -83,6 +85,7 @@ export function ProfileForm({
         interests,
         profileVisibility: visibility,
         dmPolicy,
+        hideActivity: !showActivity,
       }),
     })
     const data = await res.json().catch(() => ({}))
@@ -249,6 +252,14 @@ export function ProfileForm({
               </label>
             ))}
           </fieldset>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 p-3 text-sm has-[:checked]:border-brand-400/50 has-[:checked]:bg-brand-500/10">
+            <input type="checkbox" checked={showActivity} onChange={(e) => setShowActivity(e.target.checked)} className="mt-0.5 accent-brand-500" />
+            <span>
+              <span className="block font-medium text-white">Show when I’m active</span>
+              <span className="block text-white/65">Members see “Active now” or “Active today” on your profile. Switch it off and you won’t see others’ activity either.</span>
+            </span>
+          </label>
         </div>
       </fieldset>
       <div className="space-y-3 px-5 pb-5 sm:px-6 sm:pb-6">

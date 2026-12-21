@@ -7,6 +7,7 @@ import { listFollows, loadProfile, memberActivity } from '@/lib/vip/social'
 import { dmPermission } from '@/lib/vip/messages'
 import { SOCIAL_COPY } from '@/lib/vip/social-copy'
 import { Avatar, TierBadge, timeAgo } from '@/components/vip/ui'
+import { PRESENCE_LABEL } from '@/lib/vip/presence'
 import { FollowButton } from '@/components/vip/follow-button'
 import { MessageButton, ProfileMenu, UnblockButton } from '@/components/vip/profile-actions'
 import { PostGrid } from '@/components/vip/post-grid'
@@ -115,6 +116,12 @@ export default async function MemberProfilePage({
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-white/65">
             <TierBadge tier={m.tier} admin={m.isAdmin} />
             {m.username && <span>@{m.username}</span>}
+            {profile.presence && (
+              <span className="inline-flex items-center gap-1.5 text-emerald-200">
+                <span className={profile.presence === 'now' ? 'vip-pulse-dot relative h-2 w-2 rounded-full bg-emerald-400' : 'h-2 w-2 rounded-full bg-emerald-400/50'} aria-hidden="true" />
+                {PRESENCE_LABEL[profile.presence]}
+              </span>
+            )}
             {profile.followsMe && (
               <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-white/80">Follows you</span>
             )}
@@ -134,6 +141,26 @@ export default async function MemberProfilePage({
               </span>
             )}
           </div>
+
+          {profile.mutuals.total > 0 && (
+            <p className="mt-3 flex items-center gap-2 text-sm text-white/60">
+              <span className="flex -space-x-2" aria-hidden="true">
+                {profile.mutuals.people.map((p) => (
+                  <span key={p.id} className="rounded-full ring-2 ring-[#0f1729]"><Avatar name={p.displayName} src={p.avatarUrl} size={22} /></span>
+                ))}
+              </span>
+              <span>
+                Followed by{' '}
+                {profile.mutuals.people.map((p, i) => (
+                  <span key={p.id}>
+                    {i > 0 && (i === profile.mutuals.people.length - 1 && profile.mutuals.total === profile.mutuals.people.length ? ' and ' : ', ')}
+                    <Link href={`/members/${p.id}`} className="font-medium text-white/85 hover:underline">{p.displayName}</Link>
+                  </span>
+                ))}
+                {profile.mutuals.total > profile.mutuals.people.length && ` and ${profile.mutuals.total - profile.mutuals.people.length} more you follow`}
+              </span>
+            </p>
+          )}
 
           {m.bio && <p className="mt-4 whitespace-pre-line text-[15px] text-white/85">{m.bio}</p>}
 

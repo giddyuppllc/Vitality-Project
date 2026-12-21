@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { listSpaces } from '@/lib/vip/feed'
+import { touchPresence } from '@/lib/vip/presence'
 import { GLOBAL_LINKS, globalUrl } from '@/lib/vip/links'
 import { VipShell } from '@/components/vip/shell'
 import { sendClubhouseWelcome } from '@/lib/vip/mailer'
@@ -20,6 +21,8 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
   if (!viewer.welcomed && !viewer.isAdmin) {
     void sendClubhouseWelcome(viewer.userId).catch(() => {})
   }
+  // Presence ("Active now" in the directory): one throttled write, never blocks the page.
+  if (!viewer.suspended) void touchPresence(viewer.userId).catch(() => {})
   const [unread, messages, spaces] = await Promise.all([
     viewer.suspended
       ? Promise.resolve(0)

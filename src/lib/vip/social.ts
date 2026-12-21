@@ -1,4 +1,6 @@
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { presenceOf, viewerSeesPresence, type Presence } from './presence'
 import type { VipViewer } from './access'
 import { blockedIdSet, hasBlocked, isBlockedBetween } from './blocks'
 import { cardSelect, getMemberCard, memberWhere, toCard, type MemberCard } from './members'
@@ -311,6 +313,38 @@ export interface ProfileView {
   blockedByMe: boolean
   /** The viewer muted this member. */
   mutedByMe: boolean
+  /** "Active now / today / this week" (null when hidden either side, or older). */
+  presence: Presence
+  /** People the viewer follows who follow this member (up to 3) and how many in all. */
+  mutuals: { people: Array<{ id: string; displayName: string; avatarUrl: string | null }>; total: number }
+}
+
+/** Members the viewer follows who also follow `userId` (blocks either way left out). */
+export async function mutualFollowers(viewerId: string, userId: string, take = 3): Promise<ProfileView['mutuals']> {
+  if (viewerId === userId) return { people: [], total: 0 }
+  const blocked = await blockedIdSet(viewerId)
+  const where: Prisma.VipFollowWhereInput = {
+    followingId: userId,
+    followerId: { not: viewerId, ...(blocked.size ? { notIn: [...blocked] } : {}) },
+    follower: { vipFollowers: { some: { followerId: viewerId } }, NOT: { vipProfile: { deactivatedAt: { not: null } } } },
+  }
+  const [rows, total] = await Promise.all([
+    prisma.vipFollow.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take,
+      select: { follower: { select: { id: true, name: true, username: true, vipProfile: { select: { displayName: true, avatarUrl: true } } } } },
+    }),
+    prisma.vipFollow.count({ where }),
+  ])
+  return {
+    people: rows.map((r) => ({
+      id: r.follower.id,
+      displayName: r.follower.vipProfile?.displayName || r.follower.name || r.follower.username || 'Member',
+      avatarUrl: r.follower.vipProfile?.avatarUrl ?? null,
+    })),
+    total,
+  }
 }
 
 /**
@@ -326,10 +360,10 @@ export async function loadProfile(viewer: VipViewer, idOrHandle: string): Promis
     : await Promise.all([hasBlocked(card.id, viewer.userId), hasBlocked(viewer.userId, card.id)])
   if (blockedMe) return null
 
-  const [profile, interests, badges, stats, followedByMe, followsMe, mutedByMe] = await Promise.all([
+  const [profile, interests, badges, stats, followedByMe, followsMe, mutedByMe, mutuals, seesPresence] = await Promise.all([
     prisma.vipProfile.findUnique({
       where: { userId: card.id },
-      select: { coverUrl: true, location: true, profileVisibility: true },
+      select: { coverUrl: true, location: true, profileVisibility: true, lastActiveAt: true, hideActivity: true },
     }),
     prisma.vipInterest.findMany({ where: { userId: card.id }, orderBy: { tag: 'asc' }, select: { tag: true } }),
     prisma.vipUserBadge.findMany({
@@ -341,6 +375,8 @@ export async function loadProfile(viewer: VipViewer, idOrHandle: string): Promis
     isSelf ? Promise.resolve(false) : isFollowing(viewer.userId, card.id),
     isSelf ? Promise.resolve(false) : isFollowing(card.id, viewer.userId),
     isSelf ? Promise.resolve(false) : isMuted(viewer.userId, card.id),
+    isSelf || blockedByMe ? Promise.resolve({ people: [], total: 0 }) : mutualFollowers(viewer.userId, card.id),
+    isSelf ? Promise.resolve(true) : viewerSeesPresence(viewer.userId),
   ])
   const visibility = readVisibility(profile?.profileVisibility)
   const full = !blockedByMe && (isSelf || viewer.isAdmin || visibility === 'MEMBERS' || followedByMe)
@@ -358,6 +394,8 @@ export async function loadProfile(viewer: VipViewer, idOrHandle: string): Promis
     followsMe,
     blockedByMe,
     mutedByMe,
+    presence: !blockedByMe && seesPresence ? presenceOf(profile?.lastActiveAt, !!profile?.hideActivity) : null,
+    mutuals,
   }
 }
 
