@@ -6,7 +6,7 @@ import { listSpaces } from '@/lib/vip/feed'
 import { touchPresence } from '@/lib/vip/presence'
 import { GLOBAL_LINKS, globalUrl } from '@/lib/vip/links'
 import { VipShell } from '@/components/vip/shell'
-import { sendClubhouseWelcome } from '@/lib/vip/mailer'
+import { welcomeOnVisit } from '@/lib/vip/mailer'
 import { unreadConversationCount } from '@/lib/vip/messages'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +37,7 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
   // First visit by a member who was active before launch: the one-time
   // welcome email (no-op once sent — claimed with a conditional update).
   if (!viewer.welcomed && !viewer.isAdmin) {
-    void sendClubhouseWelcome(viewer.userId).catch(() => {})
+    welcomeOnVisit(viewer.userId)
   }
   // Presence ("Active now" in the directory): one throttled write, never blocks the page.
   if (!viewer.suspended) void touchPresence(viewer.userId).catch(() => {})

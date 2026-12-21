@@ -5,7 +5,7 @@ import { sendEmail } from '@/lib/email'
 import { POST as markPaidPOST } from '@/app/api/admin/orders/[id]/mark-paid/route'
 import * as prefsApi from '@/app/api/vip/email-prefs/route'
 import { GET as notifyGET } from '@/app/api/cron/vip-notify/route'
-import { ensureEventSeries, runDigest, runEventReminders, sendClubhouseWelcome } from '@/lib/vip/mailer'
+import { ensureEventSeries, runDigest, runEventReminders, sendClubhouseWelcome, welcomeOnVisit } from '@/lib/vip/mailer'
 import { prefLink, signPrefToken, verifyPrefToken } from '@/lib/vip/email-prefs'
 import { nextMonthlyOccurrence, zonedTimeToUtc } from '@/lib/vip/time'
 import { makeUser, params, req, setSession } from '../helpers'
@@ -65,6 +65,25 @@ describe('welcome to the clubhouse', () => {
       expect(sentTo(u.email)).toHaveLength(1)
     } finally {
       live.value = true
+    }
+  })
+
+  it('page views retry a failed welcome at most every 15 minutes, not on every page', async () => {
+    const live = (globalThis as unknown as { __vipDomainLive: { value: boolean } }).__vipDomainLive
+    const u = await makeUser({ tag: 'em-visit', tier: 'PLUS' })
+    const spy = vi.spyOn(prisma.vipProfile, 'updateMany')
+    try {
+      live.value = false
+      welcomeOnVisit(u.id)
+      await vi.waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(0))
+      const attempts = spy.mock.calls.length
+      for (let i = 0; i < 5; i++) welcomeOnVisit(u.id) // five more page views
+      await new Promise((r) => setTimeout(r, 50))
+      expect(spy.mock.calls.length).toBe(attempts)
+      expect(sentTo(u.email)).toHaveLength(0)
+    } finally {
+      live.value = true
+      spy.mockRestore()
     }
   })
 

@@ -66,9 +66,12 @@ describe('admin pricing & margins', () => {
 
   it('cost, market and wholesale never reach the public product API', async () => {
     setSession(null)
-    const res = await publicProducts(new NextRequest('http://x/api/products?limit=100'))
-    const text = JSON.stringify(await res.json())
-    expect(text).toContain(slug)
-    expect(text).not.toMatch(/supplierCost|wholesalePrice|marketMedian|economics|"cost"/)
+    // The list caps at 100 and the shared test DB holds more, so fetch this
+    // product by id too; check both responses for leaks.
+    const { id } = await prisma.product.findUniqueOrThrow({ where: { slug }, select: { id: true } })
+    const one = JSON.stringify(await (await publicProducts(new NextRequest(`http://x/api/products?ids=${id}`))).json())
+    const list = JSON.stringify(await (await publicProducts(new NextRequest('http://x/api/products?limit=100'))).json())
+    expect(one).toContain(slug)
+    for (const text of [one, list]) expect(text).not.toMatch(/supplierCost|wholesalePrice|marketMedian|economics|"cost"/)
   })
 })

@@ -85,6 +85,31 @@ export async function sendClubhouseWelcome(userId: string): Promise<'sent' | 'al
   return 'sent'
 }
 
+/**
+ * Page-view trigger for the welcome email (members' layout). A member who
+ * hasn't been welcomed yet would otherwise re-run the whole check (and, when
+ * the email keeps failing or is switched off, a send attempt) on every page
+ * they open. Per process, try at most once every 15 minutes per member; a
+ * successful or already-sent result ends it for good.
+ */
+const WELCOME_VISIT_RETRY_MS = 15 * 60_000
+const welcomeVisitNext = new Map<string, number>()
+
+export function welcomeOnVisit(userId: string): void {
+  const now = Date.now()
+  if ((welcomeVisitNext.get(userId) ?? 0) > now) return
+  welcomeVisitNext.set(userId, now + WELCOME_VISIT_RETRY_MS)
+  if (welcomeVisitNext.size > 5000) {
+    for (const [k, t] of welcomeVisitNext) if (t <= now) welcomeVisitNext.delete(k)
+  }
+  void sendClubhouseWelcome(userId)
+    .then((r) => {
+      // Done for good: never try again in this process.
+      if (r === 'sent' || r === 'already') welcomeVisitNext.set(userId, Number.MAX_SAFE_INTEGER)
+    })
+    .catch(() => {})
+}
+
 // ─── Daily digest ───────────────────────────────────────────────────────────
 export interface DigestRun {
   skipped?: 'before_digest_hour' | 'disabled'
