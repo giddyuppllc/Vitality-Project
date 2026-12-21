@@ -6,7 +6,9 @@
  *   - warms the shared data cache (catalogue snapshot, settings, tier
  *     benefits, clubhouse landing) so the first visitors after a deploy do
  *     not wait on the database;
- *   - starts the overdue-job watchdog (lib/system-health).
+ *   - starts the overdue-job watchdog (lib/system-health);
+ *   - purges Cloudflare's cached pages once up (they reference the previous
+ *     build's script files).
  * onRequestError(): records the error for the owner (lib/server-errors →
  * /admin/system).
  *
@@ -29,6 +31,15 @@ export async function register(): Promise<void> {
     import('@/lib/vip/landing-data'),
   ])
   void warmAll()
+  // A new build has new /_next/static file names. Pages Cloudflare cached
+  // from the previous build point at the old ones, so drop them once this
+  // server is up (a few seconds, so the refetch lands on the new build).
+  const purgeTimer = setTimeout(() => {
+    void import('@/lib/cloudflare-purge')
+      .then(({ purgeEdgeHtmlNow }) => purgeEdgeHtmlNow(['server start (new build)']))
+      .catch(() => {})
+  }, 5_000)
+  purgeTimer.unref?.()
   if (process.env.CRON_WATCHDOG_DISABLED !== '1') {
     const { startCronWatchdog } = await import('@/lib/system-health')
     startCronWatchdog()
