@@ -10,12 +10,16 @@ import { SessionSync } from '@/components/store/session-sync'
 import { getTenantContextForRequest } from '@/lib/tenant-db'
 import { notFound } from 'next/navigation'
 import { MemberPricingProvider } from '@/components/store/member-pricing'
+import { getShopNavCategories } from '@/lib/catalog'
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { isTenantRequest, organization } = await getTenantContextForRequest()
   if (isTenantRequest && !organization) {
     notFound()
   }
+  // The Shop menu and footer list the categories with something on sale,
+  // from the cached catalogue snapshot (no per-request query).
+  const shopCategories = await getShopNavCategories()
 
   // Members see their price next to the struck-through regular price on
   // every card and product page; checkout charges the same (lib/pricing).
@@ -26,9 +30,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     <MemberPricingProvider enabled={!isTenantRequest}>
     <div className="flex flex-col min-h-screen relative z-2">
       <RuoBanner />
-      <Navbar />
+      <Navbar categories={shopCategories} />
       <main className="flex-1 pt-24 md:pt-44">{children}</main>
-      <Footer />
+      <Footer categories={shopCategories} />
       <AiChat />
       <SessionSync />
       <Suspense fallback={null}>

@@ -286,6 +286,15 @@ export async function getActiveCategories(): Promise<Category[]> {
   return s.categories.filter((c) => used.has(c.id)).map((c) => ({ ...c }))
 }
 
+/**
+ * The store's Shop menu and footer: categories with an active product, as
+ * { slug, name }, by name. "stacks" is left out — the menu links /stacks
+ * itself, just above the categories.
+ */
+export async function getShopNavCategories(): Promise<{ slug: string; name: string }[]> {
+  return (await getActiveCategories()).filter((c) => c.slug !== 'stacks').map((c) => ({ slug: c.slug, name: c.name }))
+}
+
 // ─── /products/[slug] ────────────────────────────────────────────────────
 
 export async function getProductDetail(slug: string) {

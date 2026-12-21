@@ -8,14 +8,13 @@ import { useSession, signOut } from 'next-auth/react'
 import { useState } from 'react'
 import { buttonClasses } from '@/components/ui/button'
 import { SearchBar } from '@/components/store/search-bar'
+import { useAccountPortals } from '@/components/store/account-portals'
+import { portalLinks } from '@/lib/account-portals-shared'
 
-const shopCategories = [
+/** Fixed links above the categories; the categories come from the database (store layout). */
+const shopLinks = [
   { href: '/products', label: 'All Products' },
   { href: '/stacks', label: 'Stacks' },
-  { href: '/products?category=repair-recovery', label: 'Repair & Recovery' },
-  { href: '/products?category=body-composition', label: 'Body Composition' },
-  { href: '/products?category=longevity-aesthetics', label: 'Longevity & Aesthetics' },
-  { href: '/products?category=neuro-mood', label: 'Neuro & Mood' },
 ]
 
 const learnLinks = [
@@ -27,12 +26,17 @@ const learnLinks = [
   { href: '/peptides-legality', label: 'Legality' },
 ]
 
-export function Navbar() {
+export function Navbar({ categories = [] }: { categories?: { slug: string; name: string }[] }) {
+  const shopCategories = [
+    ...shopLinks,
+    ...categories.map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name })),
+  ]
   // Derived, not stored — see useCart.ts. Reading a stored count is what
   // pinned this badge at 0.
   const itemCount = useCartItemCount()
   const hydrated = useCartHydrated((s) => s.hydrated)
   const { data: session } = useSession()
+  const portals = portalLinks(useAccountPortals())
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -156,6 +160,14 @@ export function Navbar() {
                 <div className="absolute right-0 top-full mt-2 w-48 glass rounded-xl p-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all">
                   <Link href="/account" className="block px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-lg">My Account</Link>
                   <Link href="/account/orders" className="block px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-lg">Orders</Link>
+                  {portals.map((p) =>
+                    p.plain ? (
+                      // /clubhouse mints a one-time sign-in token: never prefetched.
+                      <a key={p.key} href={p.href} className="block px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-lg">{p.label}</a>
+                    ) : (
+                      <Link key={p.key} href={p.href} className="block px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-lg">{p.label}</Link>
+                    ),
+                  )}
                   {session.user.role === 'ADMIN' && (
                     <Link href="/admin" className="block px-3 py-2 text-sm text-brand-400 hover:text-brand-300 hover:bg-white/5 rounded-lg">Admin Panel</Link>
                   )}
@@ -261,6 +273,26 @@ export function Navbar() {
               >
                 Orders
               </Link>
+              {portals.map((p) =>
+                p.plain ? (
+                  <a
+                    key={p.key}
+                    href={p.href}
+                    className="block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+                  >
+                    {p.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={p.key}
+                    href={p.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+                  >
+                    {p.label}
+                  </Link>
+                ),
+              )}
               <button
                 type="button"
                 onClick={() => signOut()}

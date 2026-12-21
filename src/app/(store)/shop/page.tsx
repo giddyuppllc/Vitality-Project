@@ -48,6 +48,10 @@ export default async function ShopIndexPage() {
               className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 hover:border-emerald-400/40 hover:bg-white/[0.04] transition-colors"
               data-testid={`category-card-${c.slug}`}
             >
+              {c.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.image} alt="" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl object-cover border border-white/[0.06]" />
+              )}
               <h2 className="text-xl font-semibold text-white group-hover:text-emerald-200">
                 {c.name}
               </h2>

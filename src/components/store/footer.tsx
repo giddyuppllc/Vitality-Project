@@ -2,7 +2,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { NewsletterSignup } from './newsletter-signup'
 
-export function Footer() {
+export function Footer({ categories = [] }: { categories?: { slug: string; name: string }[] }) {
   return (
     <footer className="border-t border-white/10 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -31,10 +31,9 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-white/55">
               <li><Link href="/products" className="hover:text-white transition-colors">All Products</Link></li>
               <li><Link href="/stacks" className="hover:text-white transition-colors">Stacks</Link></li>
-              <li><Link href="/products?category=repair-recovery" className="hover:text-white transition-colors">Repair & Recovery</Link></li>
-              <li><Link href="/products?category=body-composition" className="hover:text-white transition-colors">Body Composition</Link></li>
-              <li><Link href="/products?category=longevity-aesthetics" className="hover:text-white transition-colors">Longevity & Aesthetics</Link></li>
-              <li><Link href="/products?category=neuro-mood" className="hover:text-white transition-colors">Neuro & Mood</Link></li>
+              {categories.map((c) => (
+                <li key={c.slug}><Link href={`/products?category=${encodeURIComponent(c.slug)}`} className="hover:text-white transition-colors">{c.name}</Link></li>
+              ))}
             </ul>
           </div>
           <div>
