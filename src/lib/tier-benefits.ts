@@ -1,6 +1,7 @@
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { cached, invalidateTags } from '@/lib/data-cache'
+import { cached, invalidateTags, registerWarmer } from '@/lib/data-cache'
+import { purgeEdgeHtml } from '@/lib/cloudflare-purge'
 import {
   PAID_TIERS,
   TIER_BENEFITS,
@@ -31,10 +32,14 @@ import { getEarningRules, setEarningRules, tierMultiplierPct } from '@/lib/vip/e
  */
 export const TIER_BENEFITS_TAG = 'tier-benefits'
 const TTL_MS = 5 * 60_000
+/** Served while a background reload runs after the TTL (saves invalidate at once). */
+const STALE_MS = 24 * 60 * 60_000
 
 export function getTierBenefits(): Promise<TierBenefitsMap> {
-  return cached('tier-benefits:all', [TIER_BENEFITS_TAG], TTL_MS, loadTierBenefits)
+  return cached('tier-benefits:all', [TIER_BENEFITS_TAG], TTL_MS, loadTierBenefits, { staleMs: STALE_MS })
 }
+
+registerWarmer(TIER_BENEFITS_TAG, 'tier-benefits', () => getTierBenefits())
 
 export async function getTierBenefit(tier: MembershipTier): Promise<TierBenefit> {
   return (await getTierBenefits())[tier]
@@ -51,6 +56,8 @@ export async function getTierLabels(): Promise<TierLabels> {
 
 export function invalidateTierBenefits(): void {
   invalidateTags(TIER_BENEFITS_TAG)
+  // Tier names and prices are in page HTML (membership page, .vip landing).
+  purgeEdgeHtml('tier-benefits')
 }
 
 async function loadTierBenefits(): Promise<TierBenefitsMap> {

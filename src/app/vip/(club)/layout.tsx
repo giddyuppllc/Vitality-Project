@@ -1,4 +1,6 @@
+import { getServerSession } from 'next-auth'
 import { prisma } from '@/lib/prisma'
+import { authOptions } from '@/lib/auth'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { listSpaces } from '@/lib/vip/feed'
 import { GLOBAL_LINKS, globalUrl } from '@/lib/vip/links'
@@ -8,25 +10,37 @@ import { unreadConversationCount } from '@/lib/vip/messages'
 
 export const dynamic = 'force-dynamic'
 
+function navBadges(userId: string) {
+  return Promise.all([
+    prisma.vipNotification.count({ where: { userId, readAt: null } }),
+    unreadConversationCount(userId),
+    listSpaces(),
+  ])
+}
+
 /**
  * Members-only shell. Every page below ALSO calls requireVipPage itself —
  * a layout alone is not an access check (it does not re-run on every client
  * navigation), so it only provides chrome here.
  */
 export default async function ClubLayout({ children }: { children: React.ReactNode }) {
+  // The nav badges only need the member's id, which the session cookie
+  // carries: start them together with the access check instead of after it
+  // (one database round trip less on every members' page). They are used only
+  // once the check below has passed.
+  const session = await getServerSession(authOptions)
+  const sessionUserId = session?.user?.id ?? null
+  const early = sessionUserId ? navBadges(sessionUserId) : null
+  early?.catch(() => undefined) // a redirect below must not leave an unhandled rejection
   const viewer = await requireVipPage('member')
   // First visit by a member who was active before launch: the one-time
   // welcome email (no-op once sent — claimed with a conditional update).
   if (!viewer.welcomed && !viewer.isAdmin) {
     void sendClubhouseWelcome(viewer.userId).catch(() => {})
   }
-  const [unread, messages, spaces] = await Promise.all([
-    viewer.suspended
-      ? Promise.resolve(0)
-      : prisma.vipNotification.count({ where: { userId: viewer.userId, readAt: null } }),
-    viewer.suspended ? Promise.resolve(0) : unreadConversationCount(viewer.userId),
-    viewer.suspended ? Promise.resolve([]) : listSpaces(),
-  ])
+  const [unread, messages, spaces] = viewer.suspended
+    ? [0, 0, []]
+    : await (early && sessionUserId === viewer.userId ? early : navBadges(viewer.userId))
   return (
     <VipShell
       viewer={{

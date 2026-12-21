@@ -31,6 +31,20 @@ const nextConfig: NextConfig = {
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
         ],
       },
+      // Build-time files in public/ (product photos, page art, logos, the
+      // hero video): a day in the browser and at the edge, then refreshed in
+      // the background. They used to go out with max-age=0, so every view
+      // re-fetched every image across the Atlantic. Uploads and CoA files
+      // are served elsewhere (nginx / API routes) and are not covered.
+      {
+        // File paths only (an extension): /products/<slug> is a page.
+        source: '/:file((?:images|products)/.+\\.(?:png|jpe?g|webp|avif|gif|svg|mp4))',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+      },
+      {
+        source: '/:file((?:logo|logo-dark|logo-light|logo-white|logo-edited|icon-192|icon-512)\\.(?:png|jpg)|hero-video\\.mp4)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+      },
       {
         source: '/manifest.json',
         headers: [

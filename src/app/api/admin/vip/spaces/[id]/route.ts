@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { invalidateSpaces } from '@/lib/vip/feed'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdminApi } from '@/lib/vip/access'
@@ -32,6 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(d.archived !== undefined ? { archived: d.archived } : {}),
     },
   })
+  invalidateSpaces()
   await logAudit({ userId: gate.userId, action: 'vip.space.update', entityType: 'VipSpace', entityId: id, metadata: d })
   return NextResponse.json({ space })
 }

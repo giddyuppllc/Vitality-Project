@@ -5,26 +5,16 @@
 // admin / search flows lean on it); /shop is the new customer-facing tree.
 
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import { getShopCategoryCards } from "@/lib/catalog";
 
 export const metadata = {
   title: "Shop",
   description: "Research-grade peptides, oral capsules, topicals, and supplies.",
 };
 
-async function getCategoriesWithCount() {
-  const cats = await prisma.category.findMany({
-    where: { products: { some: { status: "ACTIVE" } } },
-    include: {
-      _count: { select: { products: { where: { status: "ACTIVE" } } } },
-    },
-    orderBy: { name: "asc" },
-  });
-  return cats;
-}
-
 export default async function ShopIndexPage() {
-  const categories = await getCategoriesWithCount();
+  // Categories with something on sale + counts, from the cached catalogue.
+  const categories = await getShopCategoryCards();
 
   return (
     <main className="min-h-screen bg-[#0a0d12] text-white">
@@ -61,7 +51,7 @@ export default async function ShopIndexPage() {
                 </p>
               )}
               <p className="mt-4 text-xs uppercase tracking-[0.14em] text-white/40">
-                {c._count.products} product{c._count.products === 1 ? "" : "s"}
+                {c.productCount} product{c.productCount === 1 ? "" : "s"}
               </p>
             </Link>
           ))}

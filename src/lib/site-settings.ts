@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
-import { cached, invalidateTags } from '@/lib/data-cache'
+import { cached, invalidateTags, registerWarmer } from '@/lib/data-cache'
+import { purgeEdgeHtml } from '@/lib/cloudflare-purge'
 
 /**
  * The admin Settings page (src/app/admin/settings) — read side.
@@ -21,6 +22,8 @@ import { cached, invalidateTags } from '@/lib/data-cache'
 
 export const SITE_SETTINGS_TAG = 'site-settings'
 const TTL_MS = 5 * 60_000
+/** Served while a background reload runs after the TTL (saves invalidate at once). */
+const STALE_MS = 24 * 60 * 60_000
 
 export const DEFAULT_SITE_NAME = 'The Vitality Project'
 export const DEFAULT_CONTACT_EMAIL = 'vital@vitalityproject.global'
@@ -162,7 +165,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   if (process.env.NEXT_PHASE === 'phase-production-build') return siteConfigSnapshot()
   let rows: SiteConfigRows
   try {
-    rows = await cached('site-config:rows', [SITE_SETTINGS_TAG], TTL_MS, loadRows)
+    rows = await cached('site-config:rows', [SITE_SETTINGS_TAG], TTL_MS, loadRows, { staleMs: STALE_MS })
   } catch (err) {
     // Database unreachable (or a build without one): the last loaded values,
     // else env/defaults — never take a page or an email down over this.
@@ -186,8 +189,12 @@ export function siteConfigSnapshot(): SiteConfig {
 /** Call after writing any Settings row. Reloads so the snapshot is current too. */
 export async function invalidateSiteSettings(): Promise<void> {
   invalidateTags(SITE_SETTINGS_TAG)
+  // The site name and contact address are in every store page's HTML.
+  purgeEdgeHtml('site-settings')
   await getSiteConfig().catch(() => undefined)
 }
+
+registerWarmer(SITE_SETTINGS_TAG, 'site-config', () => getSiteConfig())
 
 /** Owner alert email recipient (setting → ADMIN_EMAIL env), or null. */
 export async function ownerAlertEmail(): Promise<string | null> {
