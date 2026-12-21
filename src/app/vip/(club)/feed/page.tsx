@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Search } from 'lucide-react'
+import { Clock, Flame, Search } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { listFeed, listSpaces } from '@/lib/vip/feed'
 import { PostCard } from '@/components/vip/post-card'
@@ -20,14 +20,16 @@ export const metadata = { title: 'Community' }
 export default async function FeedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ space?: string; q?: string; tab?: string }>
+  searchParams: Promise<{ space?: string; q?: string; tab?: string; sort?: string }>
 }) {
   const viewer = await requireVipPage('community')
-  const { space, q, tab } = await searchParams
+  const { space, q, tab, sort: sortParam } = await searchParams
   const following = tab === 'following' && !q
+  // "Top this week" ranks the Everyone feed (and a space) by reactions.
+  const top = sortParam === 'top' && !q && !following
   const [spaces, feed, steps, suggestions] = await Promise.all([
     listSpaces(),
-    listFeed({ viewer, space: following ? null : space, q, following }),
+    listFeed({ viewer, space: following ? null : space, q, following, sort: top ? 'top' : 'new' }),
     viewer.onboarded ? Promise.resolve(null) : onboardingSteps(viewer.userId),
     following ? suggestedMembers(viewer, 5) : Promise.resolve([]),
   ])
@@ -46,7 +48,7 @@ export default async function FeedPage({
 
       {showOnboarding && <OnboardingCard steps={steps!} />}
 
-      <form action="/feed" method="get" role="search" className="mb-4 md:hidden">
+      <form action="/search" method="get" role="search" className="mb-4 md:hidden">
         <label className="relative block">
           <span className="sr-only">Search the community</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
@@ -83,13 +85,39 @@ export default async function FeedPage({
 
       {current?.description && <p className="mb-4 text-sm text-white/55">{current.description}</p>}
 
+      {!q && !following && (
+        <nav aria-label="Sort posts" className="mb-4 inline-flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1 text-sm">
+          {[
+            { key: 'new', label: 'Newest', icon: Clock },
+            { key: 'top', label: 'Top this week', icon: Flame },
+          ].map((o) => {
+            const on = (o.key === 'top') === top
+            const qs = new URLSearchParams({ ...(space ? { space } : {}), ...(o.key === 'top' ? { sort: 'top' } : {}) }).toString()
+            return (
+              <Link
+                key={o.key}
+                href={qs ? `/feed?${qs}` : '/feed'}
+                aria-current={on ? 'page' : undefined}
+                className={cn(
+                  'vip-focus inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium',
+                  on ? 'bg-brand-500/20 text-white ring-1 ring-inset ring-brand-400/30' : 'text-white/60 hover:text-white',
+                )}
+              >
+                <o.icon className={cn('h-4 w-4', on && o.key === 'top' && 'vip-flame text-amber-300')} aria-hidden="true" />
+                {o.label}
+              </Link>
+            )
+          })}
+        </nav>
+      )}
+
       {q ? (
         <p className="mb-4 text-sm text-white/60">
           Results for <span className="font-semibold text-white">“{q}”</span> ·{' '}
           <Link href="/feed" className="text-brand-300 hover:text-brand-200">clear</Link>
         </p>
       ) : (
-        !following && (
+        !following && !top && (
           <div className="mb-4">
             <Composer
               viewerName={viewer.displayName}
@@ -116,7 +144,11 @@ export default async function FeedPage({
           <SuggestedMembers members={suggestions} />
         </div>
       ) : feed.posts.length === 0 && feed.pinned.length === 0 ? (
-        <EmptyState title={empty.title}>{empty.body}</EmptyState>
+        top ? (
+          <EmptyState title="Nothing has taken off this week">Posts with the most reactions in the last 7 days show here. Switch to Newest to see everything.</EmptyState>
+        ) : (
+          <EmptyState title={empty.title}>{empty.body}</EmptyState>
+        )
       ) : (
         <>
           {following && suggestions.length > 0 && feed.posts.length < 5 && (
@@ -125,10 +157,10 @@ export default async function FeedPage({
             </div>
           )}
           <FeedList
-            key={`${space ?? ''}|${q ?? ''}|${following ? 'f' : ''}|${feed.posts[0]?.id ?? ''}|${feed.posts.length}`}
+            key={`${space ?? ''}|${q ?? ''}|${following ? 'f' : ''}|${top ? 't' : ''}|${feed.posts[0]?.id ?? ''}|${feed.posts.length}`}
             initial={feed.posts}
             initialCursor={feed.nextCursor}
-            query={{ space: following ? undefined : space, q, tab: following ? 'following' : undefined }}
+            query={{ space: following ? undefined : space, q, tab: following ? 'following' : undefined, sort: top ? 'top' : undefined }}
             viewerId={viewer.userId}
             canModerate={viewer.isAdmin}
           />

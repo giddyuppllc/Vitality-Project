@@ -207,7 +207,14 @@ function CommentItem({
           </div>
           <div className="mt-1 flex items-center gap-1 pl-1 text-xs text-white/45">
             <time dateTime={c.createdAt} className="mr-1">{timeAgo(c.createdAt)}</time>
-            <LikeButton target={{ commentId: c.id }} initialLiked={c.likedByMe} initialCount={c.likeCount} size="sm" />
+            <LikeButton
+              target={{ commentId: c.id }}
+              initialLiked={c.likedByMe}
+              initialCount={c.likeCount}
+              initialKind={c.myReaction}
+              initialCounts={c.reactionCounts}
+              size="sm"
+            />
             <button type="button" onClick={() => setReplying((r) => !r)} className="vip-focus inline-flex items-center gap-1 rounded-lg px-1.5 py-1 hover:bg-white/[0.05] hover:text-white">
               <Reply className="h-3.5 w-3.5" aria-hidden="true" /> Reply
             </button>

@@ -64,7 +64,7 @@ export default async function NotificationsPage() {
   const likeCounts = new Map<string, number>()
   await Promise.all(
     likeRows.map(async (n) => {
-      const where = n.commentId ? { commentId: n.commentId, kind: 'LIKE' } : { postId: n.postId, kind: 'LIKE' }
+      const where = n.commentId ? { commentId: n.commentId } : { postId: n.postId, commentId: null }
       likeCounts.set(n.id, await prisma.vipReaction.count({ where }))
     }),
   )

@@ -24,7 +24,7 @@ The Clubhouse is an **education and research community**. The products are resea
 
 **Erased:**
 - posts, with their comments, likes and saves
-- the member's likes, saves, follows (both ways), mutes and interests
+- the member's reactions, poll votes, saves, follows (both ways), mutes and interests
 - notifications they received or caused
 - messages they sent (they also leave every conversation)
 - uploaded community photos that nothing else references

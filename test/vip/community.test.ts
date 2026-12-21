@@ -78,9 +78,9 @@ describe('posts, comments, reactions, reports, moderation', () => {
   it('like toggles on and off', async () => {
     setSession(bob)
     const on = await (await call(reactions.POST, req('/api/vip/reactions', { body: { postId } }))).json()
-    expect(on).toEqual({ liked: true, count: 1 })
+    expect(on).toMatchObject({ liked: true, kind: 'LIKE', count: 1, counts: { LIKE: 1 } })
     const off = await (await call(reactions.POST, req('/api/vip/reactions', { body: { postId } }))).json()
-    expect(off).toEqual({ liked: false, count: 0 })
+    expect(off).toMatchObject({ liked: false, kind: null, count: 0 })
   })
 
   it('report goes to the admin queue once per member', async () => {

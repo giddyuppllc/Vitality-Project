@@ -72,6 +72,7 @@ export async function deleteCommunityData(viewer: VipViewer): Promise<{ ok: true
     prisma.vipComment.deleteMany({ where: { authorId: userId, id: { notIn: keep } } }),
     prisma.vipReaction.deleteMany({ where: { userId } }),
     prisma.vipBookmark.deleteMany({ where: { userId } }),
+    prisma.vipPollVote.deleteMany({ where: { userId } }),
     prisma.vipFollow.deleteMany({ where: { OR: [{ followerId: userId }, { followingId: userId }] } }),
     prisma.vipMute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } }),
     prisma.vipInterest.deleteMany({ where: { userId } }),

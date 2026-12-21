@@ -5,6 +5,7 @@ import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { memberRateLimit } from '@/lib/vip/guard'
 import { isBlockedBetween } from '@/lib/vip/blocks'
 import { notifyLike } from '@/lib/vip/notify'
+import { REACTION_KINDS, setReaction } from '@/lib/vip/reactions'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,12 +13,15 @@ const schema = z
   .object({
     postId: z.string().max(64).optional(),
     commentId: z.string().max(64).optional(),
+    // The reaction picked (default: like). The same kind again removes it.
+    kind: z.enum(REACTION_KINDS).optional(),
   })
   .refine((v) => !!v.postId !== !!v.commentId, 'Exactly one of postId / commentId')
 
 /**
- * POST /api/vip/reactions {postId|commentId} — toggle a like.
- * Returns { liked, count }.
+ * POST /api/vip/reactions {postId|commentId, kind?} — react (default: like).
+ * One reaction per member per item: another kind switches it, the same kind
+ * removes it. Returns { liked, kind, count, counts }.
  */
 export async function POST(req: NextRequest) {
   const gate = await requireVipApi('community')
@@ -52,27 +56,11 @@ export async function POST(req: NextRequest) {
   }
   if (await isBlockedBetween(viewer.userId, ownerId)) return vipJson({ error: 'Not found' }, { status: 404 })
 
-  const where = postId
-    ? { userId: viewer.userId, postId, kind: 'LIKE' }
-    : { userId: viewer.userId, commentId: commentId!, kind: 'LIKE' }
-  const existing = await prisma.vipReaction.findFirst({ where, select: { id: true } })
-  let liked: boolean
-  if (existing) {
-    await prisma.vipReaction.delete({ where: { id: existing.id } })
-    liked = false
-  } else {
-    let created = false
-    try {
-      await prisma.vipReaction.create({ data: where })
-      created = true
-    } catch {
-      // double-tap race: the unique key already holds the like
-    }
-    liked = true
-    if (created) await notifyLike({ actorId: viewer.userId, recipientId: ownerId, postId: threadPostId, commentId: commentId ?? null })
-  }
-  const count = await prisma.vipReaction.count({
-    where: postId ? { postId, kind: 'LIKE' } : { commentId: commentId!, kind: 'LIKE' },
+  const r = await setReaction({
+    userId: viewer.userId,
+    target: postId ? { postId } : { commentId: commentId! },
+    kind: parsed.data.kind ?? 'LIKE',
   })
-  return vipJson({ liked, count })
+  if (r.created) await notifyLike({ actorId: viewer.userId, recipientId: ownerId, postId: threadPostId, commentId: commentId ?? null })
+  return vipJson({ liked: !!r.mine, kind: r.mine, count: r.count, counts: r.counts })
 }
