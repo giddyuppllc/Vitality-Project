@@ -254,8 +254,11 @@ export async function unreadConversationCount(userId: string): Promise<number> {
 
 const participantInclude = {
   where: { leftAt: null },
-  select: { userId: true, lastReadAt: true, user: { select: authorSelect } },
+  select: { userId: true, lastReadAt: true, typingAt: true, user: { select: authorSelect } },
 } satisfies Prisma.VipConversation$participantsArgs
+
+/** "typing…" shows for this long after the last keystroke ping. */
+export const TYPING_WINDOW_MS = 6000
 
 export async function listConversations(viewer: VipViewer): Promise<ConversationSummary[]> {
   const hidden = await blockedIdSet(viewer.userId)
@@ -320,6 +323,8 @@ export interface ConversationDetail {
   others: ParticipantView[]
   /** 1:1 only: why the viewer can't send right now, or null. */
   cannotSend: string | null
+  /** First names of the others typing right now (blocked members never shown). */
+  typing: string[]
 }
 
 /** Conversation header data — null unless the viewer is an active participant. */
@@ -343,7 +348,12 @@ export async function getConversation(viewer: VipViewer, id: string): Promise<Co
   } else if (!c.isGroup) {
     cannotSend = 'This conversation has ended.'
   }
+  const typingSince = Date.now() - TYPING_WINDOW_MS
+  const typing = c.participants
+    .filter((x) => x.userId !== viewer.userId && !hidden.has(x.userId) && x.typingAt && x.typingAt.getTime() > typingSince)
+    .map((x) => toAuthor(x.user).displayName.split(/\s+/)[0])
   return {
+    typing,
     id: c.id,
     isGroup: c.isGroup,
     title: conversationTitle(c.isGroup, c.title, others.filter((o) => !o.blocked)),
@@ -471,7 +481,7 @@ export async function sendMessage(
       select: messageSelect,
     }),
     prisma.vipConversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } }),
-    prisma.vipConversationParticipant.update({ where: { id: me.id }, data: { lastReadAt: now } }),
+    prisma.vipConversationParticipant.update({ where: { id: me.id }, data: { lastReadAt: now, typingAt: null } }),
   ])
 
   // Notify the others who can open the community and aren't blocked with the sender.
@@ -487,6 +497,14 @@ export async function sendMessage(
 }
 
 /** Read receipt: everything up to now is seen; the conversation's notification is read. */
+/** Keystroke ping for the typing indicator (participants who can send only). */
+export async function markTyping(viewer: VipViewer, conversationId: string): Promise<boolean> {
+  const me = await getParticipation(viewer, conversationId)
+  if (!me) return false
+  await prisma.vipConversationParticipant.update({ where: { id: me.id }, data: { typingAt: new Date() } })
+  return true
+}
+
 export async function markRead(viewer: VipViewer, conversationId: string): Promise<boolean> {
   const me = await getParticipation(viewer, conversationId)
   if (!me) return false

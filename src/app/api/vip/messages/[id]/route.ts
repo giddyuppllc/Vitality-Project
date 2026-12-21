@@ -7,6 +7,7 @@ import {
   leaveGroup,
   listMessages,
   markRead,
+  markTyping,
   renameGroup,
   sendMessage,
 } from '@/lib/vip/messages'
@@ -57,9 +58,10 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 const patchSchema = z.object({
   read: z.literal(true).optional(),
   title: z.string().trim().max(80).nullable().optional(),
+  typing: z.literal(true).optional(),
 })
 
-/** PATCH /api/vip/messages/:id {read: true} | {title} — read receipt, or rename a group. */
+/** PATCH /api/vip/messages/:id {read: true} | {title} | {typing: true} — read receipt, rename a group, or a typing ping. */
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   const gate = await requireVipApi('community')
   if (gate.response) return gate.response
@@ -72,6 +74,11 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
   if (parsed.data.read) {
     if (!(await markRead(gate.viewer, id))) return vipJson({ error: 'Not found' }, { status: 404 })
+  }
+  if (parsed.data.typing) {
+    const wait = memberRateLimit(req, 'typing', gate.viewer.userId)
+    if (wait) return vipJson({ ok: true, throttled: true })
+    if (!(await markTyping(gate.viewer, id))) return vipJson({ error: 'Not found' }, { status: 404 })
   }
   return vipJson({ ok: true })
 }

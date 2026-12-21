@@ -58,6 +58,18 @@ export function MessageThread({
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [sending, setSending] = useState(false)
+  const lastTypingPing = useRef(0)
+  // "typing…" for the others: one ping every 3 s at most while the member types.
+  function pingTyping() {
+    const now = Date.now()
+    if (now - lastTypingPing.current < 3000) return
+    lastTypingPing.current = now
+    void fetch(`/api/vip/messages/${conv.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ typing: true }),
+    }).catch(() => {})
+  }
   const [error, setError] = useState<string | null>(null)
   const [reporting, setReporting] = useState<string | null>(null)
   const [menuFor, setMenuFor] = useState<string | null>(null)
@@ -433,6 +445,17 @@ export function MessageThread({
         )}
       </section>
 
+      {conv.typing?.length > 0 && (
+        <p className="vip-swap mt-1 flex items-center gap-2 px-1 text-xs text-white/60" aria-live="polite">
+          <span className="inline-flex gap-0.5" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/50 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
+            ))}
+          </span>
+          {conv.typing.length === 1 ? `${conv.typing[0]} is typing` : conv.typing.length === 2 ? `${conv.typing[0]} and ${conv.typing[1]} are typing` : 'Several people are typing'}
+        </p>
+      )}
+
       {/* Composer */}
       <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 mt-3 lg:bottom-4">
         {conv.cannotSend ? (
@@ -480,7 +503,10 @@ export function MessageThread({
                 <textarea
                   ref={inputRef}
                   value={body}
-                  onChange={(e) => setBody(e.target.value)}
+                  onChange={(e) => {
+                    setBody(e.target.value)
+                    pingTyping()
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault()
