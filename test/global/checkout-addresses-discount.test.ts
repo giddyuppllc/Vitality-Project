@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { prisma } from '@/lib/prisma'
 import { POST as zellePOST } from '@/app/api/checkout-zelle/route'
 import { POST as discountPOST } from '@/app/api/cart/discount/route'
@@ -21,6 +21,13 @@ async function place(user: { id: string; email: string } | null, body: Record<st
   const res = await zellePOST(req('/api/checkout-zelle', { body: { email: user?.email ?? 'zz-guest@example.invalid', ...body } }))
   return { res, body: await res.json() }
 }
+
+
+// The DB is shared by every test file: take this file's fixtures off sale
+// afterwards so count-limited public listings elsewhere aren't crowded out.
+afterAll(async () => {
+  await prisma.product.updateMany({ where: { slug: { startsWith: 'zz-shop-' } }, data: { status: 'ARCHIVED' } })
+})
 
 describe('checkout: saved addresses', () => {
   it('ships to the shopper’s own saved address by id, using the stored fields', async () => {

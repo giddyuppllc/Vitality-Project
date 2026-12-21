@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { prisma } from '@/lib/prisma'
 import { coPurchasedProductIds, getBoughtTogether, MIN_SHARED_ORDERS } from '@/lib/bought-together'
@@ -38,6 +38,13 @@ async function paidOrder(lines: Array<{ productId: string; price?: number }>, ov
     },
   })
 }
+
+
+// The DB is shared by every test file: take this file's fixtures off sale
+// afterwards so count-limited public listings elsewhere aren't crowded out.
+afterAll(async () => {
+  await prisma.product.updateMany({ where: { slug: { startsWith: 'zz-extra-' } }, data: { status: 'ARCHIVED' } })
+})
 
 describe('frequently bought together', () => {
   let a: { id: string }, b: { id: string }, c: { id: string }, d: { id: string }, gone: { id: string }

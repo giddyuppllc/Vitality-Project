@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma } from '@/lib/prisma'
 import { getProductListing, parseFacets } from '@/lib/catalog'
 
@@ -20,6 +20,11 @@ describe('catalogue facets', () => {
     await prisma.productVariant.create({ data: { productId: sized.id, name: '20 mg', price: 0, inventory: 9 } }) // unsellable
     pricey = await mk('pricey', 1)
     await prisma.productVariant.create({ data: { productId: pricey.id, name: '10 mg', price: 15000, inventory: 0 } })
+  })
+
+  afterAll(async () => {
+    // Shared DB: take the fixtures off sale so other files' listings aren't crowded.
+    await prisma.product.updateMany({ where: { tags: { has: tag } }, data: { status: 'ARCHIVED' } })
   })
 
   const ids = (l: Awaited<ReturnType<typeof getProductListing>>) => l.products.map((p) => p.id).sort()
