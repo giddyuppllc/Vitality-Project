@@ -13,63 +13,64 @@ anything shopper-written goes through moderation), no SMS, no Stripe/Clerk.
 
 | | HAVE | PARTIAL | MISSING |
 |---|---|---|---|
-| Before this branch | 6 | 16 | 7 |
-| After this branch | 10 | 15 | 4 |
+| At audit | 6 | 16 | 7 |
+| After this branch | 28 | 1 | 0 |
+
+The one item left PARTIAL is carrier label purchase (#20): it needs a
+shipping-label provider account, which the store doesn't have. Packing slips
+are built.
 
 ## Customer side
 
-| # | Feature | Status | Evidence | What is missing |
+| # | Feature | Status at audit | Now | Where |
 |---|---|---|---|---|
-| 1 | Search, typo tolerance, suggestions | PARTIAL | `api/products/search`, `(store)/search/page.tsx` — case-insensitive `contains` on name, description, SKU, category | Typo tolerance (trigram / Levenshtein), "did you mean", synonyms (e.g. "bpc" → BPC-157), type-ahead suggestions |
-| 2 | Catalogue filters / sort | HAVE (basic) | `(store)/products/page.tsx`: category filter, `?search=`, `SortSelect` | Price-range and size facets |
-| 3 | Product reviews (photos, moderation) | PARTIAL | `Review` model, `api/reviews` (buyers only), `review-form.tsx`, moderation at `admin/reviews` | Photo uploads (no image field), "verified buyer" badge. Any photo/text must stay behind the existing moderation queue (RUO: no use/benefit claims) |
-| 4 | Product Q&A | MISSING | No model, API or UI | Would need moderation-first design; answers can't give dosing or use advice, so value is limited to handling/shipping/COA questions |
-| 5 | Recently viewed | MISSING | Nothing in code | Client-side list (localStorage) on product/cart pages — no schema needed |
-| 6 | Related / frequently bought together | PARTIAL | `lib/recommendations.ts` `getRelatedProducts` (related grid), one fixed pairing | "Bought together" from real order co-occurrence |
-| 7 | Wishlist + share | PARTIAL | `WishlistItem`, `api/wishlist`, `wishlist-button.tsx`, `account/wishlist` | Share link / public list |
-| 8 | Back-in-stock signup | PARTIAL | `lib/notify/jobs.ts` `runStockNotifications` emails wishlisters on restock | "Notify me" button on sold-out sizes; guest email signup |
-| 9 | Order tracking page | **HAVE — built here** | `(store)/track`, `api/orders/track`, `lib/order-tracking.ts`: order # + checkout email, one answer for any mismatch, 10 lookups / 10 min / IP, progress, tracking links (http only), city/state only | — |
-| 10 | Reorder button | **HAVE — built here** | `lib/reorder.ts`, `components/store/reorder-button.tsx` on `account/orders/[id]`: refs only, today's prices, names items no longer sold, skips membership/training invoices | Buy-again on the order *list* rows (rows are links; would need a layout change) |
-| 11 | Saved addresses | PARTIAL | `Address` model, `api/account/addresses`, `account/addresses` | Checkout never offers the saved addresses — signed-in shoppers retype every time |
-| 12 | Guest checkout | HAVE | Checkout "no account needed"; `checkout-zelle` handles guests | — |
-| 13 | Discount code UX | PARTIAL | Code box on checkout, validated server-side on submit | Apply button with instant valid/invalid + discount shown before placing; code box on cart |
-| 14 | Gift cards | MISSING | — (store credit `StoreCredit` exists) | Owner-issued gift codes could reuse store credit; without a card processor they'd be sold via Zelle like any order |
-| 15 | Referral programme | PARTIAL | `(store)/refer` points to affiliates; `VipReferral` covers the clubhouse | Customer refer-a-friend with a two-sided reward |
-| 16 | Account security | PARTIAL | Password reset flow, change password in settings. **Built here:** "Forgot password?" link on the store login (it had none) | 2FA (`User.twoFASecret`/`twoFAEnabled` exist, no setup/verify flow); session/device list; "sign out everywhere" |
-| 17 | Email preferences | HAVE | `account/notifications`, one-click `api/unsubscribe/[token]`, newsletter unsubscribe, clubhouse prefs | — |
-| 18 | Data export / delete | PARTIAL | `api/vip/account` deletes clubhouse data only | "Download my data" export; store-account deletion (orders must be kept for records — anonymise instead) |
+| 1 | Search: typos, suggestions | PARTIAL (plain `contains`) | HAVE | `lib/search.ts` ranking over the cached catalogue (prefix, joined forms, Damerau-Levenshtein, synonyms that point at real products), "Did you mean", ARIA type-ahead; `/search`, `/products?search=`, `api/products/search` |
+| 2 | Catalogue filters / sort | HAVE (basic) | HAVE | Price range, size and in-stock facets on `/products` (`lib/catalog.ts` `getProductListing`) |
+| 3 | Review photos, verified buyer | PARTIAL | HAVE | Up to 3 photos per review, buyers only, content-checked, re-encoded (EXIF stripped), private until the review is approved; "Verified buyer" badge (`lib/review-photos.ts`) |
+| 4 | Product Q&A | MISSING | HAVE | Ask on the product page; hidden until an admin answers and publishes (`/admin/questions`); fixed RUO notice on the form and the answer box (`lib/product-questions.ts`) |
+| 5 | Recently viewed | MISSING | HAVE | Ids in localStorage, shown on product pages and the cart (`hooks/useRecentlyViewed.ts`) |
+| 6 | Bought together | PARTIAL | HAVE | From paid-order co-occurrence (min 2 shared orders, cached 1 h), add-all to cart; falls back to "Goes well with this" (`lib/bought-together.ts`) |
+| 7 | Wishlist share | PARTIAL | HAVE | Create / replace / revoke a link; public read-only noindex page `/wishlist/shared/[token]` (`lib/wishlist-share.ts`) |
+| 8 | Back-in-stock signup | PARTIAL | HAVE | "Email me when it's back" on sold-out sizes for guests (Turnstile, rate-limited) and members; emailed once on restock, cancel link (`lib/restock-signup.ts`) |
+| 9 | Order tracking page | MISSING | HAVE | `/track`: order number + checkout email (`lib/order-tracking.ts`) |
+| 10 | Reorder | MISSING | HAVE | Buy again on the account order list and order page (`lib/reorder.ts`) |
+| 11 | Saved addresses at checkout | PARTIAL | HAVE | Pick a saved address (default preselected) or a new one, optionally saved; server only accepts the shopper's own address id |
+| 12 | Guest checkout | HAVE | HAVE | — |
+| 13 | Discount code UX | PARTIAL | HAVE | Apply on cart and checkout with reason / amount / new total from the same pricing as checkout (`lib/checkout-discount.ts` `previewDiscountCode`, `api/cart/discount`) |
+| 14 | Gift codes | MISSING | HAVE (admin-issued) | `/admin/gift-codes` issues / voids / exports; shoppers redeem into store credit once (`lib/gift-codes.ts`). Selling one = an ordinary Zelle order, then the owner issues it |
+| 15 | Refer a friend | PARTIAL | HAVE (off by default) | `/invite/<code>`, two-sided store credit on the friend's first paid order; reward amounts in Settings, 0 = off (`lib/customer-referral.ts`, `/admin/referrals`) |
+| 16 | Account security | PARTIAL | HAVE | Forgot-password link; TOTP two-step with recovery codes on store and clubhouse sign-in; device list, revoke, sign out everywhere (`lib/two-factor.ts`, `lib/account-sessions.ts`, `/account/security`) |
+| 17 | Email preferences | HAVE | HAVE | — |
+| 18 | Data export / delete | PARTIAL | HAVE | JSON export; account deletion anonymises and keeps orders for records (`lib/account-privacy.ts`, `/account/privacy`) |
 
 ## Admin side
 
-| # | Feature | Status | Evidence | What is missing |
+| # | Feature | Status at audit | Now | Where |
 |---|---|---|---|---|
-| 19 | Order search / filters / bulk | **HAVE — built here** | `admin/orders`: search, status, payment, channel, **from/to dates**; **row selection with bulk Processing / Shipped / Delivered** (`api/admin/orders/bulk`, each order through the normal PATCH so emails/credit/audit apply per order), bulk packing slips, export selection. Paid / cancel / refund stay one at a time on purpose | Column sort |
-| 20 | Packing slips / labels | PARTIAL — slips **built here** | `api/admin/orders/packing-slips` (standalone printable HTML, one per page, no prices, escaped, RUO line), from the order page or a selection | Carrier label purchase (would need a shipping-label provider account) |
-| 21 | Refunds / returns (RMA) | PARTIAL | `Refund` model + `api/admin/orders/[id]/refund`. **Built here:** order page lists past refunds | Return requests (customer-initiated RMA, reasons, received/restocked states) |
-| 22 | Inventory history / adjustments | PARTIAL | Size edits audit-logged; `lib/inventory.ts` logs oversells | Stock-movement ledger (sale, restock, adjustment + reason) and per-product history view |
-| 23 | Low-stock settings | **HAVE — built here** | Settings → Storefront "Low-stock alert level" (`lowStockThreshold`, default 5) now drives the payment pipeline, order PATCH, daily stock job and dashboard (was hard-coded 5 in four places) | Per-product override |
-| 24 | Customer notes / tags | HAVE | `CustomerNote`, `Tag`/`UserTag`, panels on `admin/customers/[id]`. **Built here:** order page shows the customer's latest/pinned notes and order count | — |
-| 25 | Reports | PARTIAL — sales **built here** | **`admin/reports`**: sales by day (chart + table), by product, by category, any date range in the store's time zone, refunds netted, CSV per view. `admin/analytics`, `admin/insights` (RFM) existed | Cohort / repeat-purchase retention report |
-| 26 | CSV exports | PARTIAL | Orders (**now follows list filters or selection; line items, units, ship-to appended**), customers, products, commissions, pricing. **Built here:** newsletter, abandoned carts, region interest, affiliate clicks, segment customers, RFM scores, sales reports | Refunds export, tax-by-state export |
-| 27 | Staff roles / permissions | MISSING | `UserRole` = CUSTOMER / AFFILIATE / ADMIN; every admin can do everything | Roles such as "fulfilment only" (orders, slips, tracking; no prices/settings) |
-| 28 | Activity / audit log | HAVE | `admin/audit` over `AuditLog` (filter, paging); new admin actions here log too | — |
-| 29 | Discount / coupon manager | HAVE | `DiscountCode` + `CouponRule`: min order, max uses, per-customer, new-customer-only, products/categories, expiry, atomic use claim | — |
+| 19 | Order search / filters / bulk / sort | PARTIAL | HAVE | Date range, bulk Processing / Shipped / Delivered, selection export, column sort (`lib/admin/order-filters.ts`, `api/admin/orders/bulk`) |
+| 20 | Packing slips / labels | MISSING | PARTIAL | Packing slips built (`api/admin/orders/packing-slips`). Carrier labels need a label-provider account |
+| 21 | Returns (RMA) | PARTIAL | HAVE (off by default) | Customer request on the order page within the window; `/admin/returns` approve / reject / received (+ restock, ledger row); refunds stay on the existing refund action. Off by default because the published policy is all sales final |
+| 22 | Inventory history | PARTIAL | HAVE | `stock_movements` ledger written on every change, adjust-stock with reason, per-product history, `/admin/stock` with CSV (`lib/stock-ledger.ts`) |
+| 23 | Low-stock settings | PARTIAL | HAVE | Store level in Settings → Storefront plus per-product override |
+| 24 | Customer notes / tags | HAVE | HAVE | Also shown on the order page |
+| 25 | Reports | PARTIAL | HAVE | `/admin/reports`: sales by day / product / category, cohorts and retention, repeat rate, time to second order |
+| 26 | CSV exports | PARTIAL | HAVE | Orders follow filters / selection; refunds and tax-by-state exports; plus every new list |
+| 27 | Staff roles | MISSING | HAVE | FULFILMENT role: orders, packing slips, tracking, shipping statuses only; `/admin/staff` (`lib/admin/permissions.ts`) |
+| 28 | Audit log | HAVE | HAVE | — |
+| 29 | Coupon manager | HAVE | HAVE | — |
 
-## Also built on this branch (owner visibility over data already collected)
+## Owner visibility added on this branch
 
-Newsletter list (`admin/newsletter`), abandoned carts with recovery stats
-(`admin/abandoned-carts`), AI chat transcripts (`admin/chats`), shipping-region
-interest (`admin/shipping?tab=interest`), affiliate click log with landing page
-(`admin/affiliates/clicks`), live "will reach N members" on promotions, segment
-and RFM CSV exports. Fixed on the way: the storefront chat wrote its widget token
-into a foreign key, so no transcript was ever saved and the request failed.
+Newsletter list (`/admin/newsletter`), abandoned carts with recovery stats
+(`/admin/abandoned-carts`), AI chat transcripts (`/admin/chats`),
+shipping-region interest (`/admin/shipping?tab=interest`), affiliate click log
+(`/admin/affiliates/clicks`), live "will reach N members" on promotions, segment
+and RFM exports. Also fixed: the storefront chat never saved a transcript (wrong
+foreign key) and its requests failed.
 
-## Remaining gaps, by priority for running the store day to day
+## Owner decisions still open
 
-1. **Saved addresses at checkout (11)** — repeat buyers retype addresses; highest friction left in the buy path.
-2. **Discount code Apply + preview (13)** — shoppers can't see a code worked until after placing.
-3. **Staff roles (27)** — needed the day someone other than the owner packs orders.
-4. **Stock-movement ledger (22)** — "why is this size at 3?" has no answer today.
-5. **Back-in-stock "notify me" for guests (8)** and **type-tolerant search (1)** — demand capture.
-6. **Return requests (21)**, **data export / account anonymise (18)**, **2FA + sessions (16)**.
-7. Nice-to-have: recently viewed (5), bought-together (6), wishlist share (7), cohort report (25), refunds/tax CSV (26), carrier labels (20), gift codes on store credit (14). Product Q&A (4) and review photos (3) only with moderation-first design under the RUO rules.
+- Turn on returns (Settings → Fulfillment) only if the "all sales final" policy changes; update the policy page at the same time.
+- Set refer-a-friend reward amounts (Settings) to switch the programme on.
+- Review photos live in `private-uploads/reviews` (already a mounted volume in docker-compose); include it in server backups.
+- Carrier labels need a label-provider account if wanted.
