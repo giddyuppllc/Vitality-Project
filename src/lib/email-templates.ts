@@ -5,6 +5,7 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 import type { ZelleIdentity } from '@/lib/zelle'
+import { DEFAULT_TIER_LABELS, tierShortName, type TierLabels } from '@/lib/membership-tiers'
 
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
@@ -1740,8 +1741,12 @@ export function membershipInvoice(args: {
   amountCents: number
   invoiceNumber: string
   zelle: ZelleIdentity
+  /** Live tier names (getTierLabels()); the built-in names when omitted. */
+  tierNames?: TierLabels
 }): string {
   const { name, planLabel, amountCents, invoiceNumber, zelle } = args
+  const names = args.tierNames ?? DEFAULT_TIER_LABELS
+  const upper = `${escapeHtml(tierShortName('PLUS', names.PLUS))} + ${escapeHtml(tierShortName('PREMIUM', names.PREMIUM))}`
   const greeting = name ? `Hi ${name.split(" ")[0]}` : "Hi"
   const amount = `$${(amountCents / 100).toFixed(2)}`
 
@@ -1763,8 +1768,8 @@ export function membershipInvoice(args: {
     </div>
     <p style="font:13px/1.6 -apple-system,sans-serif;color:#64748b;margin:0 0 8px;">
       Once your membership is active you'll get the discount on every order,
-      free bac water + syringes (Plus + Premium), and 1–3 free peptides per
-      cycle (Plus + Premium). Cancel anytime by replying to this email.
+      free bac water + syringes (${upper}), and 1–3 free peptides per
+      cycle (${upper}). Cancel anytime by replying to this email.
     </p>
     <p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">— The Vitality Project</p>
   `

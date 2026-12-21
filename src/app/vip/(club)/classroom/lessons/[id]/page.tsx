@@ -12,11 +12,13 @@ import { ProgressRing } from '@/components/vip/academy-ui'
 import { GLOBAL_LINKS } from '@/lib/vip/links'
 import { VIP_COPY, tierName } from '@/lib/vip/copy'
 import { cn } from '@/lib/utils'
+import { getTierLabels } from '@/lib/tier-benefits'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Lesson' }
 
 export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
+  const tierNames = await getTierLabels()
   const viewer = await requireVipPage('member')
   const { id } = await params
   const opts = { isAdmin: viewer.isAdmin }
@@ -72,7 +74,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
               ) : (
                 <>
                   <TierBadge tier={minTier} />
-                  <span>{VIP_COPY.classroom.lockedLesson(tierName(minTier))}</span>
+                  <span>{VIP_COPY.classroom.lockedLesson(tierName(minTier, tierNames))}</span>
                   <a href={GLOBAL_LINKS.manageMembership()} className="font-semibold text-brand-300 hover:text-brand-200">
                     {VIP_COPY.classroom.upgrade} →
                   </a>

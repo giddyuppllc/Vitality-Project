@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTierLabels } from '@/components/tier-labels'
+import { tierLabelOf } from '@/lib/membership-tiers'
 import { useRouter } from 'next/navigation'
 import { Camera, CheckCircle2, Loader2, Receipt, RotateCcw, Search, Wallet, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -24,7 +26,6 @@ interface Txn {
   memberNumber?: string
 }
 
-const TIER: Record<string, string> = { CLUB: 'The Club', PLUS: 'Plus', PREMIUM: 'Premium Stacks', NONE: 'No active membership' }
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`
 const time = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
@@ -54,6 +55,7 @@ export function PartnerPortal({
   earnRate: number
 }) {
   const router = useRouter()
+  const tierNames = useTierLabels()
   const [partnerId, setPartnerId] = useState(initialPartnerId)
   const partner = partners.find((p) => p.id === partnerId) ?? partners[0]
   const [query, setQuery] = useState('')
@@ -160,7 +162,7 @@ export function PartnerPortal({
               <p className="font-mono text-sm text-white/65">{member.memberNumber}</p>
             </div>
             <span className={cn('rounded-full border px-3 py-1 text-xs font-semibold', member.active ? 'border-emerald-300/40 bg-emerald-300/10 text-emerald-100' : 'border-amber-200/40 bg-amber-200/10 text-amber-100')}>
-              {member.active ? `Active · ${TIER[member.tier] ?? member.tier}` : TIER.NONE}
+              {member.active ? `Active · ${tierLabelOf(tierNames, member.tier, member.tier)}` : 'No active membership'}
             </span>
           </div>
           {member.active ? (

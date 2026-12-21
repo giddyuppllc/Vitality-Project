@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTierLabels } from '@/components/tier-labels'
+import type { TierLabels } from '@/lib/membership-tiers'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CalendarHeart, CheckCircle2, CreditCard, GraduationCap, Loader2, Package, Shirt } from 'lucide-react'
@@ -44,16 +46,14 @@ const KIND_META: Record<VipRewardKind, { label: string; icon: typeof Package; to
   EXPERIENCE: { label: 'Experience', icon: CalendarHeart, tone: 'from-rose-300/20 to-brand-800/10 text-rose-100' },
 }
 
-const TIER_NAME: Record<MembershipTier, string> = { NONE: '', CLUB: 'The Club', PLUS: 'Plus', PREMIUM: 'Premium Stacks' }
-
 const usd = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`
 
 function newKey() {
   return `ck_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`
 }
 
-function blocker(i: CatalogItemView, balance: number): string | null {
-  if (!i.tierOk) return `Opens at ${TIER_NAME[i.minTier]}`
+function blocker(i: CatalogItemView, balance: number, tierNames: TierLabels): string | null {
+  if (!i.tierOk) return `Opens at ${tierNames[i.minTier]}`
   if (i.alreadyUnlocked) return 'Already unlocked'
   if (i.limitReached) return 'Limit reached'
   if (!i.inStock) return 'Out of stock'
@@ -63,13 +63,14 @@ function blocker(i: CatalogItemView, balance: number): string | null {
 
 export function CatalogGrid({ items, balance, address }: { items: CatalogItemView[]; balance: number; address: AddressView | null }) {
   const [open, setOpen] = useState<CatalogItemView | null>(null)
+  const tierNames = useTierLabels()
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2">
         {items.map((i) => {
           const meta = KIND_META[i.kind]
           const Icon = meta.icon
-          const why = blocker(i, balance)
+          const why = blocker(i, balance, tierNames)
           return (
             <li key={i.id} className="vip-surface vip-card group flex flex-col overflow-hidden" data-tilt="0.6">
               <div className={cn('vip-shimmer relative grid h-36 place-items-center overflow-hidden bg-gradient-to-br', meta.tone)}>

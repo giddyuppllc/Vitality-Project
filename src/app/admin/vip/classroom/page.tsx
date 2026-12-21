@@ -1,7 +1,7 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { formatPrice } from '@/lib/utils'
 import { trackCategoryLabel } from '@/lib/vip/tracks'
 import { CourseForm } from '@/components/admin/vip/forms'
@@ -12,6 +12,7 @@ import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminVipClassroomPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const [courses, tracks, certCount, grantCount] = await Promise.all([
     prisma.vipCourse.findMany({
@@ -42,7 +43,7 @@ export default async function AdminVipClassroomPage() {
                       {c.title}
                     </Link>
                     <p className="text-xs text-white/40">
-                      {c.published ? 'Published' : 'Draft'} · {c.purchaseOnly ? 'Purchase only' : `${TIER_BENEFITS[c.minTier].label} and up`}
+                      {c.published ? 'Published' : 'Draft'} · {c.purchaseOnly ? 'Purchase only' : `${tierNames[c.minTier]} and up`}
                       {c.track && ` · ${c.track.title}`} · {c.modules.length} modules · {c.modules.reduce((n, m) => n + m._count.lessons, 0)} lessons ·{' '}
                       {c.modules.filter((m) => m.quiz).length} quizzes
                       {c.priceCents ? ` · ${formatPrice(c.priceCents)}` : ''}

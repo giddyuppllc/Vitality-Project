@@ -5,6 +5,8 @@ import { prisma } from '@/lib/prisma'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { membershipCancelled } from '@/lib/email-templates'
 import { z } from 'zod'
+import { getTierLabels } from '@/lib/tier-benefits'
+import { tierLabelOf } from '@/lib/membership-tiers'
 
 const schema = z.object({
   membershipId: z.string(),
@@ -38,14 +40,10 @@ export async function POST(req: NextRequest) {
     // Confirmation email — benefits + unused credits run to the cycle end.
     void (async () => {
       try {
-        const labels: Record<string, string> = {
-          CLUB: 'The Club',
-          PLUS: 'Plus',
-          PREMIUM: 'Premium Stacks',
-        }
+        const labels = await getTierLabels()
         const tpl = membershipCancelled({
           name: session.user.name ?? 'there',
-          planLabel: labels[m.tier] ?? 'Membership',
+          planLabel: tierLabelOf(labels, m.tier),
           coverageEndsAt: updated.renewsAt,
         })
         const stamp = (updated.cancelledAt ?? new Date()).getTime()

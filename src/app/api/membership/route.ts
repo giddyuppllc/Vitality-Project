@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyEmail } from "@/lib/notify";
 import { membershipInvoice } from "@/lib/email-templates";
 import { getZelleIdentity } from "@/lib/zelle";
-import { getTierBenefits } from "@/lib/tier-benefits";
+import { getTierBenefits, getTierLabels } from "@/lib/tier-benefits";
 
 // Plan-id (from /membership UI) → tier. The label and amount are the LIVE
 // tier values (lib/tier-benefits, admin-editable) — they were hard-coded
@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
       amountCents: planDetails.cents,
       invoiceNumber,
       zelle,
+      tierNames: await getTierLabels(),
     });
 
     // Keyed on the signup + plan: re-submitting the same form never re-mails.

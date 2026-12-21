@@ -48,6 +48,19 @@ export interface EarningRuleDef {
   memberNote?: string
 }
 
+/** Tier multiplier rules, by key → the tier whose live name labels them. */
+const MULT_RULE_TIER: Partial<Record<string, 'CLUB' | 'PLUS' | 'PREMIUM'>> = {
+  'vip.points.multClub': 'CLUB',
+  'vip.points.multPlus': 'PLUS',
+  'vip.points.multPremium': 'PREMIUM',
+}
+
+/** A rule's admin label; the tier multipliers carry the tier's live name. */
+export function earningRuleLabel(r: { key: string; label: string }, names: Record<'CLUB' | 'PLUS' | 'PREMIUM', string>): string {
+  const t = MULT_RULE_TIER[r.key]
+  return t ? `${names[t]} multiplier` : r.label
+}
+
 export const EARNING_RULES = [
   { key: 'vip.points.purchaseBaseBps', group: 'Purchases', label: 'Purchase points-back — base rate', unit: 'bps', default: 500, max: 5000, help: 'Basis points of what a member pays at vitalityproject.global (500 = 5%), times the tier multiplier. Non-members always earn 1 point per $1. Once per order, when it is paid.' },
   { key: 'vip.points.multClub', group: 'Purchases', label: 'The Club multiplier', unit: '%', default: 100, max: 1000, help: '100 = 1×.' },

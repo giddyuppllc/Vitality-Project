@@ -1,13 +1,14 @@
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { ARTICLE_CATEGORIES, categoryLabel, readMinutes } from '@/lib/vip/fitness/articles'
 import { ArticleForm, FitnessSubNav } from '@/components/admin/vip/fitness-forms'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminVipArticlesPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const articles = await prisma.vipArticle.findMany({ orderBy: [{ updatedAt: 'desc' }] })
   return (
@@ -26,7 +27,7 @@ export default async function AdminVipArticlesPage() {
                   <div className="min-w-0">
                     <Link href={`/admin/vip/fitness/articles/${a.id}`} className="font-medium hover:underline">{a.title}</Link>
                     <p className="text-xs text-white/40">
-                      {a.published ? 'Published' : 'Draft'} · {categoryLabel(a.category)} · {TIER_BENEFITS[a.minTier].label} and up ·{' '}
+                      {a.published ? 'Published' : 'Draft'} · {categoryLabel(a.category)} · {tierNames[a.minTier]} and up ·{' '}
                       {a.body.trim() ? `${readMinutes(a.body)} min read` : 'no body yet'}
                     </p>
                   </div>

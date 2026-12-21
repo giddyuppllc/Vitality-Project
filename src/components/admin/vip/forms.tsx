@@ -1,5 +1,6 @@
 'use client'
 
+import { TierAccessOptions, useTierLabels } from '@/components/tier-labels'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -8,11 +9,6 @@ import { adminInput } from './admin-vip-ui'
 import { ImageField } from './image-field'
 
 type Tier = 'CLUB' | 'PLUS' | 'PREMIUM'
-const TIER_OPTIONS: { value: Tier; label: string }[] = [
-  { value: 'CLUB', label: 'The Club and up' },
-  { value: 'PLUS', label: 'Plus and up' },
-  { value: 'PREMIUM', label: 'Premium Stacks only' },
-]
 
 function useSubmit() {
   const router = useRouter()
@@ -219,7 +215,7 @@ export function CourseForm({
         <label className={label}>
           Access
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
-            {TIER_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <TierAccessOptions />
           </select>
         </label>
       </div>
@@ -392,7 +388,7 @@ export function LessonForm({
           Access
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier | '')}>
             <option value="">Same as course</option>
-            {TIER_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <TierAccessOptions />
           </select>
         </label>
         <label className={label}>
@@ -527,7 +523,7 @@ export function EventForm({
         <label className={label}>
           Access
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
-            {TIER_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <TierAccessOptions />
           </select>
         </label>
       </div>
@@ -580,7 +576,7 @@ export function RewardsForm({ initial }: { initial: Record<Tier, number> }) {
     PLUS: (initial.PLUS / 100).toFixed(2),
     PREMIUM: (initial.PREMIUM / 100).toFixed(2),
   })
-  const labels: Record<Tier, string> = { CLUB: 'The Club', PLUS: 'Plus', PREMIUM: 'Premium Stacks' }
+  const labels: Record<Tier, string> = useTierLabels()
   return (
     <form
       className="glass space-y-4 rounded-2xl p-5"

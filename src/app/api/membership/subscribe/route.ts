@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getTierBenefit } from '@/lib/tier-benefits'
 import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
@@ -10,7 +9,8 @@ import { generateOrderNumber } from '@/lib/utils'
 import { setProductStatus } from '@/lib/products'
 import { z } from 'zod'
 import { recordReferral } from '@/lib/vip/referrals'
-import type { MembershipTier } from '@prisma/client'
+import { getTierBenefit, getTierLabels } from '@/lib/tier-benefits'
+import { TIER_BENEFITS, tierPlanName } from '@/lib/membership-tiers'
 
 // Customer signs up for a membership tier. We create the Membership row in
 // PENDING_PAYMENT status, an unpaid Zelle invoice Order tagged as a
@@ -21,13 +21,6 @@ const subscribeSchema = z.object({
   // Clubhouse referral: the referring member's number (lib/vip/referrals.ts).
   ref: z.string().max(40).optional(),
 })
-
-const TIER_LABELS: Record<MembershipTier, string> = {
-  NONE: 'Guest',
-  CLUB: 'Vitality Club',
-  PLUS: 'Vitality Plus',
-  PREMIUM: 'Vitality Premium Stacks',
-}
 
 const TIER_SKUS: Record<'CLUB' | 'PLUS' | 'PREMIUM', string> = {
   CLUB: 'VP-MEM-CLUB',
@@ -46,7 +39,7 @@ const MEMBERSHIP_PRODUCT_SLUG = 'vitality-membership'
 // reappear on the storefront, every subscribe call now re-archives the
 // product if it's somehow ACTIVE — via setProductStatus so the correction
 // is itself audit-logged.
-async function ensureMembershipVariant(tier: 'CLUB' | 'PLUS' | 'PREMIUM') {
+async function ensureMembershipVariant(tier: 'CLUB' | 'PLUS' | 'PREMIUM', planName: string) {
   const benefits = await getTierBenefit(tier)
   const product = await prisma.product.upsert({
     where: { slug: MEMBERSHIP_PRODUCT_SLUG },
@@ -69,18 +62,21 @@ async function ensureMembershipVariant(tier: 'CLUB' | 'PLUS' | 'PREMIUM') {
       source: 'membership/subscribe (auto-correct)',
     })
   }
-  const existingVariant = await prisma.productVariant.findFirst({
-    where: { productId: product.id, name: TIER_LABELS[tier] },
-  })
+  // Found by SKU (stable), not by name: the tier's name is admin-editable,
+  // so a rename updates the variant's name instead of making a second one.
+  // Rows made before this change are matched by their old built-in name.
+  const existingVariant =
+    (await prisma.productVariant.findFirst({ where: { productId: product.id, sku: TIER_SKUS[tier] } })) ??
+    (await prisma.productVariant.findFirst({ where: { productId: product.id, name: TIER_BENEFITS[tier].planName } }))
   const variant = existingVariant
     ? await prisma.productVariant.update({
         where: { id: existingVariant.id },
-        data: { price: benefits.monthlyPriceCents },
+        data: { price: benefits.monthlyPriceCents, name: planName },
       })
     : await prisma.productVariant.create({
         data: {
           productId: product.id,
-          name: TIER_LABELS[tier],
+          name: planName,
           sku: TIER_SKUS[tier],
           price: benefits.monthlyPriceCents,
           inventory: 0,
@@ -138,11 +134,14 @@ export async function POST(req: NextRequest) {
     }
 
     const benefits = await getTierBenefit(tier)
+    // Plan name on the invoice and emails: the tier's live (admin-editable) name.
+    const tierNames = await getTierLabels()
+    const planName = tierPlanName(tier, tierNames)
     // A tier the admin closed to signups (/admin/membership) can't be joined.
     if (!benefits.active) {
       return NextResponse.json({ error: `${benefits.label} is not open to new members right now.` }, { status: 409 })
     }
-    const { product, variant } = await ensureMembershipVariant(tier)
+    const { product, variant } = await ensureMembershipVariant(tier, planName)
 
     // An ACTIVE member changing tier keeps the tier they have paid for until
     // the new invoice is paid — mark-paid switches the tier then. (Previously
@@ -185,7 +184,7 @@ export async function POST(req: NextRequest) {
     // Create the first Zelle invoice Order. Tag it via notes so mark-paid
     // can route it to membership activation.
     const orderNumber = generateOrderNumber()
-    const lineName = `${TIER_LABELS[tier]} — Monthly Membership`
+    const lineName = `${planName} — Monthly Membership`
     const order = await prisma.order.create({
       data: {
         orderNumber,
@@ -226,15 +225,16 @@ export async function POST(req: NextRequest) {
       try {
         const html = membershipInvoice({
           name: session.user.name ?? null,
-          planLabel: TIER_LABELS[tier],
+          planLabel: planName,
           amountCents: benefits.monthlyPriceCents,
           invoiceNumber: order.orderNumber,
           zelle,
+          tierNames,
         })
         const amount = `$${(benefits.monthlyPriceCents / 100).toFixed(2)}`
         const text = `Hi ${session.user.name?.split(' ')[0] ?? 'there'},
 
-Thanks for joining The Vitality Project. To activate your ${TIER_LABELS[tier]} membership, send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''}.
+Thanks for joining The Vitality Project. To activate your ${planName} membership, send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''}.
 
 Memo: ${order.orderNumber}
 Amount: ${amount}
@@ -247,7 +247,7 @@ Membership turns on the moment funds arrive — usually same day.
           dedupeKey: order.id,
           to: session.user.email,
           userId: session.user.id,
-          content: { subject: `Activate your ${TIER_LABELS[tier]} membership — Zelle ${amount}`, html, text },
+          content: { subject: `Activate your ${planName} membership — Zelle ${amount}`, html, text },
         })
       } catch (err) {
         console.error('[membership/subscribe] email send failed:', err)

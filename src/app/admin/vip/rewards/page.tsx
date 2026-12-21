@@ -1,7 +1,7 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate, formatPrice } from '@/lib/utils'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { getTierRewardSettings, periodFor, runMemberRewards } from '@/lib/vip/rewards'
 import { ClubhouseSettingsForm, RewardsForm } from '@/components/admin/vip/forms'
 import { getVipSettings } from '@/lib/vip/settings'
@@ -9,6 +9,7 @@ import { getVipSettings } from '@/lib/vip/settings'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminVipRewardsPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const [settings, grants, preview, lastRun, clubSettings] = await Promise.all([
     getTierRewardSettings(),
@@ -75,7 +76,7 @@ export default async function AdminVipRewardsPage() {
               <tr key={g.id}>
                 <td className="px-4 py-3">{g.user.email}</td>
                 <td className="px-4 py-3">{g.period}</td>
-                <td className="px-4 py-3">{TIER_BENEFITS[g.tier].label}</td>
+                <td className="px-4 py-3">{tierNames[g.tier]}</td>
                 <td className="px-4 py-3">{formatPrice(g.amountCents)}</td>
                 <td className="px-4 py-3 text-white/50">{formatDate(g.createdAt)}</td>
               </tr>

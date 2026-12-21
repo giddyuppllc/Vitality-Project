@@ -1,6 +1,6 @@
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership-tiers'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { getVipSettings } from './settings'
 import { addUtcMonths } from './time'
 import { money, rewardIssuedEmail } from './emails'
@@ -61,8 +61,9 @@ export async function getTierRewardSettings(): Promise<Record<RewardTier, number
   return out
 }
 
-export function rewardDescription(tier: MembershipTier, period: string): string {
-  return `VIP monthly member reward (${TIER_BENEFITS[tier].label}, ${period})`
+/** Ledger line for a monthly reward; `tierName` is the tier's live display name. */
+export function rewardDescription(tierName: string, period: string): string {
+  return `VIP monthly member reward (${tierName}, ${period})`
 }
 
 export interface RewardDecision {
@@ -106,6 +107,7 @@ export async function runMemberRewards(
   const now = opts.now ?? new Date()
   const dryRun = !!opts.dryRun
   const period = periodFor(now)
+  const tierNames = await getTierLabels()
   const result: RewardRunResult = {
     ok: true,
     period,
@@ -185,7 +187,7 @@ export async function runMemberRewards(
             creditId: credit.id,
             type: 'MEMBER_REWARD',
             amount: amountCents,
-            description: rewardDescription(m.tier, period),
+            description: rewardDescription(tierNames[m.tier], period),
           },
         })
         await tx.vipRewardGrant.update({
@@ -230,6 +232,7 @@ async function sendPendingRewardNotices(period: string): Promise<number> {
     orderBy: { createdAt: 'asc' },
   })
   if (!pending.length) return 0
+  const tierNames = await getTierLabels()
   const { 'vip.rewardExpiryMonths': months } = await getVipSettings()
   // Switchable at /admin/vip/notifications (membership.monthly_credit).
   const emailOn = await emailEnabled('membership.monthly_credit')
@@ -262,7 +265,7 @@ async function sendPendingRewardNotices(period: string): Promise<number> {
         rewardIssuedEmail({
           userId: g.userId,
           name: u.name,
-          tierLabel: TIER_BENEFITS[g.tier].label,
+          tierLabel: tierNames[g.tier],
           amountCents: g.amountCents,
           monthLabel: monthLabel(period),
           balanceCents: u.storeCredit?.balance ?? g.amountCents,

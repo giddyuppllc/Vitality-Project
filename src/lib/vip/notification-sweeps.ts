@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { tierLabelOf, type TierLabels } from '@/lib/membership-tiers'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { DISCLAIMER_FULL } from '@/components/vip/peptides/research-disclaimer'
 import { TIER_RANK, tierAllows } from './access'
 import { money } from './emails'
@@ -35,7 +36,8 @@ const DAY = 24 * 3600e3
 const LOOKBACK = 3 * DAY
 const ymd = (d: Date) => d.toISOString().slice(0, 10)
 const fmtDate = (d: Date, tz: string) => new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'long', day: 'numeric', year: 'numeric' }).format(d)
-const levelName = (t: string) => (t in TIER_BENEFITS ? TIER_BENEFITS[t as MembershipTier].label : t)
+/** Tier key → its live display name (admin-editable). */
+const levelNamer = (names: TierLabels) => (t: string) => tierLabelOf(names, t, t)
 const pts = (n: number) => n.toLocaleString('en-US')
 
 // ─── Member lifecycle (state diff) ──────────────────────────────────────────
@@ -43,6 +45,7 @@ const pts = (n: number) => n.toLocaleString('en-US')
 const print = (hash: string | null) => (hash ? createHash('sha256').update(`vip-state:${hash}`).digest('hex').slice(0, 32) : null)
 
 export async function sweepMemberStates(o: SweepOpts) {
+  const levelName = levelNamer(await getTierLabels())
   const since = await sweepFloor(o.now, 365 * DAY * 100) // = the go-live watermark
   const rows = await prisma.membership.findMany({
     select: {
@@ -243,6 +246,7 @@ export async function sweepMemberStates(o: SweepOpts) {
 // ─── Daily: renewals, overdue, perks, credit ────────────────────────────────
 
 export async function sweepMembershipDaily(o: SweepOpts) {
+  const levelName = levelNamer(await getTierLabels())
   const soon = new Date(o.now.getTime() + 3 * DAY)
   const active = await prisma.membership.findMany({
     where: { status: 'ACTIVE', tier: { not: 'NONE' }, renewsAt: { not: null } },

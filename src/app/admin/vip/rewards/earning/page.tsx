@@ -1,7 +1,8 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
-import { EARNING_RULES, formatBps, getEarningRules, purchaseRateBps } from '@/lib/vip/earning'
+import { EARNING_RULES, earningRuleLabel, formatBps, getEarningRules, purchaseRateBps } from '@/lib/vip/earning'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { runPointsExpiry } from '@/lib/vip/points-expiry'
 import { EarningRulesForm, type RuleField } from '@/components/admin/vip/rewards-forms'
 
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function AdminEarningRulesPage() {
   await requireAdminPage()
+  const tierNames = await getTierLabels()
   const [rules, expiry, lastExpiry, lastStatements] = await Promise.all([
     getEarningRules(),
     runPointsExpiry({ dryRun: true }),
@@ -16,7 +18,7 @@ export default async function AdminEarningRulesPage() {
     prisma.cronRun.findFirst({ where: { job: { startsWith: 'VIP partner statements' } }, orderBy: { startedAt: 'desc' } }),
   ])
   // The registry IS the form: every rule, grouped, in registry order.
-  const fields: RuleField[] = EARNING_RULES.map((r) => ({ key: r.key, group: r.group, label: r.label, help: r.help, unit: r.unit, max: r.max }))
+  const fields: RuleField[] = EARNING_RULES.map((r) => ({ key: r.key, group: r.group, label: earningRuleLabel(r, tierNames), help: r.help, unit: r.unit, max: r.max }))
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
       <EarningRulesForm rules={rules} fields={fields} />
@@ -24,9 +26,9 @@ export default async function AdminEarningRulesPage() {
         <div className="glass space-y-2 rounded-2xl p-5 text-sm">
           <h2 className="font-semibold">Points-back on purchases</h2>
           <ul className="space-y-1 text-white/70">
-            <li>The Club: {formatBps(purchaseRateBps('CLUB', rules))}</li>
-            <li>Plus: {formatBps(purchaseRateBps('PLUS', rules))}</li>
-            <li>Premium Stacks: {formatBps(purchaseRateBps('PREMIUM', rules))}</li>
+            <li>{tierNames.CLUB}: {formatBps(purchaseRateBps('CLUB', rules))}</li>
+            <li>{tierNames.PLUS}: {formatBps(purchaseRateBps('PLUS', rules))}</li>
+            <li>{tierNames.PREMIUM}: {formatBps(purchaseRateBps('PREMIUM', rules))}</li>
             <li>Non-members: 1 point per $1</li>
           </ul>
           <p className="text-xs text-white/40">100 points = $1. Awarded once per order when it is paid.</p>

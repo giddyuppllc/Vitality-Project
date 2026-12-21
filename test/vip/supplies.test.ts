@@ -99,7 +99,7 @@ describe('Supplies page (members only)', () => {
     for (const p of SUPPLIES_COPY.notice.points) expect(out).toContain(esc(p))
     expect(out).toContain('not intended for human consumption')
     expect(out).toContain(esc(AFFILIATE_DISCLOSURE))
-    expect(out).toContain(esc(SUPPLIES_COPY.memberFreebies))
+    expect(out).toContain(esc(SUPPLIES_COPY.memberFreebies('Plus and Premium')))
     for (const k of Object.values(KEVIN)) {
       expect(out).toContain(esc(k.name))
       if (k.url) expect(out).toContain(`href="${k.url}" target="_blank" rel="sponsored nofollow noopener"`)

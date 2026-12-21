@@ -1,7 +1,7 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { EventForm } from '@/components/admin/vip/forms'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
 
@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic'
 const E = '/api/admin/vip/events'
 
 export default async function AdminVipEventsPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const events = await prisma.vipEvent.findMany({
     orderBy: { startsAt: 'desc' },
@@ -32,7 +33,7 @@ export default async function AdminVipEventsPage() {
                     <div>
                       <p className="font-medium">{e.title}</p>
                       <p className="text-xs text-white/40">
-                        {formatDate(e.startsAt)} {e.startsAt.toISOString().slice(11, 16)} UTC · {TIER_BENEFITS[minTier].label} and up ·{' '}
+                        {formatDate(e.startsAt)} {e.startsAt.toISOString().slice(11, 16)} UTC · {tierNames[minTier]} and up ·{' '}
                         {e.published ? 'published' : 'draft'} · {e._count.rsvps} RSVPs
                         {e.capacity ? ` (capacity ${e.capacity})` : ''}
                         {e.joinUrl ? ' · join link set' : <span className="text-amber-300"> · no join link yet</span>}

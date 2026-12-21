@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { Sparkles, Check, Zap, Shield, Package, Star, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
-import { membershipClaims, PAID_TIERS, type PaidTier, type TierBenefitsMap } from '@/lib/membership-tiers'
+import { membershipClaims, PAID_TIERS, tierShortName, type PaidTier, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { formatPrice } from '@/lib/utils'
 
 /**
@@ -14,7 +14,6 @@ import { formatPrice } from '@/lib/utils'
  * lib/membership-tiers.ts plus the admin's edits at /admin/membership),
  * passed in by page.tsx — so it can never promise more than checkout gives.
  */
-const SHORT: Record<PaidTier, string> = { CLUB: 'Club', PLUS: 'Plus', PREMIUM: 'Premium' }
 const PLAN_ID: Record<PaidTier, string> = { CLUB: 'club', PLUS: 'plus', PREMIUM: 'premium' }
 
 const dollars = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : formatPrice(cents))
@@ -49,7 +48,7 @@ export function buildPlans(tiers: TierBenefitsMap) {
       desc: 'Subscription box — peptides delivered with perks',
       popular: true,
       features: [
-        'Everything in The Club',
+        `Everything in ${club.label}`,
         `${plus.permanentDiscountPct}% permanent discount`,
         ...peptides(plus.freePeptideCreditsPerPeriod, 'peptide coupon'),
         ...(plus.freeBacAndSyringes ? ['BAC water + syringes included'] : []),
@@ -65,7 +64,7 @@ export function buildPlans(tiers: TierBenefitsMap) {
       desc: 'White-glove tier — everything you need, no friction',
       popular: false,
       features: [
-        'Everything in Plus',
+        `Everything in ${plus.label}`,
         `${premium.permanentDiscountPct}% permanent discount`,
         ...peptides(premium.freePeptideCreditsPerPeriod, 'peptide'),
         ...(premium.freeBacAndSyringes ? ['BAC water + syringes free with every order'] : []),
@@ -86,24 +85,25 @@ export function buildTerms(tiers: TierBenefitsMap) {
   const credits = open.filter((t) => tiers[t].freePeptideCreditsPerPeriod > 0)
   const bac = open.filter((t) => tiers[t].freeBacAndSyringes)
   const ship = open.filter((t) => tiers[t].freeShipping)
+  const SHORT = (t: PaidTier) => tierShortName(t, tiers[t].label)
   const counts = credits.map((t) => tiers[t].freePeptideCreditsPerPeriod)
   const lo = Math.min(...counts)
   const hi = Math.max(...counts)
   return {
-    discounts: open.map((t) => `${SHORT[t]} ${tiers[t].permanentDiscountPct}%`).join(', '),
+    discounts: open.map((t) => `${SHORT(t)} ${tiers[t].permanentDiscountPct}%`).join(', '),
     credits: credits
       .map((t, i) => {
         const n = tiers[t].freePeptideCreditsPerPeriod
-        return i === 0 ? `${SHORT[t]} includes ${n} free peptide credit${n === 1 ? '' : 's'} per paid cycle` : `${SHORT[t]} includes ${n}`
+        return i === 0 ? `${SHORT(t)} includes ${n} free peptide credit${n === 1 ? '' : 's'} per paid cycle` : `${SHORT(t)} includes ${n}`
       })
       .join('; '),
-    supplies: joinAnd(bac.map((t) => SHORT[t])),
-    shipping: joinAnd(ship.map((t) => SHORT[t])),
+    supplies: joinAnd(bac.map((t) => SHORT(t))),
+    shipping: joinAnd(ship.map((t) => SHORT(t))),
     bottom: [
       'Discounts on every order.',
-      bac.length ? `Free bac water + syringes on ${SHORT[bac[0]]}.` : '',
+      bac.length ? `Free bac water + syringes on ${SHORT(bac[0])}.` : '',
       credits.length
-        ? `${lo === hi ? lo : `${lo}–${hi}`} free peptide${hi === 1 ? '' : 's'} each cycle on ${credits.map((t) => SHORT[t]).join(' / ')}.`
+        ? `${lo === hi ? lo : `${lo}–${hi}`} free peptide${hi === 1 ? '' : 's'} each cycle on ${credits.map((t) => SHORT(t)).join(' / ')}.`
         : '',
       'Cancel anytime.',
     ]

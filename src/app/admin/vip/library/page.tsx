@@ -1,6 +1,6 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { LIBRARY_CATEGORIES, categoryLabel, kindLabel } from '@/lib/vip/library'
 import { LibraryItemForm } from '@/components/admin/vip/academy-forms'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
@@ -8,6 +8,7 @@ import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminVipLibraryPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const items = await prisma.vipResource.findMany({
     orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'desc' }],
@@ -33,7 +34,7 @@ export default async function AdminVipLibraryPage() {
                   <p className="text-sm">
                     <span className="font-medium">{r.title}</span>{' '}
                     <span className="text-xs text-white/40">
-                      · {categoryLabel(r.category)} · {kindLabel(r.kind)} · {TIER_BENEFITS[r.minTier].label} and up · {r.published ? 'published' : 'draft'}
+                      · {categoryLabel(r.category)} · {kindLabel(r.kind)} · {tierNames[r.minTier]} and up · {r.published ? 'published' : 'draft'}
                       {r.file && ` · ${r.file.fileName}`}
                       {r.event && ` · from event “${r.event.title}”`}
                     </span>

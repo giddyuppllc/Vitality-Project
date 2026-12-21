@@ -1,5 +1,6 @@
 'use client'
 
+import { TierAccessOptions } from '@/components/tier-labels'
 import { MEASURE_OPTIONS } from '@/lib/vip/fitness/labels'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -15,11 +16,6 @@ import { ImageField } from './image-field'
  */
 
 type Tier = 'CLUB' | 'PLUS' | 'PREMIUM'
-const TIER_OPTIONS: { value: Tier; label: string }[] = [
-  { value: 'CLUB', label: 'The Club and up' },
-  { value: 'PLUS', label: 'Plus and up' },
-  { value: 'PREMIUM', label: 'Premium Stacks only' },
-]
 
 const EX_API = '/api/admin/vip/fitness/exercises'
 const PROG_API = '/api/admin/vip/fitness/programs'
@@ -290,7 +286,7 @@ export function ProgramForm({ program }: { program?: AdminProgram }) {
         <label className={label}>
           Access
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
-            {TIER_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <TierAccessOptions />
           </select>
         </label>
         <label className={label}>
@@ -669,7 +665,7 @@ export function ChallengeForm({
         <label className={label}>
           Access
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
-            {TIER_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <TierAccessOptions />
           </select>
         </label>
         <label className={label}>
@@ -800,7 +796,7 @@ export function ArticleForm({ article, categories }: { article?: AdminArticle; c
         <label className={label}>
           Access
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
-            {TIER_OPTIONS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <TierAccessOptions />
           </select>
         </label>
         <label className={label}>

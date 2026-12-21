@@ -43,7 +43,8 @@ export const SUPPLIES_COPY = {
       'Nothing here is medical advice or instructions for use. Follow the manufacturer’s labelling and your local disposal rules.',
     ],
   },
-  memberFreebies: 'Plus and Premium members still receive bacteriostatic water and syringes free with every store order.',
+  /** `tiers`: the live names of the tiers that include free BAC water + syringes ("Plus and Premium"). */
+  memberFreebies: (tiers: string) => `${tiers} members still receive bacteriostatic water and syringes free with every store order.`,
   comingSoon: 'Link coming soon',
   buy: 'On Amazon',
   empty: 'The supplies list is being put together. Check back soon.',

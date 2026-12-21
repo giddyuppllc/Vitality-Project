@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { EARNING_RULES, getEarningRules, type EarningGroup } from '@/lib/vip/earning'
+import { EARNING_RULES, earningRuleLabel, getEarningRules, type EarningGroup } from '@/lib/vip/earning'
+import { getTierLabels } from '@/lib/tier-benefits'
 
 /**
  * Read-only list of the points a feature pays, straight from the earning-rules
@@ -8,7 +9,7 @@ import { EARNING_RULES, getEarningRules, type EarningGroup } from '@/lib/vip/ear
  * keeping their own copy of the amounts.
  */
 export async function EarningRulesSummary({ groups, title = 'Points' }: { groups: EarningGroup[]; title?: string }) {
-  const rules = await getEarningRules()
+  const [rules, tierNames] = await Promise.all([getEarningRules(), getTierLabels()])
   const rows = EARNING_RULES.filter((r) => (groups as string[]).includes(r.group))
   return (
     <section className="glass space-y-3 rounded-2xl p-5 text-sm" aria-labelledby="earning-summary">
@@ -16,7 +17,7 @@ export async function EarningRulesSummary({ groups, title = 'Points' }: { groups
       <ul className="divide-y divide-white/[0.06]">
         {rows.map((r) => (
           <li key={r.key} className="flex items-center justify-between gap-3 py-2">
-            <span className="text-white/75">{r.label}</span>
+            <span className="text-white/75">{earningRuleLabel(r, tierNames)}</span>
             <span className="shrink-0 font-semibold">
               {rules[r.key].toLocaleString('en-US')} {r.unit}
             </span>

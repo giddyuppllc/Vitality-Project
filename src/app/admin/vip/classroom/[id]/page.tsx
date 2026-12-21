@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { formatDate } from '@/lib/utils'
 import { quizOptions } from '@/lib/vip/academy'
 import { CourseForm, LessonForm, ModuleForm } from '@/components/admin/vip/forms'
@@ -15,6 +15,7 @@ export const dynamic = 'force-dynamic'
 const C = '/api/admin/vip/classroom'
 
 export default async function AdminVipCourseEditor({ params }: { params: Promise<{ id: string }> }) {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const { id } = await params
   const [course, tracks] = await Promise.all([
@@ -96,7 +97,7 @@ export default async function AdminVipCourseEditor({ params }: { params: Promise
                         {l.title}{' '}
                         <span className="text-xs text-white/40">
                           · {l.published ? 'published' : 'draft'}
-                          {l.minTier && ` · ${TIER_BENEFITS[l.minTier].label} and up`}
+                          {l.minTier && ` · ${tierNames[l.minTier]} and up`}
                           {l.resources.length > 0 && ` · ${l.resources.length} resources`}
                         </span>
                       </p>

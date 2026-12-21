@@ -3142,6 +3142,10 @@ model NotificationLog {
 // site_settings (vip.points.mult*) — the editor writes those, not copies.
 model TierBenefitOverride {
   tier                        MembershipTier @id
+  /// Display name ("The Club"); null = the TIER_BENEFITS default. 1–40 chars, unique across tiers.
+  label                       String?
+  /// One-line description on the tier cards; null = the default.
+  tagline                     String?
   monthlyPriceCents           Int?
   permanentDiscountPct        Int?
   freePeptideCreditsPerPeriod Int?

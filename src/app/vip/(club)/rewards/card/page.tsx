@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { formatMemberNumber, getOrCreateMemberCard } from '@/lib/vip/member-card'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { QrCode } from '@/components/vip/rewards/member-card'
 
 export const dynamic = 'force-dynamic'
@@ -10,6 +10,7 @@ export const metadata = { title: 'Member card' }
 
 /** Big, bright QR for the counter: easy to scan from a phone held at arm's length. */
 export default async function MemberCardPage() {
+  const tierNames = await getTierLabels()
   const viewer = await requireVipPage('member')
   const card = await getOrCreateMemberCard(viewer.userId)
   const number = formatMemberNumber(card.memberNumber)
@@ -21,7 +22,7 @@ export default async function MemberCardPage() {
       <section className="rounded-3xl bg-white p-6 text-center text-[#070b14] shadow-2xl" aria-label="Member card for scanning">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#16447f]">The Vitality Project</p>
         <p className="mt-1 text-lg font-bold">{viewer.displayName}</p>
-        <p className="text-sm text-[#5b6476]">{viewer.isAdmin && viewer.tier === 'NONE' ? 'Vitality team' : TIER_BENEFITS[viewer.tier].label}</p>
+        <p className="text-sm text-[#5b6476]">{viewer.isAdmin && viewer.tier === 'NONE' ? 'Vitality team' : tierNames[viewer.tier]}</p>
         <div className="mx-auto mt-5 w-fit">
           <QrCode value={card.memberNumber} size={248} label={`QR code for member number ${number}`} />
         </div>

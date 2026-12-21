@@ -1,6 +1,6 @@
 import type { MembershipTier } from '@prisma/client'
 import { cn } from '@/lib/utils'
-import { TIER_BENEFITS } from '@/lib/membership-tiers'
+import { TierName } from '@/components/tier-labels'
 import Image from 'next/image'
 import type { Art } from '@/lib/vip/art'
 import { VipLogo } from './brand/vip-logo'
@@ -33,7 +33,7 @@ export function TierBadge({ tier, admin, className }: { tier: MembershipTier; ad
   if (tier === 'NONE') return null
   return (
     <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', TIER_STYLE[tier], className)}>
-      {TIER_BENEFITS[tier].label}
+      <TierName tier={tier} />
     </span>
   )
 }

@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import type { MembershipTier } from '@prisma/client'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getUserMembership, TIER_BENEFITS } from '@/lib/membership'
+import { getUserMembership } from '@/lib/membership'
 
 /**
  * Who may see what on the clubhouse.
@@ -23,10 +23,6 @@ import { getUserMembership, TIER_BENEFITS } from '@/lib/membership'
 export const TIER_RANK: Record<MembershipTier, number> = { NONE: 0, CLUB: 1, PLUS: 2, PREMIUM: 3 }
 
 export const PAID_TIERS = ['CLUB', 'PLUS', 'PREMIUM'] as const
-
-export function tierLabel(tier: MembershipTier): string {
-  return TIER_BENEFITS[tier].label
-}
 
 /** Does a member on `tier` meet a `minTier` requirement? NONE never does. */
 export function tierAllows(tier: MembershipTier, minTier: MembershipTier): boolean {

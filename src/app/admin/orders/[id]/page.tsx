@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { formatPrice, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
+import { tierLabelOf } from '@/lib/membership-tiers'
 import { OrderActions } from '@/components/admin/order-actions'
 import type { MembershipTier } from '@prisma/client'
 
@@ -19,10 +20,6 @@ function parseMembershipNote(
   const [, membershipId, tier] = notes.split(':')
   if (!membershipId) return null
   return { membershipId, tier: tier ?? '' }
-}
-
-function tierLabel(tier: string): string {
-  return (TIER_BENEFITS as Record<string, { label: string }>)[tier]?.label ?? tier
 }
 
 function membershipStatusBadge(status: string): {
@@ -44,6 +41,8 @@ function membershipStatusBadge(status: string): {
 }
 
 export default async function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const tierNames = await getTierLabels()
+  const tierLabel = (t: string) => tierLabelOf(tierNames, t, t)
   const { id } = await params
   const order = await prisma.order.findUnique({
     where: { id },

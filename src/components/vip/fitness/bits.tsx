@@ -3,7 +3,8 @@ import { Lock } from 'lucide-react'
 import type { MembershipTier } from '@prisma/client'
 import { videoEmbed } from '@/lib/vip/text'
 import { GLOBAL_LINKS } from '@/lib/vip/links'
-import { VIP_COPY, tierName } from '@/lib/vip/copy'
+import { VIP_COPY } from '@/lib/vip/copy'
+import { TierName } from '@/components/tier-labels'
 import { TierBadge } from '@/components/vip/ui'
 import { FIT_COPY } from '@/lib/vip/fitness/copy'
 
@@ -38,7 +39,7 @@ export function LockedNotice({ minTier, what }: { minTier: MembershipTier; what:
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 p-4 text-sm text-white/70">
       <Lock className="h-4 w-4" aria-hidden="true" /> <TierBadge tier={minTier} />
       <span>
-        This {what} opens at {tierName(minTier)}.
+        This {what} opens at <TierName tier={minTier} />.
       </span>
       <a href={GLOBAL_LINKS.manageMembership()} className="font-semibold text-brand-300 hover:text-brand-200">
         {VIP_COPY.classroom.upgrade} →

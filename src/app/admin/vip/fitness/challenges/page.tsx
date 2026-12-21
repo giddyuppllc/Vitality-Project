@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { getVipSetting } from '@/lib/vip/settings'
 import { getEarningRule } from '@/lib/vip/earning'
 import { METRIC_LABEL, challengeStatus } from '@/lib/vip/fitness/challenges'
@@ -14,6 +14,7 @@ const METRICS = (Object.keys(METRIC_LABEL) as (keyof typeof METRIC_LABEL)[]).map
 const STATUS_STYLE = { upcoming: 'text-sky-200', active: 'text-emerald-200', ended: 'text-white/40' } as const
 
 export default async function AdminVipChallengesPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const today = localDate(new Date(), await getVipSetting('vip.timeZone'))
   const challenges = await prisma.vipChallenge.findMany({
@@ -40,7 +41,7 @@ export default async function AdminVipChallengesPage() {
                       <Link href={`/admin/vip/fitness/challenges/${c.id}`} className="font-medium hover:underline">{c.title}</Link>
                       <p className="text-xs text-white/40">
                         {c.published ? 'Published' : 'Draft'} · <span className={STATUS_STYLE[status]}>{status}</span> · {c.startDate} → {c.endDate} ·{' '}
-                        {METRIC_LABEL[c.metric].name}: {c.target.toLocaleString('en-US')} · {TIER_BENEFITS[c.minTier].label} and up ·{' '}
+                        {METRIC_LABEL[c.metric].name}: {c.target.toLocaleString('en-US')} · {tierNames[c.minTier]} and up ·{' '}
                         {c.participants.length} joined · {done} completed
                       </p>
                     </div>
