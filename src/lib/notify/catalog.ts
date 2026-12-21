@@ -79,6 +79,7 @@ export const NOTIFICATIONS = [
   { key: 'account.password_reset', label: 'Password reset link', group: 'Account', audience: 'customer', kind: T, channels: ['email'], subject: 'Reset your Vitality Project password', trigger: 'Customer uses "Forgot password".', status: 'existing' },
   { key: 'account.password_changed', label: 'Password changed', group: 'Account', audience: 'customer', kind: T, channels: ['email'], subject: 'Your Vitality Project password was changed', trigger: 'Password changed in account settings or via a reset link.', status: 'new' },
   { key: 'account.email_changed', label: 'Sign-in email changed', group: 'Account', audience: 'customer', kind: T, channels: ['email'], subject: 'Your Vitality Project sign-in email was changed', trigger: 'Customer changes their sign-in email — sent to the OLD address.', status: 'new' },
+  { key: 'account.gift_code', label: 'Gift code', group: 'Account', audience: 'customer', kind: T, channels: ['email'], subject: 'Your {amount} gift code from The Vitality Project', trigger: 'Admin issues a gift code with a recipient email and ticks "Email the code".', status: 'new' },
 
   // ─── Orders & payments ───────────────────────────────────────────────────
   { key: 'order.confirmation', label: 'Order confirmation', group: 'Orders & payments', audience: 'customer', kind: T, channels: ['email'], subject: 'Order confirmed — #{orderNumber}', trigger: 'Order placed with nothing left to pay (credits / membership cover it), or a card order.', status: 'existing' },
@@ -155,6 +156,7 @@ export const NOTIFICATIONS = [
   { key: 'admin.membership_lapsed', label: 'Member lapsed (benefits paused)', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Membership paused: {name}', trigger: 'A membership is paused for non-payment.', status: 'new' },
   { key: 'admin.email_failed', label: 'An email failed to send', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Email failed: {notification} to {recipient}', trigger: 'Any notification above fails at the email provider (retried automatically, up to 3 tries).', status: 'new' },
   { key: 'admin.cron_failed', label: 'Scheduled job failed', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Scheduled job failed: {job}', trigger: 'Any cron job throws (see Cron Status).', status: 'new' },
+  { key: 'admin.account_deleted', label: 'Customer deleted their account', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Account deleted: {email}', trigger: 'A customer deletes their own account (personal details scrubbed, orders kept).', status: 'new' },
 ] as const satisfies readonly NotificationDef[]
 
 export type NotificationKey = (typeof NOTIFICATIONS)[number]['key']
