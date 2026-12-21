@@ -36,6 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: HYGIENE_HUB.globalPath, changeFrequency: 'monthly', priority: 0.6 },
     ...HYGIENE_ARTICLES.map((a) => ({ path: `${HYGIENE_HUB.globalPath}/${a.slug}`, changeFrequency: 'monthly' as const, priority: 0.5 })),
     { path: '/shipping', changeFrequency: 'monthly', priority: 0.4 },
+    { path: '/track', changeFrequency: 'yearly', priority: 0.3 },
     { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
     { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },
     // /business itself redirects to sign-in (and is disallowed in robots);

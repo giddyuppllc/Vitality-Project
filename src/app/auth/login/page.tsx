@@ -101,7 +101,13 @@ function LoginInner() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
+              autoComplete="current-password"
             />
+            <div className="-mt-2 text-right">
+              <Link href="/auth/reset-password" className="text-xs text-brand-400 hover:text-brand-300">
+                Forgot password?
+              </Link>
+            </div>
             <Button type="submit" loading={loading} className="w-full" size="lg">
               Sign In
             </Button>
