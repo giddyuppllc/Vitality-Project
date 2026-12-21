@@ -29,13 +29,14 @@ describe('low-stock alert level setting', () => {
     expect((await save({ lowStockThreshold: '2000' })).status).toBe(400)
     expect((await (await settingsGET()).json()).__defaults.lowStockThreshold).toBe('5')
 
-    const p = await prisma.product.create({ data: { name: `ZZ LS ${uniq()}`, slug: `zz-ls-${uniq()}`, description: 'x', price: 1000, status: 'ACTIVE', inventory: 15 } })
-    const before = await runStockNotifications()
-
     expect((await save({ lowStockThreshold: '20' })).status).toBe(200)
     expect((await getSiteConfig()).lowStockThreshold).toBe(20)
-    const after = await runStockNotifications()
-    expect(after.lowSkus).toBe(before.lowSkus + 1)
+    // Same level, only our product moves across it: the low count moves by exactly one.
+    const p = await prisma.product.create({ data: { name: `ZZ LS ${uniq()}`, slug: `zz-ls-${uniq()}`, description: 'x', price: 1000, status: 'ACTIVE', inventory: 21 } })
+    const above = await runStockNotifications()
+    await prisma.product.update({ where: { id: p.id }, data: { inventory: 20 } })
+    const at = await runStockNotifications()
+    expect(at.lowSkus).toBe(above.lowSkus + 1)
     await prisma.product.update({ where: { id: p.id }, data: { status: 'ARCHIVED' } })
   })
 })
