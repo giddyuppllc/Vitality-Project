@@ -63,6 +63,14 @@ jobs:
             docker compose up -d --build app </dev/null
             # Fail loudly if the app container was not actually recreated.
             docker compose ps app
+            # nginx.conf is a single-file bind mount: `git reset` replaces the
+            # file, and a running container keeps reading the old one, so a
+            # config change only lands when nginx is recreated. Test the new
+            # config first (on the compose network, so `app` resolves); if
+            # the test fails, set -e stops here and the old nginx keeps serving.
+            docker compose run --rm --no-deps -T nginx nginx -t </dev/null
+            docker compose up -d --force-recreate --no-deps nginx </dev/null
+            docker compose ps nginx
             docker image prune -f || true
           EOF
 
