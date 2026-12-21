@@ -110,6 +110,9 @@ describe('return requests (RMA)', () => {
     const before = (await prisma.productVariant.findUniqueOrThrow({ where: { id: variant.id } })).inventory
     expect((await act(id, { action: 'receive', restock: true })).status).toBe(200)
     expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: variant.id } })).inventory).toBe(before + 2)
+    // The stock ledger records the return.
+    const mv = await prisma.stockMovement.findFirstOrThrow({ where: { variantId: variant.id, reason: 'RETURN' } })
+    expect(mv).toMatchObject({ delta: 2, resultingLevel: before + 2, orderId: o.id })
     await vi.waitFor(() => expect(sentTo(buyer.email, /received/)).toHaveLength(1))
 
     expect((await act(id, { action: 'refunded' })).status).toBe(409) // no refund recorded yet

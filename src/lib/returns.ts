@@ -1,3 +1,4 @@
+import { recordStockMovement } from '@/lib/stock-ledger'
 import type { ReturnReason, ReturnStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSiteConfig } from '@/lib/site-settings'
@@ -209,7 +210,7 @@ export async function actOnReturn(
   if (claimed.count !== 1) throw new ReturnError('This return was just updated by someone else — reload.', 409)
 
   let restockedUnits = 0
-  if (action === 'receive' && opts.restock) restockedUnits = await restockReturn(id, order.items)
+  if (action === 'receive' && opts.restock) restockedUnits = await restockReturn(id, order, admin)
 
   await logAudit({
     userId: admin.id,
@@ -236,7 +237,12 @@ export async function actOnReturn(
 }
 
 /** Put the returned units back on the shelf, once per request. */
-async function restockReturn(id: string, orderItems: Array<{ id: string; productId: string; variantId: string | null }>) {
+async function restockReturn(
+  id: string,
+  order: { id: string; orderNumber: string; items: Array<{ id: string; productId: string; variantId: string | null }> },
+  admin: { id: string; email: string | null },
+) {
+  const orderItems = order.items
   const claim = await prisma.returnRequest.updateMany({ where: { id, restocked: false }, data: { restocked: true } })
   if (claim.count !== 1) return 0
   const items = await prisma.returnRequestItem.findMany({ where: { returnId: id } })
@@ -254,6 +260,20 @@ async function restockReturn(id: string, orderItems: Array<{ id: string; product
       if (!r.count) continue
     }
     units += it.quantity
+    // Stock ledger (lib/stock-ledger): every level change leaves a row.
+    const level = line.variantId
+      ? (await prisma.productVariant.findUnique({ where: { id: line.variantId }, select: { inventory: true } }))?.inventory ?? 0
+      : (await prisma.product.findUnique({ where: { id: line.productId }, select: { inventory: true } }))?.inventory ?? 0
+    await recordStockMovement({
+      productId: line.productId,
+      variantId: line.variantId,
+      delta: it.quantity,
+      resultingLevel: level,
+      reason: 'RETURN',
+      note: `Return received for order #${order.orderNumber}`,
+      actor: admin,
+      orderId: order.id,
+    }).catch((err) => console.error('[returns] stock ledger write failed:', err))
   }
   // Product stock is derived from its sizes (lib/product-stock.ts).
   for (const productId of touched) await syncProductInventory(productId)
