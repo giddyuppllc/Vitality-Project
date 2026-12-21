@@ -13,10 +13,12 @@ Benchmark: Circle, Skool, Mighty Networks, Discord/Slack-style communities, Face
 
 | | Before | Now |
 |---|---|---|
-| HAVE | 34 | 59 |
-| PARTIAL | 11 | 0 |
-| MISSING | 15 | 0 |
-| DECISION | 1 | 1 |
+| HAVE | 36 | 61 |
+| PARTIAL | 8 | 0 |
+| MISSING | 18 | 0 |
+| DECISION | 0 | 1 |
+
+62 items. The one DECISION was MISSING before (outside profile links); it needs the owner's call, so it was not built.
 
 ## Profiles
 
@@ -139,3 +141,28 @@ Benchmark: Circle, Skool, Mighty Networks, Discord/Slack-style communities, Face
 | Award and revoke badges | MISSING | none | HAVE: `/admin/vip/members/[id]` |
 | Event attendance roster | MISSING | none | HAVE: `/admin/vip/events/[id]` |
 | Community insights | MISSING | none | HAVE: `/admin/vip/insights` (active members, posts, comments, reactions, top posts, busiest spaces) |
+
+## Where it lives
+
+| Feature | Code | Data |
+|---|---|---|
+| Attendance roster | `lib/vip/attendance.ts`, `/admin/vip/events/[id]`, `api/admin/vip/events/[id]/attendance` | `vip_event_attendance` (015) |
+| Badges award / revoke | `lib/vip/badge-admin.ts`, `/admin/vip/members/[id]`, `api/admin/vip/members/[id]/badges` | `vip_user_badges` |
+| Referrals view | `/admin/vip/rewards/referrals` | `vip_referrals` |
+| Invite a friend | `lib/vip/invites.ts`, `api/vip/invites`, `api/vip/invites/optout`, `/invite-optout` | `vip_invites`, `vip_invite_optouts` (015) |
+| Reactions | `lib/vip/reactions.ts`, `components/vip/reactions.tsx` | `vip_reactions.kind` |
+| Polls | `lib/vip/polls.ts`, `api/vip/posts/[id]/poll`, `components/vip/poll.tsx` | `vip_polls*` (016) |
+| Top feed, auto-load | `lib/vip/feed.ts` (`sort=top`), `components/vip/feed-list.tsx` | — |
+| Search | `/search` | — |
+| Spaces as groups | `lib/vip/spaces.ts`, `/spaces`, `/spaces/[slug]`, `api/vip/spaces/*` | `vip_space_members`, `vip_spaces.visibility` (016) |
+| Presence, mutuals, directory | `lib/vip/presence.ts`, `lib/vip/social.ts mutualFollowers`, `lib/vip/members.ts listMembers` | `vip_profiles.lastActiveAt/hideActivity` (016) |
+| Edit history | `lib/vip/post-history.ts`, `components/vip/edit-history.tsx` | `vip_post_edits` (016) |
+| Drafts | `components/vip/composer.tsx` (on the device) | — |
+| Scheduled team posts | `api/vip/posts` (`scheduledFor`), `lib/vip/scheduled-posts.ts` (vip-lifecycle cron) | `vip_posts.scheduledAt` (016) |
+| Quoting | `components/vip/comments.tsx`, `lib/vip/text.ts renderPostBody` | — |
+| Link previews | `lib/vip/link-preview.ts` | `vip_link_previews` (016) |
+| Typing indicator | `lib/vip/messages.ts markTyping` | `vip_conversation_participants.typingAt` (016) |
+| Word filters | `lib/vip/filters.ts`, `lib/community-compliance.ts setCustomTerms`, `/admin/vip/filters` | `site_settings` `vip.filters.*` |
+| Insights | `lib/vip/insights.ts`, `/admin/vip/insights` | — |
+
+Tests: `test/vip/vip-owner-social.test.ts`, `test/vip/vip-social-groups.test.ts`, plus the route and page registries in `test/vip/gating.test.ts` and `test/vip/admin-pages.test.ts`.
