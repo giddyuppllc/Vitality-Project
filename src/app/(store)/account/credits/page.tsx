@@ -8,6 +8,7 @@ import { formatPrice, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { TIER_THRESHOLDS, tierForLifetimeSpend } from '@/lib/loyalty'
 import { Sparkles, Wallet, Trophy } from 'lucide-react'
+import { RedeemGiftCode } from './redeem-gift-code'
 
 export default async function CreditsRewardsPage() {
   const session = await getServerSession(authOptions)
@@ -101,6 +102,8 @@ export default async function CreditsRewardsPage() {
           </p>
         </div>
       </div>
+
+      <RedeemGiftCode />
 
       {/* Tier progress */}
       <div className="glass rounded-2xl p-6 mb-8">
