@@ -72,6 +72,9 @@ jobs:
             docker compose up -d --force-recreate --no-deps nginx </dev/null
             docker compose ps nginx
             docker image prune -f || true
+            # Build cache grew to 230+ GB (82% disk) because nothing pruned
+            # it. Keep a week of cache for fast rebuilds, drop the rest.
+            docker builder prune -f --filter until=168h </dev/null || true
           EOF
 
       - name: Smoke check /api/health
