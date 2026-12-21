@@ -10,6 +10,7 @@ import { RestoreDraftBar, SaveStatus, UnsavedBadge, adminRequest, requestReauth,
 import { ProductImagesEditor } from '@/components/admin/product-images-editor'
 import { parseMoneyToCents } from '@/lib/money'
 import { PriceHistory } from '@/components/admin/price-history'
+import { CategorySelect } from '@/components/admin/category-select'
 
 type Status = 'DRAFT' | 'ACTIVE' | 'ARCHIVED'
 
@@ -91,16 +92,8 @@ export default function EditProductPage() {
   const [stale, setStale] = useState(false)
   const [success, setSuccess] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([])
   const saveSizes = useRef<null | (() => Promise<string | null>)>(null)
   const registerSaveAll = useCallback((fn: () => Promise<string | null>) => { saveSizes.current = fn }, [])
-
-  useEffect(() => {
-    fetch('/api/admin/categories')
-      .then((r) => (r.ok ? r.json() : []))
-      .then((c) => setCategories(Array.isArray(c) ? c : []))
-      .catch(() => setCategories([]))
-  }, [])
 
   const reload = useCallback(async (replaceForm: boolean) => {
     const r = await adminRequest<ProductRow>(`/api/admin/products/${id}`)
@@ -345,16 +338,11 @@ export default function EditProductPage() {
           </div>
           <div>
             <label className="text-sm font-medium text-white/70 mb-1.5 block">Category</label>
-            <select
+            <CategorySelect
               value={form.categoryId}
-              onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
+              onChange={(categoryId) => setForm((f) => ({ ...f, categoryId }))}
               className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-            >
-              <option value="">No category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            />
           </div>
           <Input label="Tags (comma separated)" value={form.tags} onChange={set('tags')} placeholder="peptide, recovery, bpc-157" />
         </div>

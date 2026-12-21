@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { parseMoneyToCents } from '@/lib/money'
+import { CategorySelect } from '@/components/admin/category-select'
 
 export default function NewProductPage() {
   const router = useRouter()
@@ -15,13 +16,6 @@ export default function NewProductPage() {
     { message: string; id: string; name: string; status: string; canForce: boolean } | null
   >(null)
   const [error, setError] = useState('')
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([])
-  useEffect(() => {
-    fetch('/api/admin/categories')
-      .then((r) => (r.ok ? r.json() : []))
-      .then((c) => setCategories(Array.isArray(c) ? c : []))
-      .catch(() => setCategories([]))
-  }, [])
   const [form, setForm] = useState({
     name: '', description: '', shortDesc: '', sizeName: '', price: '', comparePrice: '',
     sku: '', inventory: '0', featured: false,
@@ -206,15 +200,11 @@ export default function NewProductPage() {
           </div>
           <div>
             <label className="text-sm font-medium text-white/70 mb-1.5 block">Category</label>
-            <select
-              {...f('categoryId')}
+            <CategorySelect
+              value={form.categoryId}
+              onChange={(categoryId) => setForm((x) => ({ ...x, categoryId }))}
               className="w-full px-4 py-2.5 rounded-xl bg-dark-700 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-            >
-              <option value="">No category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            />
           </div>
           <Input label="Tags (comma separated)" {...f('tags')} placeholder="peptide, recovery, bpc-157" />
         </div>
