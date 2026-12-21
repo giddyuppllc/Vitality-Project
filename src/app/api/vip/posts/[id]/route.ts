@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { ensureLinkPreview, previewUrlOf } from '@/lib/vip/link-preview'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
@@ -92,6 +93,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     await flagForReview({ authorId: gate.viewer.userId, postId: id, category: compliance.category, matched: compliance.matched })
   }
   await notifyForContent({ actorId: gate.viewer.userId, body, postId: id, previousBody: post.body })
+  const previewUrl = previewUrlOf(body)
+  if (previewUrl) void ensureLinkPreview(previewUrl)
   return vipJson({ ok: true })
 }
 

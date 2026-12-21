@@ -439,6 +439,20 @@ export function PostCard({
             dangerouslySetInnerHTML={{ __html: renderPostBody(post.body, { hashtags: true }) }}
           />
           {post.poll && <PollCard postId={post.id} initial={post.poll} />}
+          {post.linkPreview && !post.images.length && (
+            <a
+              href={post.linkPreview.url}
+              target="_blank"
+              rel="nofollow noopener noreferrer ugc"
+              className="vip-focus group mt-3 block rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5 transition-colors hover:border-brand-400/30 hover:bg-white/[0.05]"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-white/45">
+                <Link2 className="h-3 w-3" aria-hidden="true" /> {post.linkPreview.siteName || post.linkPreview.host}
+              </span>
+              <span className="mt-1 block font-semibold text-white/90 group-hover:text-white">{post.linkPreview.title}</span>
+              {post.linkPreview.description && <span className="mt-0.5 line-clamp-2 block text-sm text-white/60">{post.linkPreview.description}</span>}
+            </a>
+          )}
           <PostImages images={post.images} />
           {post.videoUrl && <PostVideo url={post.videoUrl} />}
         </>

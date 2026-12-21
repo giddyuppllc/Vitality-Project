@@ -5,6 +5,7 @@ import { blockedIdSet } from './blocks'
 import { commentReactionCounts, isReactionKind, postReactionCounts, type ReactionCounts, type ReactionKind } from './reactions'
 import { pollViews, type PollView } from './polls'
 import { hiddenSpaceIds, visiblePostWhere } from './spaces'
+import { previewsFor, type LinkPreview } from './link-preview'
 
 /**
  * Read models for the community, shared by the server pages and the JSON
@@ -83,6 +84,8 @@ export interface PostView {
   poll: PollView | null
   /** A team post scheduled for later (only the team sees it until createdAt). */
   scheduled: boolean
+  /** Cached preview of the first ordinary link (lib/vip/link-preview.ts). */
+  linkPreview: LinkPreview | null
 }
 
 const postInclude = (viewerId: string) =>
@@ -120,6 +123,7 @@ function toPost(p: PostRow): PostView {
     reactionCounts: {},
     poll: null,
     scheduled: p.createdAt.getTime() > Date.now(),
+    linkPreview: null,
   }
 }
 
@@ -130,13 +134,15 @@ function toPost(p: PostRow): PostView {
 async function decorate(rows: PostRow[], viewer: Pick<VipViewer, 'userId' | 'isAdmin'>): Promise<PostView[]> {
   const views = rows.map(toPost)
   if (!views.length) return views
-  const [counts, polls] = await Promise.all([
+  const [counts, polls, previews] = await Promise.all([
     postReactionCounts(views.map((v) => v.id)),
     pollViews(rows.map((r) => ({ id: r.id, authorId: r.authorId })), viewer),
+    previewsFor(views.filter((v) => !v.videoUrl).map((v) => ({ id: v.id, body: v.body }))),
   ])
   for (const v of views) {
     v.reactionCounts = counts.get(v.id) ?? {}
     v.poll = polls.get(v.id) ?? null
+    v.linkPreview = previews.get(v.id) ?? null
   }
   return views
 }

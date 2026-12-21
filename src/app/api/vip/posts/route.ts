@@ -12,6 +12,7 @@ import { syncPostHashtags } from '@/lib/vip/hashtags'
 import { awardPostPoints } from '@/lib/vip/engagement'
 import { checkVideoUrl, normaliseTag } from '@/lib/vip/text'
 import { canSeeSpace } from '@/lib/vip/spaces'
+import { ensureLinkPreview, previewUrlOf } from '@/lib/vip/link-preview'
 import { cleanPollOptions, createPoll, pollInputSchema } from '@/lib/vip/polls'
 
 export const dynamic = 'force-dynamic'
@@ -144,6 +145,9 @@ export async function POST(req: NextRequest) {
   if (compliance.action === 'review' && compliance.category) {
     await flagForReview({ authorId: viewer.userId, postId: post.id, category: compliance.category, matched: compliance.matched })
   }
+  // Link preview: fetched in the background, shown once cached.
+  const previewUrl = previewUrlOf(body)
+  if (previewUrl) void ensureLinkPreview(previewUrl)
   if (scheduledFor) return vipJson({ ok: true, id: post.id, scheduledFor: scheduledFor.toISOString() }, { status: 201 })
   await notifyForContent({ actorId: viewer.userId, body, postId: post.id })
   const points = await awardPostPoints(viewer.userId, post.createdAt)
