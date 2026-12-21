@@ -87,6 +87,9 @@ enum UserRole {
   CUSTOMER
   AFFILIATE
   ADMIN
+  // Staff who pack and ship: orders, packing slips, tracking, fulfilments —
+  // never money, settings or customer records (src/lib/admin/permissions.ts).
+  FULFILMENT
 }
 
 // ─── Organizations & Tenancy ────────────────────────────────────────────────
@@ -553,6 +556,63 @@ enum RefundStatus {
   FAILED
 }
 
+// ─── Return requests (RMA) ───────────────────────────────────────────────────
+// Customer-initiated, only while Settings → Fulfillment → Returns is on (the
+// published policy is all-sales-final, so it is off by default). Money never
+// moves here: a refund is recorded through the existing order refund action.
+// Plain ids (no back-relations on Order / User / OrderItem).
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  REFUNDED
+  CLOSED
+}
+
+enum ReturnReason {
+  DAMAGED
+  WRONG_ITEM
+  MISSING_ITEM
+  NOT_AS_DESCRIBED
+  NO_LONGER_NEEDED
+  OTHER
+}
+
+model ReturnRequest {
+  id          String              @id @default(cuid())
+  orderId     String
+  userId      String?
+  email       String
+  reason      ReturnReason
+  note        String?             @db.Text
+  status      ReturnStatus        @default(REQUESTED)
+  adminNote   String?             @db.Text
+  restocked   Boolean             @default(false)
+  decidedById String?
+  decidedAt   DateTime?
+  receivedAt  DateTime?
+  items       ReturnRequestItem[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status, createdAt])
+  @@map("return_requests")
+}
+
+model ReturnRequestItem {
+  id            String        @id @default(cuid())
+  returnId      String
+  returnRequest ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderItemId   String
+  quantity      Int
+
+  @@index([returnId])
+  @@map("return_request_items")
+}
+
 // ─── Addresses ───────────────────────────────────────────────────────────────
 
 model Address {
@@ -615,6 +675,50 @@ model Review {
   @@index([productId, approved, createdAt])
   @@index([userId])
   @@map("reviews")
+}
+
+// Review photos: stored PRIVATELY (private-uploads/reviews, re-encoded, no
+// EXIF) and served only once the review is approved (lib/review-photos.ts).
+// reviewId is null between upload and the review being submitted.
+model ReviewPhoto {
+  id        String   @id @default(cuid())
+  userId    String
+  reviewId  String?
+  bucket    String
+  file      String
+  createdAt DateTime @default(now())
+
+  @@index([reviewId])
+  @@index([userId, createdAt])
+  @@map("review_photos")
+}
+
+// Product Q&A. Hidden until an admin has answered AND published it. RUO: no
+// dosing / human-use answers (the form and the admin answer box both say so).
+enum QuestionStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+model ProductQuestion {
+  id           String         @id @default(cuid())
+  productId    String
+  userId       String?
+  email        String
+  name         String?
+  question     String         @db.Text
+  answer       String?        @db.Text
+  status       QuestionStatus @default(PENDING)
+  answeredById String?
+  answeredAt   DateTime?
+  publishedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([productId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("product_questions")
 }
 
 // ─── Affiliate System (Package C) ────────────────────────────────────────────
