@@ -1641,6 +1641,8 @@ model VipPost {
   hashtags       VipPostHashtag[]
   bookmarks      VipBookmark[]
   sharedIn       VipMessage[]
+  // A poll attached to the post (migration 016).
+  poll           VipPoll?
 
   @@index([createdAt])
   @@index([spaceId, createdAt])
@@ -1872,6 +1874,8 @@ model VipEvent {
   recordingUrl     String?
   recordingAddedAt DateTime?
   libraryResource  VipResource?
+  // Attendance roster (migration 015): who joined, and the team's call.
+  attendance       VipEventAttendance[]
 
   @@index([startsAt])
   @@index([seriesId, startsAt])
@@ -3240,4 +3244,96 @@ model AccountAdjustment {
   @@index([userId, createdAt])
   @@index([batchKey])
   @@map("account_adjustments")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// VIP clubhouse — owner tools + social (migrations 015, 016). Additive only.
+// ════════════════════════════════════════════════════════════════════════════
+
+// Event attendance roster: one row per member per session. joinedAt is set
+// when the member opens the Join link while the session is live; status is the
+// team's call (ATTENDED | ABSENT, null = not reviewed — the join decides).
+// Attendance points are reconciled through lib/vip/points.ts with keys
+// event:<eventId>:<userId> (the join award) and event:<eventId>:<userId>:adj:<n>.
+model VipEventAttendance {
+  id          String    @id @default(cuid())
+  eventId     String
+  userId      String
+  joinedAt    DateTime?
+  status      String?
+  markedById  String?
+  markedAt    DateTime?
+  // Bumped on every points adjustment (the next adjustment key).
+  adjustSeq   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  event       VipEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@map("vip_event_attendance")
+}
+
+// "Email a friend your invite link". The address is never stored, only its
+// SHA-256 (lower-cased): enough to enforce one invite per address per 30 days.
+model VipInvite {
+  id        String   @id @default(cuid())
+  senderId  String
+  emailHash String
+  // SENT | FAILED | SKIPPED (already a member, or the address opted out)
+  status    String
+  createdAt DateTime @default(now())
+
+  @@index([emailHash, createdAt])
+  @@index([senderId, createdAt])
+  @@map("vip_invites")
+}
+
+// Addresses that asked never to receive a member invite again.
+model VipInviteOptOut {
+  emailHash String   @id
+  createdAt DateTime @default(now())
+
+  @@map("vip_invite_optouts")
+}
+
+// A poll on a post: 2–6 options, single choice, optional closing time.
+model VipPoll {
+  id        String          @id @default(cuid())
+  postId    String          @unique
+  closesAt  DateTime?
+  createdAt DateTime        @default(now())
+  post      VipPost         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  options   VipPollOption[]
+  votes     VipPollVote[]
+
+  @@map("vip_polls")
+}
+
+model VipPollOption {
+  id        String        @id @default(cuid())
+  pollId    String
+  label     String
+  sortOrder Int           @default(0)
+  poll      VipPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes     VipPollVote[]
+
+  @@index([pollId, sortOrder])
+  @@map("vip_poll_options")
+}
+
+// One vote per member per poll (changing it moves the row).
+model VipPollVote {
+  id        String        @id @default(cuid())
+  pollId    String
+  optionId  String
+  userId    String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  poll      VipPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option    VipPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+  @@index([optionId])
+  @@map("vip_poll_votes")
 }

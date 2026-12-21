@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
@@ -76,7 +77,7 @@ export default async function AdminVipMembersPage({ searchParams }: { searchPara
               return (
                 <tr key={u.id}>
                   <td className="px-4 py-3">
-                    <p className="font-medium">{u.vipProfile?.displayName || u.name || '—'}</p>
+                    <Link href={`/admin/vip/members/${u.id}`} className="font-medium hover:underline">{u.vipProfile?.displayName || u.name || '—'}</Link>
                     <p className="text-xs text-white/40">{u.email}</p>
                   </td>
                   <td className="px-4 py-3 text-white/70">

@@ -12,6 +12,7 @@ export default function AdminRewardsLayout({ children }: { children: React.React
           { href: '/admin/vip/rewards/redemptions', label: 'Redemptions' },
           { href: '/admin/vip/rewards/earning', label: 'Earning rules' },
           { href: '/admin/vip/rewards/points', label: 'Points & adjustments' },
+          { href: '/admin/vip/rewards/referrals', label: 'Referrals' },
         ]}
       />
       {children}
