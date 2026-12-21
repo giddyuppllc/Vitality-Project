@@ -3,6 +3,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
+import { invalidateSiteSettings, resolveSiteConfig } from '@/lib/site-settings'
+import { setMaintenanceSnapshot } from '@/lib/maintenance'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +34,39 @@ const EDITABLE_KEYS = new Set([
   'wireAccount',
   'wireRouting',
   'wireSwift',
+  // Alerts & contacts (each falls back to its server env var when blank)
+  'adminEmail',
+  'ownerSmsNumber',
+  'fulfillmentEmail',
+  'emailReplyTo',
+  'companyAddress',
 ])
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_KEYS = new Set(['siteEmail', 'adminEmail', 'fulfillmentEmail', 'emailReplyTo'])
+const LABELS: Record<string, string> = {
+  siteEmail: 'Contact email',
+  adminEmail: 'Owner alert email',
+  fulfillmentEmail: 'Fulfillment email',
+  emailReplyTo: 'Reply-to email',
+}
+
+/** A message when `value` is not acceptable for `key`; blank is always allowed (= default). */
+function invalid(key: string, value: string): string | null {
+  if (!value) return null
+  if (EMAIL_KEYS.has(key) && !EMAIL_RE.test(value)) return `${LABELS[key] ?? key}: enter a valid email address`
+  if (key === 'affiliateCookieDays' && !(/^\d+$/.test(value) && +value >= 1 && +value <= 365)) {
+    return 'Cookie duration: enter whole days from 1 to 365'
+  }
+  if (key === 'defaultCommissionRate' && !(Number.isFinite(Number(value)) && +value >= 0 && +value <= 100)) {
+    return 'Default commission: enter a percent from 0 to 100'
+  }
+  if (key === 'ownerSmsNumber' && !/^\+?[0-9 ().-]{7,20}$/.test(value)) return 'Alert phone: enter a phone number'
+  if ((key === 'maintenanceMode' || key === 'fulfillmentAutoNotify') && value !== 'true') {
+    return `${key}: must be on or off`
+  }
+  return null
+}
 
 /** Bank account numbers are masked in the audit trail. */
 const MASKED_KEYS = new Set(['achAccount', 'wireAccount', 'achRouting', 'wireRouting'])
@@ -65,6 +99,8 @@ export async function POST(req: NextRequest) {
     if (value.length > MAX_VALUE_LENGTH) {
       return NextResponse.json({ error: `${key}: too long` }, { status: 400 })
     }
+    const bad = invalid(key, value)
+    if (bad) return NextResponse.json({ error: bad }, { status: 400 })
     values.push([key, value])
   }
   if (!values.length) return NextResponse.json({ success: true })
@@ -77,6 +113,16 @@ export async function POST(req: NextRequest) {
       prisma.siteSetting.upsert({ where: { key }, create: { key, value }, update: { value } }),
     ),
   )
+
+  // The new values apply at once: shared settings cache, and the proxy's
+  // in-memory maintenance flag.
+  await invalidateSiteSettings()
+  const saved = new Map(values)
+  if (saved.has('maintenanceMode') || saved.has('siteName')) {
+    const after = await prisma.siteSetting.findMany({ where: { key: { in: ['maintenanceMode', 'siteName'] } } })
+    const m = new Map(after.map((r) => [r.key, r.value]))
+    setMaintenanceSnapshot(m.get('maintenanceMode') === 'true', m.get('siteName') ?? '')
+  }
 
   const changes = values
     .filter(([k, v]) => (prev.get(k) ?? '') !== v)
@@ -100,5 +146,19 @@ export async function GET() {
   }
   const settings = await prisma.siteSetting.findMany({ where: { key: { in: [...EDITABLE_KEYS] } } })
   const result = Object.fromEntries(settings.map((s) => [s.key, s.value]))
-  return NextResponse.json(result)
+  // What the site uses when a field is left blank (server env, else built-in),
+  // so the page can say so next to each field.
+  const d = resolveSiteConfig({})
+  const defaults = {
+    siteName: d.siteName,
+    siteEmail: d.contactEmail,
+    emailReplyTo: process.env.EMAIL_REPLY_TO?.trim() || d.contactEmail,
+    adminEmail: d.adminEmail ?? '',
+    ownerSmsNumber: d.ownerSmsNumber ?? '',
+    fulfillmentEmail: d.fulfillmentEmail,
+    companyAddress: d.companyAddress,
+    affiliateCookieDays: String(d.affiliateCookieDays),
+    defaultCommissionRate: String(+(d.defaultCommissionRate * 100).toFixed(2)),
+  }
+  return NextResponse.json({ ...result, __defaults: defaults })
 }

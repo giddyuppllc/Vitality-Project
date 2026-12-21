@@ -5,6 +5,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { logAudit } from '@/lib/audit'
+import { getSiteConfig } from '@/lib/site-settings'
 
 export type AddAffiliateState = { ok: boolean; message: string } | null
 
@@ -61,9 +62,11 @@ export async function addAffiliateManually(
     attempt++
   }
 
+  // Starting rate = admin → Settings → Affiliate Program default commission.
+  const commissionRate = (await getSiteConfig()).defaultCommissionRate
   try {
     const created = await prisma.affiliate.create({
-      data: { userId: user.id, code, paypalEmail, status: 'ACTIVE' },
+      data: { userId: user.id, code, paypalEmail, status: 'ACTIVE', commissionRate },
     })
     await logAudit({
       userId: session.user.id,
@@ -71,7 +74,7 @@ export async function addAffiliateManually(
       action: 'affiliate.create',
       entityType: 'Affiliate',
       entityId: created.id,
-      metadata: { email, code, status: 'ACTIVE', source: 'admin add' },
+      metadata: { email, code, status: 'ACTIVE', commissionRate, source: 'admin add' },
     })
   } catch (err) {
     return {
@@ -83,6 +86,6 @@ export async function addAffiliateManually(
   revalidatePath('/admin/affiliates')
   return {
     ok: true,
-    message: `Added ${user.name ?? email} as an affiliate — code ${code}, Active, 10%.`,
+    message: `Added ${user.name ?? email} as an affiliate — code ${code}, Active, ${+(commissionRate * 100).toFixed(2)}%.`,
   }
 }

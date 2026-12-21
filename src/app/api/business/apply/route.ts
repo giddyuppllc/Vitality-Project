@@ -7,6 +7,7 @@ import { newBusinessApplication } from '@/lib/email-templates'
 import { generateUniqueTrainerCode } from '@/lib/trainer'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { verifyTurnstile } from '@/lib/turnstile'
+import { ownerAlertEmail } from '@/lib/site-settings'
 
 export async function POST(req: NextRequest) {
   // Tighter limit on B2B applications — they're meaningful records and
@@ -170,9 +171,9 @@ export async function POST(req: NextRequest) {
             entityType: 'Organization',
             entityId: organization.id,
           },
-          email: () =>
+          email: async () =>
             newBusinessApplication({
-              adminEmail: process.env.ADMIN_EMAIL ?? '',
+              adminEmail: (await ownerAlertEmail()) ?? '',
               businessName,
               contactEmail: user.email,
             }),

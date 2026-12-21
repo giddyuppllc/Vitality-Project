@@ -6,12 +6,14 @@
 
 import type { ZelleIdentity } from '@/lib/zelle'
 import { DEFAULT_TIER_LABELS, tierShortName, type TierLabels } from '@/lib/membership-tiers'
+import { siteConfigSnapshot, type BankDetails } from '@/lib/site-settings'
 
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
-const COMPANY_ADDRESS =
-  process.env.COMPANY_ADDRESS ||
-  'The Vitality Project · Research-grade peptides · Florida, USA'
+// Brand name, footer address and support address come from admin → Settings
+// (lib/site-settings; env COMPANY_ADDRESS and the old defaults when unset).
+// Templates are synchronous, so they read the last loaded values.
+const brand = () => siteConfigSnapshot()
 
 // ──────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -40,9 +42,11 @@ type WrapOptions = {
  */
 function wrap(innerHtml: string, opts: WrapOptions = {}): string {
   const { preheader = '', includeMarketingFooter = false } = opts
+  const { siteName, companyAddress } = brand()
+  const name = escapeHtml(siteName)
   const unsubscribe = includeMarketingFooter
     ? `<p style="margin:8px 0 0 0;font-size:11px;color:#6b7280;">
-         You are receiving this because you are subscribed to The Vitality Project.
+         You are receiving this because you are subscribed to ${name}.
          <a href="${APP_URL}/account/settings" style="color:#8193f8;text-decoration:underline;">Manage preferences / unsubscribe</a>
        </p>`
     : ''
@@ -54,7 +58,7 @@ function wrap(innerHtml: string, opts: WrapOptions = {}): string {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <meta name="supported-color-schemes" content="dark" />
-  <title>The Vitality Project</title>
+  <title>${name}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#0c0e1a;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#0c0e1a;">${escapeHtml(preheader)}</div>` : ''}
@@ -66,7 +70,7 @@ function wrap(innerHtml: string, opts: WrapOptions = {}): string {
           <tr>
             <td style="padding:28px 32px;border-bottom:1px solid rgba(255,255,255,0.06);">
               <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;letter-spacing:0.28em;color:#8193f8;font-weight:700;">
-                THE VITALITY PROJECT
+                ${escapeHtml(siteName.toUpperCase())}
               </div>
             </td>
           </tr>
@@ -81,19 +85,19 @@ function wrap(innerHtml: string, opts: WrapOptions = {}): string {
             <td style="padding:24px 32px;border-top:1px solid rgba(255,255,255,0.06);background-color:#0c0e1a;">
               <p style="margin:0 0 10px 0;font-size:11px;line-height:1.5;color:#6b7280;">
                 <strong style="color:#9ca3af;">Research Use Only (RUO).</strong>
-                Products sold by The Vitality Project are intended for in-vitro
+                Products sold by ${name} are intended for in-vitro
                 laboratory research purposes only. Not for human or veterinary
                 use. Not for diagnostic or therapeutic purposes.
               </p>
               <p style="margin:0;font-size:11px;color:#6b7280;">
-                ${escapeHtml(COMPANY_ADDRESS)}
+                ${escapeHtml(companyAddress)}
               </p>
               ${unsubscribe}
             </td>
           </tr>
         </table>
         <p style="margin:16px 0 0 0;font-size:11px;color:#4b5563;">
-          © ${new Date().getFullYear()} The Vitality Project. All rights reserved.
+          © ${new Date().getFullYear()} ${name}. All rights reserved.
         </p>
       </td>
     </tr>
@@ -2235,6 +2239,46 @@ Open: ${link}
   }
 }
 
+/**
+ * Bank transfer (ACH / wire) as an extra way to pay a WHOLESALE invoice —
+ * never used on retail mail. Each block appears only when the owner filled in
+ * its routing and account numbers in admin → Settings.
+ */
+function bankTransferHtml(bank: BankDetails | null | undefined, orderNumber: string): string {
+  if (!bank || (!bank.ach && !bank.wire)) return ''
+  const row = (label: string, value: string) =>
+    value
+      ? `<tr><td style="padding:3px 12px 3px 0;font-size:12px;color:#9ca3af;white-space:nowrap;">${escapeHtml(label)}</td><td style="padding:3px 0;font-size:14px;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;">${escapeHtml(value)}</td></tr>`
+      : ''
+  const block = (title: string, rows: string) =>
+    `<div style="font-size:11px;color:#a5b4fc;letter-spacing:0.14em;text-transform:uppercase;margin:12px 0 6px;">${title}</div><table role="presentation" cellpadding="0" cellspacing="0" border="0">${rows}</table>`
+  const ach = bank.ach
+    ? block('ACH transfer', row('Bank', bank.ach.bankName) + row('Account name', bank.ach.accountName) + row('Routing', bank.ach.routing) + row('Account', bank.ach.account))
+    : ''
+  const wire = bank.wire
+    ? block(
+        'Wire transfer',
+        row('Beneficiary', bank.wire.beneficiary) + row('Bank', bank.wire.bankName) + row('Routing / ABA', bank.wire.routing) + row('Account', bank.wire.account) + row('SWIFT / BIC', bank.wire.swift),
+      )
+    : ''
+  return `<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.10);border-radius:14px;padding:16px 20px;margin:0 0 18px;">
+        <div style="font-size:14px;color:#e5e7eb;line-height:1.6;">Prefer a bank transfer? You can also pay your invoice by ${bank.ach && bank.wire ? 'ACH or wire' : bank.ach ? 'ACH' : 'wire'}. Put <strong style="color:#ffffff;">#${escapeHtml(orderNumber)}</strong> in the reference.</div>
+        ${ach}${wire}
+      </div>`
+}
+
+function bankTransferText(bank: BankDetails | null | undefined, orderNumber: string): string {
+  if (!bank || (!bank.ach && !bank.wire)) return ''
+  const line = (label: string, value: string) => (value ? `\n  ${label}: ${value}` : '')
+  const ach = bank.ach
+    ? `\nACH transfer:${line('Bank', bank.ach.bankName)}${line('Account name', bank.ach.accountName)}${line('Routing', bank.ach.routing)}${line('Account', bank.ach.account)}`
+    : ''
+  const wire = bank.wire
+    ? `\nWire transfer:${line('Beneficiary', bank.wire.beneficiary)}${line('Bank', bank.wire.bankName)}${line('Routing / ABA', bank.wire.routing)}${line('Account', bank.wire.account)}${line('SWIFT / BIC', bank.wire.swift)}`
+    : ''
+  return `\n\nPrefer a bank transfer? You can also pay your invoice by bank. Reference: #${orderNumber}${ach}${wire}`
+}
+
 /** To the buyer: order summary, plus Zelle instructions or "we'll send a pay link". */
 export function wholesaleOrderReceived(args: {
   orderNumber: string
@@ -2245,6 +2289,8 @@ export function wholesaleOrderReceived(args: {
   items: OrderItemLine[]
   shippingAddress: WholesaleAddressShape
   zelle?: ZelleIdentity | null
+  /** Bank transfer details (lib/site-settings getSiteConfig().bank); blank = not shown. */
+  bank?: BankDetails | null
 }) {
   const paylink = args.paymentMethod === 'paylink'
   const zelle = args.zelle
@@ -2272,6 +2318,7 @@ export function wholesaleOrderReceived(args: {
     ${h1(`Wholesale order received`)}
     ${p(`Hi ${escapeHtml(args.contactName)}, thank you — we have ${escapeHtml(args.businessName)}'s order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong>.`)}
     ${payHtml}
+    ${bankTransferHtml(args.bank, args.orderNumber)}
     ${wholesaleItemsTable(args.items, args.subtotal)}
     ${divider()}
     <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Shipping to</div>
@@ -2292,7 +2339,7 @@ Shipping and any tax are added to your invoice — we'll email you the final amo
 
 Hi ${args.contactName}, thank you — we have ${args.businessName}'s order #${args.orderNumber}.
 
-${payText}
+${payText}${bankTransferText(args.bank, args.orderNumber)}
 
 ${wholesaleItemsText(args.items, args.subtotal)}
 
@@ -2343,9 +2390,8 @@ Your orders: ${APP_URL}/wholesale/portal/orders
 // no medical claims, never a supplier or lab name.
 // ══════════════════════════════════════════════════════════════════════════
 
-const SUPPORT_EMAIL = 'vital@vitalityproject.global'
-
 function supportLine(): string {
+  const SUPPORT_EMAIL = escapeHtml(brand().contactEmail)
   return p(
     `Questions? Reply to this email or write to <a href="mailto:${SUPPORT_EMAIL}" style="color:#8193f8;">${SUPPORT_EMAIL}</a>.`,
   )

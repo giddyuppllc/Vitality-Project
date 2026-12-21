@@ -9,6 +9,7 @@ import {
   type NotificationKey,
   type NotifyChannel,
 } from './catalog'
+import { getSiteConfig, ownerAlertEmail } from '@/lib/site-settings'
 
 /**
  * Store notification engine.
@@ -165,6 +166,8 @@ export async function notifyEmail(args: NotifyEmailArgs): Promise<NotifyResult> 
     const userId = def.audience === 'admin' ? null : await resolveUserId(to, args.userId)
     if (await optedOut(def, userId)) return { outcome: 'opted_out' }
 
+    // Fresh Settings values (site name, contact, address) for the template shell.
+    await getSiteConfig().catch(() => undefined)
     const content = typeof args.content === 'function' ? await args.content() : args.content
     const row = await claim(key, dedupeKey, { channel: 'EMAIL', recipient: to, userId, subject: content.subject })
     if (!row) return { outcome: 'duplicate' }
@@ -232,9 +235,9 @@ export interface NotifyAdminArgs {
   replyTo?: string
 }
 
-/** Where owner alert emails go. */
-export function adminEmailAddress(): string | null {
-  return process.env.ADMIN_EMAIL?.trim() || null
+/** Where owner alert emails go: admin → Settings → Alerts & contacts, then ADMIN_EMAIL. */
+export async function adminEmailAddress(): Promise<string | null> {
+  return ownerAlertEmail()
 }
 
 export async function notifyAdmin(args: NotifyAdminArgs): Promise<{ inapp: NotifyOutcome; email: NotifyOutcome }> {
@@ -288,7 +291,7 @@ export async function notifyAdmin(args: NotifyAdminArgs): Promise<{ inapp: Notif
     const r = await notifyEmail({
       key: args.key,
       dedupeKey: args.dedupeKey,
-      to: adminEmailAddress(),
+      to: await adminEmailAddress(),
       content: args.email,
       replyTo: args.replyTo,
     })

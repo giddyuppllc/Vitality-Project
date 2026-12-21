@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { WHOLESALE_INVOICE_NOTE, formatCents, type WholesalePaymentMethod } from '@/lib/wholesale-shared'
+import type { BankDetails } from '@/lib/site-settings'
+import { BankTransferDetails } from '@/components/store/bank-transfer-details'
 
 export interface PortalLine {
   productId: string
@@ -32,6 +34,7 @@ interface Placed {
   subtotal: number
   paymentMethod: WholesalePaymentMethod
   zelle: { primary: string; displayName: string | null; altHandle: string | null } | null
+  bank?: BankDetails | null
 }
 
 const keyOf = (l: { productId: string; variantId: string | null }) => `${l.productId}:${l.variantId ?? ''}`
@@ -143,6 +146,11 @@ export function WholesaleOrderForm({
         ) : (
           <div className="rounded-xl border border-brand-500/40 bg-brand-500/10 p-5 text-center text-sm text-white/70">
             We&apos;ll email you the Zelle details and your invoice total shortly.
+          </div>
+        )}
+        {placed.bank && (
+          <div className="mt-4">
+            <BankTransferDetails bank={placed.bank} orderNumber={placed.orderNumber} />
           </div>
         )}
         <div className="flex flex-wrap gap-3 justify-center mt-6">

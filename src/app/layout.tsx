@@ -11,6 +11,7 @@ import { SITE_HEADER } from '@/lib/vip/host'
 import { TierLabelsProvider } from '@/components/tier-labels'
 import { getTierLabels } from '@/lib/tier-benefits'
 import { DEFAULT_TIER_LABELS } from '@/lib/membership-tiers'
+import { getSiteConfig } from '@/lib/site-settings'
 
 // Marketing pixels — env-gated. Set the IDs in production to enable; dev
 // stays clean. Public-prefixed because they need to land in the bundle.
@@ -22,38 +23,42 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
 
-export const metadata: Metadata = {
-  metadataBase: new URL(APP_URL),
-  title: {
-    default: 'The Vitality Project — Premium Peptides',
-    template: '%s | The Vitality Project',
-  },
-  description:
-    'Premium quality peptides and performance compounds. Private label, direct to you.',
-  keywords: ['peptides', 'BPC-157', 'TB-500', 'performance', 'vitality', 'health'],
-  // './' resolves against each route's own path, so every page gets its own
-  // canonical and og:url. Before, there was no canonical anywhere and og:url
-  // was the homepage on every page — a shared product link was attributed to
-  // the homepage by Facebook/LinkedIn, and ?query variants of a page competed
-  // with it in search.
-  alternates: { canonical: './' },
-  openGraph: {
-    type: 'website',
-    siteName: 'The Vitality Project',
-    url: './',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'The Vitality Project — Premium Peptides',
+// Site name: admin → Settings → General (lib/site-settings, cached).
+export async function generateMetadata(): Promise<Metadata> {
+  const { siteName } = await getSiteConfig()
+  return {
+    metadataBase: new URL(APP_URL),
+    title: {
+      default: `${siteName} — Premium Peptides`,
+      template: `%s | ${siteName}`,
+    },
     description:
       'Premium quality peptides and performance compounds. Private label, direct to you.',
-  },
-  manifest: '/manifest.json',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'Vitality',
-  },
+    keywords: ['peptides', 'BPC-157', 'TB-500', 'performance', 'vitality', 'health'],
+    // './' resolves against each route's own path, so every page gets its own
+    // canonical and og:url. Before, there was no canonical anywhere and og:url
+    // was the homepage on every page — a shared product link was attributed to
+    // the homepage by Facebook/LinkedIn, and ?query variants of a page competed
+    // with it in search.
+    alternates: { canonical: './' },
+    openGraph: {
+      type: 'website',
+      siteName,
+      url: './',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${siteName} — Premium Peptides`,
+      description:
+        'Premium quality peptides and performance compounds. Private label, direct to you.',
+    },
+    manifest: '/manifest.json',
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: 'Vitality',
+    },
+  }
 }
 
 // Explicit, correct mobile viewport. width=device-width + initial-scale=1 is
@@ -92,10 +97,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     )
   }
 
+  const { siteName, contactEmail } = await getSiteConfig()
   const orgJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'The Vitality Project',
+    name: siteName,
     url: APP_URL,
     logo: `${APP_URL}/logo-white.png`,
     description:
@@ -104,7 +110,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer support',
-      email: 'vital@vitalityproject.global',
+      email: contactEmail,
       availableLanguage: ['English'],
     },
   }

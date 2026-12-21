@@ -1,10 +1,22 @@
 import { Resend } from 'resend'
 import { prisma } from './prisma'
+import { DEFAULT_CONTACT_EMAIL, getSiteConfig } from './site-settings'
 
 const FROM =
   process.env.EMAIL_FROM ||
   'The Vitality Project <noreply@vitalityproject.global>'
-const REPLY_TO = process.env.EMAIL_REPLY_TO || 'vital@vitalityproject.global'
+
+/**
+ * Reply-To for store email when the caller gives none. Admin → Settings:
+ * "Reply-to email", then "Contact email"; then EMAIL_REPLY_TO; then vital@.
+ */
+export async function defaultReplyTo(): Promise<string> {
+  try {
+    return (await getSiteConfig()).replyTo
+  } catch {
+    return process.env.EMAIL_REPLY_TO || DEFAULT_CONTACT_EMAIL
+  }
+}
 
 // Synthetic test recipients from local E2E scripts and audits. These addresses
 // at @vitalityproject.global don't have real mailboxes, so every send bounces
@@ -44,7 +56,7 @@ export type SendEmailArgs = {
   html: string
   text?: string
   tags?: Array<{ name: string; value: string }>
-  /** Optional per-message Reply-To (clubhouse mail → vital@). Default: EMAIL_REPLY_TO. */
+  /** Optional per-message Reply-To (clubhouse mail → vital@). Default: defaultReplyTo(). */
   replyTo?: string
   /** Optional extra headers (clubhouse mail: List-Unsubscribe / List-Unsubscribe-Post). */
   headers?: Record<string, string>
@@ -86,7 +98,7 @@ export async function sendEmail({
       subject,
       html,
       text,
-      replyTo: replyTo || REPLY_TO,
+      replyTo: replyTo || (await defaultReplyTo()),
       ...(tags && tags.length ? { tags } : {}),
       ...(headers && Object.keys(headers).length ? { headers } : {}),
       ...(attachments && attachments.length

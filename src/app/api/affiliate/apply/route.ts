@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { sendOwnerSms } from '@/lib/sms'
 import { affiliateApplicationReceived, newAffiliateApplicationAlert } from '@/lib/email-templates'
+import { getSiteConfig, ownerAlertEmail } from '@/lib/site-settings'
 
 function generateAffiliateCode(name: string): string {
   const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
@@ -39,6 +40,8 @@ export async function POST(req: NextRequest) {
       code,
       paypalEmail,
       status: 'PENDING',
+      // Admin → Settings → Affiliate Program default; kept on approval.
+      commissionRate: (await getSiteConfig()).defaultCommissionRate,
     },
   })
 
@@ -92,9 +95,9 @@ export async function POST(req: NextRequest) {
           entityType: 'User',
           entityId: user.id,
         },
-        email: () =>
+        email: async () =>
           newAffiliateApplicationAlert({
-            adminEmail: process.env.ADMIN_EMAIL ?? '',
+            adminEmail: (await ownerAlertEmail()) ?? '',
             applicantName: user.name ?? user.email,
             applicantEmail: user.email,
             code,

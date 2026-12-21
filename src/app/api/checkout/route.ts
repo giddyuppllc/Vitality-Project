@@ -35,6 +35,7 @@ import { attributeOrderToCampaigns } from '@/lib/campaign-attribution'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { z } from 'zod'
 import { decrementStock } from '@/lib/inventory'
+import { ownerAlertEmail } from '@/lib/site-settings'
 
 /** Credit/points debited before the card is charged; released if no order results. */
 type Reservation = {
@@ -566,9 +567,9 @@ export async function POST(req: NextRequest) {
             entityType: 'Order',
             entityId: order.id,
           },
-          email: () =>
+          email: async () =>
             newOrderAlert({
-              adminEmail: process.env.ADMIN_EMAIL ?? '',
+              adminEmail: (await ownerAlertEmail()) ?? '',
               orderNumber: order.orderNumber,
               total,
               customerEmail: data.email,

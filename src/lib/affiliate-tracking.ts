@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { publicUrl } from '@/lib/public-url'
 import { prisma } from '@/lib/prisma'
+import { getSiteConfig } from '@/lib/site-settings'
 
 /**
  * Records an affiliate click + sets the tracking cookies, then returns a
@@ -70,7 +71,8 @@ export async function recordClickAndRedirect(
     }
   }
 
-  const days = parseInt(process.env.AFFILIATE_COOKIE_DAYS ?? '30')
+  // Admin → Settings → Affiliate Program, then AFFILIATE_COOKIE_DAYS, then 30.
+  const days = (await getSiteConfig()).affiliateCookieDays
   const response = NextResponse.redirect(dest)
   response.cookies.set('aff_code', normalized, {
     maxAge: days * 24 * 60 * 60,

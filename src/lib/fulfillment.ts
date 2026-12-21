@@ -16,10 +16,12 @@ import {
   type NetSuiteCredentials,
 } from '@/lib/suppliers/netsuite'
 import type { Fulfillment, FulfillmentStatus } from '@prisma/client'
+import { getSiteConfig } from '@/lib/site-settings'
 
-/** Where supplier fulfillment emails are sent. Override per-deploy via env. */
-const FULFILLMENT_EMAIL =
-  process.env.FULFILLMENT_EMAIL ?? 'vital@vitalityproject.global'
+/** Where fulfillment emails are sent: admin → Settings → Alerts & contacts, then FULFILLMENT_EMAIL. */
+async function fulfillmentEmail(): Promise<string> {
+  return (await getSiteConfig()).fulfillmentEmail
+}
 
 /**
  * Splits an order across facilities based on each product's primary facility.
@@ -129,7 +131,7 @@ export async function routeOrderToFacilities(orderId: string): Promise<Fulfillme
 
 /**
  * Emails the fulfilment team (vital@vitalityproject.global by default,
- * overridable via FULFILLMENT_EMAIL env var) with the items, drop-ship
+ * set in admin → Settings → Alerts & contacts, else FULFILLMENT_EMAIL) with the items, drop-ship
  * rates, and ship-to address. This is the default fulfillment path until
  * we hit volume for direct NetSuite API access.
  *
@@ -226,8 +228,9 @@ export async function emailFulfillmentRequest(fulfillmentId: string): Promise<vo
     notes: fulfillment.notes ?? undefined,
   })
 
+  const to = await fulfillmentEmail()
   await sendEmail({
-    to: FULFILLMENT_EMAIL,
+    to,
     subject: tpl.subject,
     html: tpl.html,
     text: tpl.text,
@@ -238,7 +241,7 @@ export async function emailFulfillmentRequest(fulfillmentId: string): Promise<vo
   // mark SHIPPED via /admin/fulfillments which calls shipFulfillment().
   await prisma.fulfillment.update({
     where: { id: fulfillment.id },
-    data: { notes: `Emailed to ${FULFILLMENT_EMAIL} at ${new Date().toISOString()}${fulfillment.notes ? `\n${fulfillment.notes}` : ''}` },
+    data: { notes: `Emailed to ${to} at ${new Date().toISOString()}${fulfillment.notes ? `\n${fulfillment.notes}` : ''}` },
   })
 }
 

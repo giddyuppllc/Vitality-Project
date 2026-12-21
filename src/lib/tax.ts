@@ -2,7 +2,8 @@
 // The Vitality Project — Sales Tax Calculator
 //
 // Static per-state US rates are the fallback. Admin can override any state
-// rate from /admin/settings (siteSetting keys "taxRate.<STATE>" hold floats).
+// rate from /admin/settings → Sales tax (siteSetting keys "taxRate.<STATE>"
+// hold fractions; written by /api/admin/tax).
 // B2B/tenant traffic can disable tax entirely via siteSetting "taxB2BExempt"
 // — set "true" to short-circuit calculation when an organizationId is on the
 // order. Not a substitute for Avalara/TaxJar but accurate enough for a
@@ -10,6 +11,13 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 import { prisma } from './prisma'
+
+/** site_settings key prefix for a per-state override, e.g. taxRate.FL = "0.065". */
+export const TAX_RATE_PREFIX = 'taxRate.'
+/** site_settings key: "true" = no tax on orders placed for a business account. */
+export const TAX_B2B_EXEMPT_KEY = 'taxB2BExempt'
+/** Highest rate the admin screen accepts (20%). */
+export const MAX_TAX_RATE = 0.2
 
 export const STATE_TAX_RATES: Record<string, number> = {
   AL: 0.04,

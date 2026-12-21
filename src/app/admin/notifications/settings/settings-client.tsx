@@ -73,7 +73,7 @@ export function NotificationSettingsClient(props: {
         <div className="glass rounded-2xl p-4 border border-amber-500/30 flex items-start gap-3 text-sm">
           <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
           <p className="text-amber-200/90">
-            ADMIN_EMAIL is not set on the server, so owner alert emails have nowhere to go. Bell alerts still work.
+            No owner alert email is set, so owner alert emails have nowhere to go. Add one in Settings → Alerts &amp; contacts. Bell alerts still work.
           </p>
         </div>
       )}
