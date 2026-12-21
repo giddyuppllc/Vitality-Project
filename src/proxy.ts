@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { publicUrl } from '@/lib/public-url'
+import { isMaintenanceExempt, loadMaintenance, maintenanceLoaded, maintenanceOn, maintenanceResponse } from '@/lib/maintenance'
 import {
   DEV_HOST_PARAM,
   DEV_SITE_COOKIE,
@@ -28,8 +29,26 @@ import {
  */
 export function proxy(request: NextRequest): NextResponse | Promise<NextResponse> {
   const { pathname } = request.nextUrl
-  if (isAdminPage(pathname) && resolveSiteFor(request) === 'global') return guardAdmin(request)
+  const site = resolveSiteFor(request)
+  if (isAdminPage(pathname) && site === 'global') return guardAdmin(request)
+  // Maintenance mode (admin → Settings → Storefront): the store only, never
+  // the clubhouse. maintenanceOn() is an in-memory flag (lib/maintenance.ts),
+  // so a request costs no database round trip; the session is decoded only
+  // while maintenance is on, to let admins through.
+  if (site === 'global' && !isMaintenanceExempt(pathname)) {
+    // First request after a restart: read the flag before answering.
+    if (!maintenanceLoaded()) return loadMaintenance().then(() => proxy(request))
+    if (maintenanceOn()) return maintenanceGate(request)
+  }
   return route(request)
+}
+
+// Start reading the flag as soon as the proxy loads.
+if (process.env.NEXT_PHASE !== 'phase-production-build') void loadMaintenance().catch(() => undefined)
+
+async function maintenanceGate(request: NextRequest): Promise<NextResponse> {
+  if ((await sessionRole(request)) === 'ADMIN') return route(request)
+  return maintenanceResponse(request.nextUrl.pathname)
 }
 
 function resolveSiteFor(request: NextRequest) {
@@ -56,13 +75,17 @@ const isAdminPage = (pathname: string) => pathname === '/admin' || pathname.star
 // lib/auth pulls Prisma into the proxy bundle).
 const SESSION_COOKIE = `${(process.env.NEXTAUTH_URL || '').startsWith('https://') ? '__Secure-' : ''}next-auth.session-token`
 
-async function guardAdmin(request: NextRequest): Promise<NextResponse> {
+async function sessionRole(request: NextRequest): Promise<unknown> {
   const token = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET,
     cookieName: SESSION_COOKIE,
   }).catch(() => null)
-  if (token?.role !== 'ADMIN') {
+  return token?.role
+}
+
+async function guardAdmin(request: NextRequest): Promise<NextResponse> {
+  if ((await sessionRole(request)) !== 'ADMIN') {
     return NextResponse.redirect(publicUrl(request, '/auth/login'), { headers: { 'Cache-Control': 'no-store' } })
   }
   return route(request)

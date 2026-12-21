@@ -1,12 +1,19 @@
-import { describe, expect, it, afterEach } from 'vitest'
+import { describe, expect, it, afterEach, beforeAll } from 'vitest'
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { mintSessionToken } from '@/lib/vip/session'
 import { SESSION_COOKIE_NAME } from '@/lib/auth'
 import { proxy } from '@/proxy'
+import { loadMaintenance } from '@/lib/maintenance'
 import { isVipHost, resolveSite, routeFor } from '@/lib/vip/host'
 import { metadata as vipMetadata } from '@/app/vip/layout'
+
+// The proxy reads the maintenance flag once per process before answering
+// .global requests; read it up front so `call` stays synchronous.
+beforeAll(async () => {
+  await loadMaintenance()
+})
 
 const isAdminPath = (p: string) => p === '/admin' || p.startsWith('/admin/')
 
