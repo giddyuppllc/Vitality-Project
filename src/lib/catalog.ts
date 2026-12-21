@@ -2,6 +2,7 @@ import type { Category, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { catalogCached } from '@/lib/catalog-cache'
 import { displayPrice } from '@/lib/display-price'
+import { indexDocs, rankProducts, type SearchDoc } from '@/lib/search'
 
 /**
  * Public catalogue reads for the store pages.
@@ -19,7 +20,8 @@ import { displayPrice } from '@/lib/display-price'
  * Every select is explicit: Product.cost (cost of goods) and ProductEconomics
  * never enter the snapshot or a customer page. (A product card used to
  * receive the whole Product row, cost included, in its client props.)
- * Free-text search reads the database directly (unbounded inputs).
+ * Free-text search ranks the same snapshot in memory (lib/search.ts:
+ * typo-tolerant, synonyms, "did you mean").
  */
 
 /** What a ProductCard renders — and nothing else (the card is a client component). */
@@ -170,12 +172,6 @@ export function cardImage<I extends { variantId: string | null }>(images: I[], v
   return (cheapest && images.find((i) => i.variantId === cheapest.id)) || images.find((i) => !i.variantId) || images[0]
 }
 
-/** Card rows read straight from the database (search): reduce images to the card's one photo. */
-const oneCardImage = <T extends { images: { variantId: string | null }[]; variants: { id: string; price: number }[] }>(row: T): T => {
-  const img = cardImage(row.images, row.variants)
-  return { ...row, images: img ? [img] : [] }
-}
-
 const card = (s: Snapshot, p: ProductRow): CardProductRow => {
   const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
   const img = cardImage(s.images[p.id] ?? [], s.variants[p.id] ?? [])
@@ -238,22 +234,64 @@ function sortByShownPrice<T extends { price: number; variants?: { price: number 
   })
 }
 
-async function searchProductList(category: string | undefined, search: string, sort: Sort) {
-  const where: Prisma.ProductWhereInput = {
-    status: 'ACTIVE',
-    OR: [
-      { name: { contains: search, mode: 'insensitive' } },
-      { description: { contains: search, mode: 'insensitive' } },
-      { tags: { has: search } },
-    ],
-  }
-  if (category) where.category = { slug: category }
-  const orderBy: Prisma.ProductOrderByWithRelationInput =
-    sort === 'newest' ? { createdAt: 'desc' } : sort === 'name-asc' ? { name: 'asc' } : { featured: 'desc' }
-  return sortByShownPrice((await prisma.product.findMany({ where, select: CARD_SELECT, orderBy })).map(oneCardImage), sort)
+/** The search index over the snapshot (public fields only), rebuilt with it. */
+function searchIndex() {
+  return catalogCached(
+    'search-index',
+    async () => {
+      const s = await snapshot()
+      const docs: SearchDoc[] = s.products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        sku: p.sku,
+        tags: p.tags,
+        category: p.categoryId ? s.categories.find((c) => c.id === p.categoryId)?.name ?? null : null,
+        shortDesc: p.shortDesc,
+        description: p.description,
+        sizes: (s.variants[p.id] ?? []).map((v) => ({ name: v.name, sku: v.sku })),
+        featured: p.featured,
+      }))
+      return { docs, index: indexDocs(docs) }
+    },
+    { shared: true },
+  )
 }
 
-/** The /products grid: browse by category and sort from the snapshot; free-text search from the database. */
+export interface CatalogSearchResult {
+  products: CardProductRow[]
+  /** Every hit needed a typo correction (or nothing matched). */
+  weak: boolean
+  /** A corrected query from real catalogue words, when the query looks misspelt. */
+  didYouMean: string | null
+}
+
+/**
+ * Free-text search over the active catalogue, best match first
+ * (lib/search.ts rankProducts). Optional category filter.
+ */
+export async function searchCatalog(query: string, opts: { category?: string; limit?: number } = {}): Promise<CatalogSearchResult> {
+  const [s, idx] = await Promise.all([snapshot(), searchIndex()])
+  const r = rankProducts(idx.docs, query, idx.index)
+  const byId = new Map(s.products.map((p) => [p.id, p]))
+  const cat = opts.category ? s.categories.find((c) => c.slug === opts.category) : null
+  let rows = r.hits.map((h) => byId.get(h.id)).filter((p): p is ProductRow => !!p)
+  if (opts.category) rows = cat ? rows.filter((p) => p.categoryId === cat.id) : []
+  if (opts.limit) rows = rows.slice(0, opts.limit)
+  return { products: rows.map((p) => card(s, p)), weak: r.weak, didYouMean: r.didYouMean }
+}
+
+async function searchProductList(category: string | undefined, search: string, sort: Sort) {
+  const { products } = await searchCatalog(search, { category })
+  // 'featured' (the default) keeps best-match order for a search.
+  if (sort === 'newest') {
+    const created = new Map((await snapshot()).products.map((p) => [p.id, p.createdAt.getTime()]))
+    return products.slice().sort((a, b) => (created.get(b.id) ?? 0) - (created.get(a.id) ?? 0))
+  }
+  if (sort === 'name-asc') return products.slice().sort((a, b) => a.name.localeCompare(b.name))
+  return sortByShownPrice(products, sort)
+}
+
+/** The /products grid: browse by category and sort from the snapshot; free-text search ranked by lib/search.ts. */
 export async function getProductList(q: ProductListQuery): Promise<CardProductRow[]> {
   const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
   const sort: Sort = (SORTS as readonly string[]).includes(str(q.sort) ?? '') ? (q.sort as Sort) : 'featured'
