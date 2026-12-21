@@ -96,6 +96,7 @@ export const NOTIFICATIONS = [
 
   // ─── Marketing (customer can opt out) ────────────────────────────────────
   { key: 'cart.abandoned', label: 'Abandoned cart reminder', group: 'Marketing', audience: 'customer', kind: M, channels: ['email'], subject: 'Still thinking it over, {name}?', trigger: 'Signed-in customer leaves items in the cart 1 hour – 7 days (abandoned-carts cron).', prefCategory: 'cart_reminders', status: 'existing' },
+  { key: 'stock.restock_alert', label: 'Back-in-stock alert (shopper asked)', group: 'Account', audience: 'customer', kind: T, channels: ['email'], subject: '{product} ({size}) is back in stock', trigger: 'A shopper pressed "Email me when it\'s back" on a sold-out size and that size has stock again (store-notifications cron). Once per request.', status: 'new' },
   { key: 'stock.back_in_stock', label: 'Wishlist item back in stock', group: 'Marketing', audience: 'customer', kind: M, channels: ['email'], subject: '{product} is back in stock', trigger: 'A wishlisted product goes from sold out to in stock (store-notifications cron).', prefCategory: 'back_in_stock', status: 'new' },
   { key: 'review.request', label: 'Review request', group: 'Marketing', audience: 'customer', kind: M, channels: ['email'], subject: 'How did order #{orderNumber} go?', trigger: '7 days after an order is delivered (or 14 after shipped), if the customer has not reviewed (store-notifications cron).', prefCategory: 'review_requests', status: 'new' },
 

@@ -16,7 +16,7 @@ import { logAudit } from '@/lib/audit'
 import { getSiteConfig } from '@/lib/site-settings'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { z } from 'zod'
-import { decrementStock } from '@/lib/inventory'
+import { takeStockForPaidOrder } from '@/lib/stock-sale'
 import { outstandingOrderCredit, restoreOrderCredit } from '@/lib/order-credit'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { awardPointsForOrder } from '@/lib/loyalty'
@@ -145,57 +145,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           }
         }
       }
-      // Decrement inventory on payment confirmation
-      if (order) {
-        const lowStock = (await getSiteConfig()).lowStockThreshold
-        for (const item of order.items) {
-          if (item.variantId) {
-            // Guarded: never below zero, oversell logged. src/lib/inventory.ts
-            const res = await decrementStock(
-              { variantId: item.variantId, productId: item.productId, quantity: item.quantity },
-              'order-patch',
-            )
-            const v = await prisma.productVariant.findUnique({
-              where: { id: item.variantId },
-              include: { product: { select: { name: true } } },
-            })
-            if (v && res.remaining <= lowStock) {
-              await notifyAdmin({
-                key: 'admin.low_stock',
-                dedupeKey: `variant:${v.id}:order:${order.id}`,
-                inapp: {
-                  type: 'LOW_STOCK',
-                  title: `Low stock: ${v.product.name} (${v.name})`,
-                  body: `Variant inventory is at ${res.remaining}.`,
-                  link: `/admin/products/${v.productId}/edit`,
-                  entityType: 'ProductVariant',
-                  entityId: v.id,
-                },
-              })
-            }
-          } else {
-            const res = await decrementStock(
-              { productId: item.productId, quantity: item.quantity },
-              'order-patch',
-            )
-            const p = await prisma.product.findUnique({ where: { id: item.productId } })
-            if (p && res.remaining <= lowStock) {
-              await notifyAdmin({
-                key: 'admin.low_stock',
-                dedupeKey: `product:${p.id}:order:${order.id}`,
-                inapp: {
-                  type: 'LOW_STOCK',
-                  title: `Low stock: ${p.name}`,
-                  body: `Product inventory is at ${res.remaining}.`,
-                  link: `/admin/products/${p.id}/edit`,
-                  entityType: 'Product',
-                  entityId: p.id,
-                },
-              })
-            }
-          }
-        }
-      }
+      // Decrement inventory on payment confirmation: guarded take, SALE ledger
+      // row and low-stock alert (lib/stock-sale.ts — same as mark-paid).
+      if (order) await takeStockForPaidOrder(order, 'order-patch')
       // Purchase points-back (tier-scaled for members, lib/loyalty.ts) — the
       // same award mark-paid makes. Keyed `purchase:<orderId>`, so an order
       // paid through either path earns exactly once. Membership invoices

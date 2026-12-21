@@ -12,6 +12,7 @@ import {
   Menu, X, Calculator, Store, BadgePercent, HeartPulse, Mail, ShoppingCart, Bot,
 } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
+import { Boxes } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
 
@@ -31,6 +32,7 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/customers', label: 'Customers', icon: Users },
   { href: '/admin/members', label: 'Members', icon: Crown },
   { href: '/admin/products', label: 'Products', icon: Package },
+  { href: '/admin/stock', label: 'Stock', icon: Boxes },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
   { href: '/admin/pricing', label: 'Pricing & margins', icon: Calculator },
   { href: '/admin/pricing-health', label: 'Pricing health', icon: HeartPulse },

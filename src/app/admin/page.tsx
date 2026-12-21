@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getSiteConfig } from '@/lib/site-settings'
+import { lowStockLevel } from '@/lib/stock-ledger'
 import { formatPrice, formatDate } from '@/lib/utils'
 import {
   ShoppingBag,
@@ -51,11 +52,14 @@ async function getDashboardStats(adminUserId: string | null) {
       orderBy: { createdAt: 'desc' },
       include: { items: { take: 1 } },
     }),
-    prisma.product.findMany({
-      where: { inventory: { lte: lowStock }, status: 'ACTIVE' },
-      take: 5,
-      orderBy: { inventory: 'asc' },
-    }),
+    // Each product's own alert level when set, else the store-wide one.
+    prisma.product
+      .findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true, name: true, inventory: true, lowStockThreshold: true },
+        orderBy: { inventory: 'asc' },
+      })
+      .then((rows) => rows.filter((p) => p.inventory <= lowStockLevel(p, lowStock)).slice(0, 5)),
     adminUserId
       ? prisma.adminTask.findMany({
           where: {

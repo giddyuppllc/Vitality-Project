@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { recordStockMovement } from '@/lib/stock-ledger'
+import { syncProductInventory } from '@/lib/product-stock'
 
 /**
  * Decrement stock without ever going negative.
@@ -85,7 +87,7 @@ export async function decrementStock(item: {
   variantId?: string | null
   productId: string
   quantity: number
-}, context = 'checkout'): Promise<StockResult> {
+}, context = 'checkout', ledger: { orderId?: string | null } = {}): Promise<StockResult> {
   try {
     const res = item.variantId
       ? await take('productVariant', item.variantId, item.quantity)
@@ -99,6 +101,24 @@ export async function decrementStock(item: {
           ` short by ${res.shortfall} of ${item.quantity}`,
       )
     }
+
+    // The stock ledger (lib/stock-ledger.ts): one SALE row per line, with the
+    // level after it. A failed ledger write is logged, never fails the order.
+    try {
+      await recordStockMovement({
+        productId: item.productId,
+        variantId: item.variantId ?? null,
+        delta: -(item.quantity - res.shortfall),
+        resultingLevel: res.remaining,
+        reason: 'SALE',
+        orderId: ledger.orderId ?? null,
+        note: res.shortfall > 0 ? `Oversold: ${res.shortfall} of ${item.quantity} not in stock` : null,
+      })
+    } catch (err) {
+      console.error(`[${context}] stock ledger write failed for product ${item.productId}:`, err)
+    }
+    // A size's stock feeds the product total (lib/product-stock.ts).
+    if (item.variantId) await syncProductInventory(item.productId).catch((err) => console.error(`[${context}] product stock sync failed:`, err))
     return res
   } catch (err) {
     // Was `.catch(() => null)`: a decrement that never ran was indistinguishable

@@ -9,6 +9,7 @@ import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
 import { recordPriceChanges, syncProductPrice } from '@/lib/product-price'
+import { recordStockMovement } from '@/lib/stock-ledger'
 
 const schema = z.object({
   name: z.string().min(1).max(200),
@@ -64,6 +65,13 @@ export async function POST(
       })
       await recordPriceChanges(tx, [{ productId: id, variantId: v.id, field: 'price', from: null, to: v.price }], actor, 'admin/products size added')
       await syncProductPrice(id, tx, actor)
+      // Opening stock goes on the ledger like any other change (lib/stock-ledger).
+      if (v.inventory !== 0) {
+        await recordStockMovement(
+          { productId: id, variantId: v.id, variantName: v.name, delta: v.inventory, resultingLevel: v.inventory, reason: 'ADJUSTMENT', note: 'Opening stock (size added)', actor: { id: actor.userId, email: actor.userEmail } },
+          tx,
+        )
+      }
       return v
     })
     // Keep the derived product total in step — see src/lib/product-stock.ts
