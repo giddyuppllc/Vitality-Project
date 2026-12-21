@@ -38,13 +38,18 @@ export async function communityInsights(days = 30, now = new Date()): Promise<In
     prisma.vipMessage.count({ where: { createdAt: { gte: since } } }),
     prisma.vipEventRsvp.count({ where: { createdAt: { gte: since } } }),
   ])
+  // Raw SQL takes the window as plain UTC timestamps (the columns are
+  // timestamp without time zone, written in UTC by Prisma).
+  const ts = (d: Date) => d.toISOString().replace('T', ' ').replace('Z', '')
+  const sinceTs = ts(since)
+  const nowTs = ts(now)
   const [dailyPosts, dailyComments, top, spaceRows, contributors] = await Promise.all([
     prisma.$queryRaw<{ day: Date; n: bigint }[]>`
       SELECT date_trunc('day', "createdAt") AS day, count(*) AS n FROM vip_posts
-       WHERE "hiddenAt" IS NULL AND "createdAt" >= ${since} AND "createdAt" <= ${now} GROUP BY 1`,
+       WHERE "hiddenAt" IS NULL AND "createdAt" >= ${sinceTs}::timestamp AND "createdAt" <= ${nowTs}::timestamp GROUP BY 1`,
     prisma.$queryRaw<{ day: Date; n: bigint }[]>`
       SELECT date_trunc('day', "createdAt") AS day, count(*) AS n FROM vip_comments
-       WHERE "hiddenAt" IS NULL AND "deletedAt" IS NULL AND "createdAt" >= ${since} GROUP BY 1`,
+       WHERE "hiddenAt" IS NULL AND "deletedAt" IS NULL AND "createdAt" >= ${sinceTs}::timestamp GROUP BY 1`,
     prisma.vipPost.findMany({
       where: visible,
       orderBy: [{ reactions: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }],
@@ -62,9 +67,9 @@ export async function communityInsights(days = 30, now = new Date()): Promise<In
     }),
     prisma.$queryRaw<{ userId: string; posts: bigint; comments: bigint }[]>`
       SELECT u."userId", sum(u.p) AS posts, sum(u.c) AS comments FROM (
-        SELECT "authorId" AS "userId", 1 AS p, 0 AS c FROM vip_posts WHERE "hiddenAt" IS NULL AND "createdAt" >= ${since} AND "createdAt" <= ${now}
+        SELECT "authorId" AS "userId", 1 AS p, 0 AS c FROM vip_posts WHERE "hiddenAt" IS NULL AND "createdAt" >= ${sinceTs}::timestamp AND "createdAt" <= ${nowTs}::timestamp
         UNION ALL
-        SELECT "authorId", 0, 1 FROM vip_comments WHERE "hiddenAt" IS NULL AND "deletedAt" IS NULL AND "createdAt" >= ${since}
+        SELECT "authorId", 0, 1 FROM vip_comments WHERE "hiddenAt" IS NULL AND "deletedAt" IS NULL AND "createdAt" >= ${sinceTs}::timestamp
       ) u GROUP BY u."userId" ORDER BY sum(u.p) * 3 + sum(u.c) DESC LIMIT 5`,
   ])
   const users = contributors.length

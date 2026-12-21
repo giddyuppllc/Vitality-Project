@@ -29,6 +29,8 @@ import NotificationsAdmin from '@/app/admin/vip/notifications/page'
 import EventRoster from '@/app/admin/vip/events/[id]/page'
 import MemberRecord from '@/app/admin/vip/members/[id]/page'
 import ReferralsPage from '@/app/admin/vip/rewards/referrals/page'
+import FiltersPage from '@/app/admin/vip/filters/page'
+import InsightsPage from '@/app/admin/vip/insights/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -70,6 +72,8 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/events/[id]', () => EventRoster({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/members/[id]', () => MemberRecord({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/rewards/referrals', () => ReferralsPage({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/filters', () => FiltersPage()],
+  ['/admin/vip/insights', () => InsightsPage({ searchParams: Promise.resolve({}) })],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {

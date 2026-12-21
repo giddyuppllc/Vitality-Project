@@ -94,6 +94,11 @@ import * as inviteOptOut from '@/app/api/vip/invites/optout/route'
 import * as postPoll from '@/app/api/vip/posts/[id]/poll/route'
 import * as adminAttendance from '@/app/api/admin/vip/events/[id]/attendance/route'
 import * as adminBadges from '@/app/api/admin/vip/members/[id]/badges/route'
+import * as spacesApi from '@/app/api/vip/spaces/route'
+import * as spaceApi from '@/app/api/vip/spaces/[slug]/route'
+import * as spaceModerate from '@/app/api/vip/spaces/moderate/route'
+import * as postHistoryApi from '@/app/api/vip/posts/[id]/history/route'
+import * as adminFilters from '@/app/api/admin/vip/filters/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -196,6 +201,11 @@ const CASES: Case[] = [
   { name: 'GET /fitness/exercises', gate: 'member', run: () => h(fitExercises.GET)(req('/api/vip/fitness/exercises'), ctx({})) },
   // Past the gate: invites are switched off by default (403 invites_off is NOT a gate refusal → listed as passed).
   { name: 'POST /invites', gate: 'community', passed: [200, 403, 409], run: () => h(invites.POST)(req('/api/vip/invites', { body: { email: `zz-gate-${Math.random().toString(36).slice(2)}@example.invalid` } }), ctx({})) },
+  { name: 'GET /spaces', gate: 'community', run: () => h(spacesApi.GET)(req('/api/vip/spaces'), ctx({})) },
+  { name: 'GET /spaces/:slug', gate: 'community', run: () => h(spaceApi.GET)(req('/api/vip/spaces/missing'), ctx({ slug: 'missing' })) },
+  { name: 'POST /spaces/:slug', gate: 'community', run: () => h(spaceApi.POST)(req('/api/vip/spaces/missing', { body: { action: 'join' } }), ctx({ slug: 'missing' })) },
+  { name: 'POST /spaces/moderate', gate: 'community', run: () => h(spaceModerate.POST)(req('/api/vip/spaces/moderate', { body: { postId: 'missing', action: 'hide' } }), ctx({})) },
+  { name: 'GET /posts/:id/history', gate: 'community', run: () => h(postHistoryApi.GET)(req(`/api/vip/posts/${postId}/history`), ctx({ id: postId })) },
   { name: 'POST /posts/:id/poll', gate: 'community', run: () => h(postPoll.POST)(req(`/api/vip/posts/${postId}/poll`, { body: { optionId: null } }), ctx({ id: postId })) },
 ]
 
@@ -235,6 +245,9 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'GET fitness settings', run: () => h(adminFitSettings.GET)(req('/api/admin/vip/fitness/settings'), ctx({})) },
   { name: 'PUT fitness settings', run: () => h(adminFitSettings.PUT)(req('/api/admin/vip/fitness/settings', { method: 'PUT', body: {} }), ctx({})) },
   { name: 'GET notifications', run: () => h(adminNotifications.GET)(req('/api/admin/vip/notifications'), ctx({})) },
+  { name: 'GET filters', run: () => h(adminFilters.GET)(req('/api/admin/vip/filters'), ctx({})) },
+  { name: 'PUT filters', run: () => h(adminFilters.PUT)(req('/api/admin/vip/filters', { method: 'PUT', body: { block: '', review: '' } }), ctx({})) },
+  { name: 'POST filters (test)', run: () => h(adminFilters.POST)(req('/api/admin/vip/filters', { body: { text: 'x' } }), ctx({})) },
   { name: 'GET event attendance', run: () => h(adminAttendance.GET)(req('/api/admin/vip/events/x/attendance'), ctx({ id: 'x' })) },
   { name: 'POST event attendance', run: () => h(adminAttendance.POST)(req('/api/admin/vip/events/x/attendance', { body: { userId: 'x', status: 'ATTENDED' } }), ctx({ id: 'x' })) },
   { name: 'POST member badges', run: () => h(adminBadges.POST)(req('/api/admin/vip/members/x/badges', { body: { op: 'revoke', badgeKey: 'x' } }), ctx({ id: 'x' })) },
@@ -298,6 +311,7 @@ describe('members-only gating — every clubhouse API', () => {
         'fitness/workouts/[id]/route.ts', 'fitness/workouts/[id]/sets/[setId]/route.ts', 'fitness/workouts/[id]/sets/route.ts',
         'fitness/workouts/route.ts',
         'invites/route.ts', 'posts/[id]/poll/route.ts',
+        'spaces/route.ts', 'spaces/[slug]/route.ts', 'spaces/moderate/route.ts', 'posts/[id]/history/route.ts',
       ].sort(),
     )
   })

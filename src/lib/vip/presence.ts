@@ -12,12 +12,16 @@ export const PRESENCE_WRITE_EVERY_MS = 5 * 60_000
 export const ACTIVE_NOW_MS = 10 * 60_000
 
 export async function touchPresence(userId: string): Promise<void> {
-  const cutoff = new Date(Date.now() - PRESENCE_WRITE_EVERY_MS)
-  await prisma.$executeRaw`
-    INSERT INTO vip_profiles (id, "userId", "lastActiveAt", "createdAt", "updatedAt")
-    VALUES (${`vp_${crypto.randomUUID()}`}, ${userId}, now(), now(), now())
-    ON CONFLICT ("userId") DO UPDATE SET "lastActiveAt" = now()
-    WHERE vip_profiles."lastActiveAt" IS NULL OR vip_profiles."lastActiveAt" < ${cutoff}`
+  const now = new Date()
+  const cutoff = new Date(now.getTime() - PRESENCE_WRITE_EVERY_MS)
+  // One conditional write (most calls change nothing); a first visit creates the profile row.
+  const r = await prisma.vipProfile.updateMany({
+    where: { userId, OR: [{ lastActiveAt: null }, { lastActiveAt: { lt: cutoff } }] },
+    data: { lastActiveAt: now },
+  })
+  if (r.count === 0 && !(await prisma.vipProfile.findUnique({ where: { userId }, select: { id: true } }))) {
+    await prisma.vipProfile.create({ data: { userId, lastActiveAt: now } }).catch(() => {})
+  }
 }
 
 export type Presence = 'now' | 'today' | 'week' | null
