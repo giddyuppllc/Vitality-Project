@@ -9,7 +9,7 @@ import {
   Settings, Tag, Truck, Link2, LogOut, Building2, Sparkles, Factory,
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
-  Menu, X, Calculator, Store, BadgePercent, HeartPulse,
+  Menu, X, Calculator, Store, BadgePercent, HeartPulse, Server,
 } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
 import { signOut } from 'next-auth/react'
@@ -60,6 +60,7 @@ const MORE: NavItem[] = [
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },
   { href: '/admin/audit', label: 'Audit Log', icon: FileSearch },
+  { href: '/admin/system', label: 'System Health', icon: Server },
   { href: '/admin/cron-status', label: 'Cron Status', icon: Activity },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ]

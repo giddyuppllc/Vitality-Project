@@ -1172,6 +1172,28 @@ model CronRun {
   @@map("cron_runs")
 }
 
+// Server errors the owner can read at /admin/system (no external service).
+// One row per distinct error (fingerprint = source + message + top stack
+// frame); a repeat bumps `count` and `lastSeenAt` instead of adding a row, so
+// the table stays small. Path only — never a query string (tokens live there).
+// Migration: prisma/migrations-manual/017_system_health.sql
+model ServerError {
+  id          String   @id @default(cuid())
+  fingerprint String   @unique
+  source      String // request | cron | background | client-reported …
+  message     String
+  stack       String?
+  path        String?
+  method      String?
+  digest      String?
+  count       Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@index([lastSeenAt])
+  @@map("server_errors")
+}
+
 // ─── Page Views / Analytics ─────────────────────────────────────────────────
 
 model PageView {
