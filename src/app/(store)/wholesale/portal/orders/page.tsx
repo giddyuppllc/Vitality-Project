@@ -7,6 +7,8 @@ import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { WHOLESALE_INVOICE_NOTE, WHOLESALE_RUO_NOTICE, formatCents, getWholesaleAccess } from '@/lib/wholesale'
+import { getSiteConfig } from '@/lib/site-settings'
+import { BankTransferDetails } from '@/components/store/bank-transfer-details'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,6 +57,8 @@ export default async function WholesaleOrdersPage() {
       items: { select: { id: true, name: true, quantity: true, price: true, total: true } },
     },
   })
+  // ACH / wire (admin → Settings) for invoices still to pay; hidden when blank.
+  const { bank } = await getSiteConfig()
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -93,6 +97,9 @@ export default async function WholesaleOrdersPage() {
                   ))}
                 </ul>
                 <p className="text-xs text-white/40">Products total. {WHOLESALE_INVOICE_NOTE}</p>
+                {o.paymentStatus === 'UNPAID' && o.status !== 'CANCELLED' && (
+                  <BankTransferDetails bank={bank} orderNumber={o.orderNumber} />
+                )}
                 {o.trackingNumber && (
                   <p className="text-sm">
                     Tracking:{' '}

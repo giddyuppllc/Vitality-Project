@@ -8,6 +8,7 @@ import { adminAlertEmail, wholesaleOrderAdminAlert, wholesaleOrderReceived } fro
 import { checkRateLimitKey, tooManyRequests } from '@/lib/rate-limit'
 import { generateOrderNumber } from '@/lib/utils'
 import { getZelleIdentity } from '@/lib/zelle'
+import { getSiteConfig } from '@/lib/site-settings'
 import {
   WHOLESALE_INVOICE_NOTE,
   WholesaleLineError,
@@ -129,6 +130,8 @@ export async function POST(req: NextRequest) {
   })
 
   const zelle = data.paymentMethod === 'zelle' ? await getZelleIdentity() : null
+  // ACH / wire details from admin → Settings — wholesale only, and only when filled in.
+  const bank = (await getSiteConfig()).bank
   const items = priced.lines.map((l) => ({ name: l.name, quantity: l.quantity, price: l.price, total: l.total }))
   const shippingAddress = { ...addressData }
 
@@ -150,6 +153,7 @@ export async function POST(req: NextRequest) {
         items,
         shippingAddress,
         zelle,
+        bank,
       }),
   })
 
@@ -224,5 +228,6 @@ export async function POST(req: NextRequest) {
     total: order.total,
     paymentMethod: data.paymentMethod,
     zelle: zelle?.primary ? { primary: zelle.primary, displayName: zelle.displayName ?? null, altHandle: zelle.altHandle ?? null } : null,
+    bank: bank.ach || bank.wire ? bank : null,
   })
 }
