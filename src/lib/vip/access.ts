@@ -156,6 +156,9 @@ export async function requireVipApi(
   if (gate === 'community' && viewer.paused) {
     return { response: vipJson({ error: 'profile_paused' }, { status: 403 }) }
   }
+  // The team's own filter terms (/admin/vip/filters) — re-read at most once a minute.
+  const { syncFilterTerms } = await import('./filters')
+  await syncFilterTerms()
   return { viewer }
 }
 

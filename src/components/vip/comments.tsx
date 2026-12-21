@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Flag, Loader2, Pencil, Reply, ShieldAlert, Trash2 } from 'lucide-react'
+import { Flag, Loader2, Pencil, Quote, Reply, ShieldAlert, Trash2 } from 'lucide-react'
 import type { CommentView } from '@/lib/vip/feed'
 import { renderPostBody } from '@/lib/vip/text'
 import { Avatar, TierBadge, timeAgo } from './ui'
@@ -72,15 +72,18 @@ export function CommentForm({
   onDone,
   autoFocus,
   placeholder = 'Write a comment',
+  initialBody = '',
 }: {
   postId: string
   parentId?: string
+  /** Prefilled text (a quoted comment). */
+  initialBody?: string
   onDone?: () => void
   autoFocus?: boolean
   placeholder?: string
 }) {
   const router = useRouter()
-  const [body, setBody] = useState('')
+  const [body, setBody] = useState(initialBody)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -111,7 +114,7 @@ export function CommentForm({
         <MentionTextarea
           value={body}
           onValueChange={setBody}
-          rows={2}
+          rows={initialBody ? 4 : 2}
           maxLength={2000}
           autoFocus={autoFocus}
           placeholder={placeholder}
@@ -138,6 +141,18 @@ export function CommentForm({
   )
 }
 
+/** A reply that starts with the quoted comment (up to 280 characters, quote lines stripped). */
+function quoteOf(c: CommentView): string {
+  const own = c.body
+    .split(/\r?\n/)
+    .filter((l) => !/^>/.test(l))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const cut = own.length > 280 ? `${own.slice(0, 277)}…` : own
+  return `> ${c.author.displayName}: ${cut}\n\n${c.author.username ? `@${c.author.username} ` : ''}`
+}
+
 function CommentItem({
   c,
   postId,
@@ -153,6 +168,7 @@ function CommentItem({
 }) {
   const router = useRouter()
   const [replying, setReplying] = useState(false)
+  const [quoting, setQuoting] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [editing, setEditing] = useState(false)
   const mine = c.author.id === viewerId
@@ -207,10 +223,36 @@ function CommentItem({
           </div>
           <div className="mt-1 flex items-center gap-1 pl-1 text-xs text-white/45">
             <time dateTime={c.createdAt} className="mr-1">{timeAgo(c.createdAt)}</time>
-            <LikeButton target={{ commentId: c.id }} initialLiked={c.likedByMe} initialCount={c.likeCount} size="sm" />
-            <button type="button" onClick={() => setReplying((r) => !r)} className="vip-focus inline-flex items-center gap-1 rounded-lg px-1.5 py-1 hover:bg-white/[0.05] hover:text-white">
+            <LikeButton
+              target={{ commentId: c.id }}
+              initialLiked={c.likedByMe}
+              initialCount={c.likeCount}
+              initialKind={c.myReaction}
+              initialCounts={c.reactionCounts}
+              size="sm"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setQuoting(false)
+                setReplying((r) => !r || quoting)
+              }}
+              className="vip-focus inline-flex items-center gap-1 rounded-lg px-1.5 py-1 hover:bg-white/[0.05] hover:text-white"
+            >
               <Reply className="h-3.5 w-3.5" aria-hidden="true" /> Reply
             </button>
+            {!c.deleted && c.body && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuoting(true)
+                  setReplying(true)
+                }}
+                className="vip-focus inline-flex items-center gap-1 rounded-lg px-1.5 py-1 hover:bg-white/[0.05] hover:text-white"
+              >
+                <Quote className="h-3.5 w-3.5" aria-hidden="true" /> Quote
+              </button>
+            )}
             {mine ? (
               <>
                 {!c.deleted && (
@@ -238,11 +280,16 @@ function CommentItem({
           {replying && (
             <div className="mt-2">
               <CommentForm
+                key={quoting ? 'q' : 'r'}
                 postId={postId}
                 parentId={c.id}
                 autoFocus
                 placeholder={`Reply to ${c.author.displayName}`}
-                onDone={() => setReplying(false)}
+                initialBody={quoting ? quoteOf(c) : ''}
+                onDone={() => {
+                  setReplying(false)
+                  setQuoting(false)
+                }}
               />
             </div>
           )}

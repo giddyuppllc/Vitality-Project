@@ -14,6 +14,8 @@ const schema = z.object({
   description: z.string().trim().max(500).nullish(),
   sortOrder: z.number().int().min(-1000).max(1000).optional(),
   adminOnly: z.boolean().optional(),
+  // OPEN | PRIVATE (private: posts only for its members and the team)
+  visibility: z.enum(['OPEN', 'PRIVATE']).optional(),
 })
 
 export async function GET() {
@@ -40,6 +42,7 @@ export async function POST(req: NextRequest) {
       description: parsed.data.description || null,
       sortOrder: parsed.data.sortOrder ?? 0,
       adminOnly: !!parsed.data.adminOnly,
+      visibility: parsed.data.visibility === 'PRIVATE' ? 'PRIVATE' : null,
     },
   })
   invalidateSpaces()

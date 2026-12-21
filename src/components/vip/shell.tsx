@@ -123,14 +123,14 @@ export function VipShell({
             <span className="hidden sm:inline"><Wordmark /></span>
           </Link>
           {!viewer.suspended && (
-            <form action="/feed" method="get" role="search" className="ml-6 hidden flex-1 md:block">
+            <form action="/search" method="get" role="search" className="ml-6 hidden flex-1 md:block">
               <label className="relative block max-w-md">
                 <span className="sr-only">Search the community</span>
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" aria-hidden="true" />
                 <input
                   name="q"
                   type="search"
-                  placeholder="Search posts"
+                  placeholder="Search members, #topics, posts"
                   className="vip-focus h-10 w-full rounded-xl border border-white/10 bg-white/[0.05] pl-9 pr-3 text-sm text-white placeholder:text-white/50"
                 />
               </label>
@@ -179,7 +179,7 @@ export function VipShell({
 
           {!viewer.suspended && spaces.length > 0 && (
             <div className="mt-6">
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Spaces</p>
+              <Link href="/spaces" className="vip-focus block rounded px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60 hover:text-white">Spaces</Link>
               <nav className="mt-1.5 space-y-0.5" aria-label="Spaces">
                 {spaces.map((s) => (
                   <Link

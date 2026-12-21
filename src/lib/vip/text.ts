@@ -92,7 +92,28 @@ function formatPlain(raw: string, hashtags: boolean): string {
  * after linkifying would inject markup inside an href like https://x/@name.)
  */
 export function renderPostBody(body: string, opts: { hashtags?: boolean } = {}): string {
-  const text = body.trim()
+  // "> " lines (a quoted comment) become a block quote; everything else as before.
+  const blocks: Array<{ quote: boolean; text: string }> = []
+  for (const line of body.trim().split(/\r?\n/)) {
+    const quote = /^>\s?/.test(line)
+    const text = quote ? line.replace(/^>\s?/, '') : line
+    const last = blocks[blocks.length - 1]
+    if (last && last.quote === quote) last.text += `\n${text}`
+    else blocks.push({ quote, text })
+  }
+  return blocks
+    .map((b) => {
+      if (!b.quote) return renderSpan(b.text.replace(/^\n+|\n+$/g, ''), opts)
+      return `<blockquote class="vip-quote my-1.5 border-l-2 border-brand-400/50 pl-3 text-white/65">${renderSpan(b.text.trim(), opts)}</blockquote>`
+    })
+    .filter(Boolean)
+    .join('')
+}
+
+/** One run of plain text → safe HTML (links, @mentions, #tags, line breaks). */
+function renderSpan(body: string, opts: { hashtags?: boolean }): string {
+  const text = body
+  if (!text) return ''
   const tags = opts.hashtags ?? false
   let out = ''
   let last = 0

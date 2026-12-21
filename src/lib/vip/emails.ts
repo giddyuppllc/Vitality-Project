@@ -43,7 +43,7 @@ const button = (label: string, href: string) => `<table role="presentation" cell
 </td></tr></table>`
 const panel = (inner: string) => `<div style="background:#0b1322;border:1px solid ${C.line};border-radius:14px;padding:16px 18px;margin:16px 0;">${inner}</div>`
 
-function layout(inner: string, opts: { preheader: string; userId: string; kind: EmailKind | null }): string {
+function layout(inner: string, opts: { preheader: string; userId: string; kind: EmailKind | null; footerHtml?: string }): string {
   const prefs = prefLink(opts.userId, 'all')
   const one = opts.kind && opts.kind !== 'all'
     ? ` · <a href="${prefLink(opts.userId, opts.kind)}" style="color:${C.accentSoft};text-decoration:underline;">Turn off this kind of email</a>`
@@ -73,8 +73,8 @@ function layout(inner: string, opts: { preheader: string; userId: string; kind: 
 </td></tr>
 <tr><td style="padding:30px 32px 26px;">${inner}</td></tr>
 <tr><td style="padding:20px 32px 24px;border-top:1px solid ${C.line};background-color:#0b1120;">
-  <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:${C.faint};">You're receiving this as a member of The Vitality Project Clubhouse. Replies reach the Vitality team.</p>
-  <p style="margin:0;font-size:12px;line-height:1.6;color:${C.faint};"><a href="${prefs}" style="color:${C.accentSoft};text-decoration:underline;">Email preferences</a>${one} · <a href="${vipBaseUrl()}/privacy" style="color:${C.accentSoft};text-decoration:underline;">Privacy</a></p>
+  ${opts.footerHtml ?? `<p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:${C.faint};">You're receiving this as a member of The Vitality Project Clubhouse. Replies reach the Vitality team.</p>
+  <p style="margin:0;font-size:12px;line-height:1.6;color:${C.faint};"><a href="${prefs}" style="color:${C.accentSoft};text-decoration:underline;">Email preferences</a>${one} · <a href="${vipBaseUrl()}/privacy" style="color:${C.accentSoft};text-decoration:underline;">Privacy</a></p>`}
 </td></tr>
 </table>
 <p style="margin:16px 0 0;font-size:11px;color:#475569;">© ${new Date().getUTCFullYear()} The Vitality Project</p>

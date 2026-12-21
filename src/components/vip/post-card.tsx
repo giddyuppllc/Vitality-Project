@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import {
-  Ban, Bookmark, Flag, Heart, ImagePlus, Loader2, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Send, ShieldAlert, Trash2, VolumeX,
+  Ban, Bookmark, CalendarClock, Check, Flag, ImagePlus, Link2, Loader2, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Send, ShieldAlert, Trash2, VolumeX,
 } from 'lucide-react'
 import type { PostView } from '@/lib/vip/feed'
 import { renderPostBody } from '@/lib/vip/text'
@@ -17,77 +17,35 @@ import { MentionTextarea } from './mention-textarea'
 import { ImageTray, MAX_POST_IMAGES } from './composer'
 import { uploadVipImage } from './upload'
 import { moderatorRemove } from './safety'
+import { ReactionButton } from './reactions'
+import { PollCard } from './poll'
+import { EditedMarker } from './edit-history'
+import type { ReactionCounts, ReactionKind } from '@/lib/vip/reaction-kinds'
 
+/** Kept for older imports: the reaction control (a tap likes). */
 export function LikeButton({
   target,
   initialLiked,
   initialCount,
+  initialKind,
+  initialCounts,
   size = 'md',
 }: {
   target: { postId: string } | { commentId: string }
   initialLiked: boolean
   initialCount: number
+  initialKind?: ReactionKind | null
+  initialCounts?: ReactionCounts
   size?: 'sm' | 'md'
 }) {
-  const [liked, setLiked] = useState(initialLiked)
-  const [count, setCount] = useState(initialCount)
-  const [busy, setBusy] = useState(false)
-  // Bumped on every like (not unlike): re-keys the heart + burst so the pop replays.
-  const [pops, setPops] = useState(0)
-
-  async function toggle() {
-    if (busy) return
-    setBusy(true)
-    // optimistic
-    if (!liked) setPops((n) => n + 1)
-    setLiked(!liked)
-    setCount((c) => c + (liked ? -1 : 1))
-    try {
-      const res = await fetch('/api/vip/reactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(target),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setLiked(data.liked)
-        setCount(data.count)
-      } else {
-        setLiked(liked)
-        setCount(initialCount)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={liked}
-      className={cn(
-        'vip-focus group/like inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors',
-        size === 'sm' ? 'px-1.5 py-1 text-xs' : 'px-2.5 py-1.5 text-sm',
-        liked ? 'text-rose-300 hover:bg-rose-400/[0.08]' : 'text-white/55 hover:bg-white/[0.05] hover:text-white',
-      )}
-    >
-      <span className="relative inline-grid place-items-center">
-        <Heart
-          key={pops}
-          className={cn(
-            size === 'sm' ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]',
-            'transition-transform duration-300 group-hover/like:scale-110 motion-reduce:transition-none',
-            liked && 'fill-current drop-shadow-[0_0_6px_rgba(251,113,133,0.6)]',
-            liked && pops > 0 && 'vip-heart-pop',
-          )}
-          aria-hidden="true"
-        />
-        {liked && pops > 0 && <span key={`b${pops}`} className="vip-burst" aria-hidden="true" />}
-      </span>
-      <span className="sr-only">Like, </span>
-      <span key={count} className={pops > 0 ? 'vip-swap tabular-nums' : 'tabular-nums'}>{count}</span>
-    </button>
+    <ReactionButton
+      target={target}
+      initialKind={initialKind !== undefined ? initialKind : initialLiked ? 'LIKE' : null}
+      initialCount={initialCount}
+      initialCounts={initialCounts}
+      size={size}
+    />
   )
 }
 
@@ -121,6 +79,36 @@ export function BookmarkButton({ postId, initial }: { postId: string; initial: b
     >
       <Bookmark className={cn('h-[18px] w-[18px]', saved && 'fill-current')} aria-hidden="true" />
       <span className="hidden sm:inline">{saved ? 'Saved' : 'Save'}</span>
+    </button>
+  )
+}
+
+/** Copy the post's members-only link (it opens for signed-in members only). */
+function CopyPostLink({ postId }: { postId: string }) {
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    const url = `${window.location.origin}/posts/${postId}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      window.prompt('Copy this link', url)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? 'Link copied' : 'Copy link to post'}
+      title="Copy link (members only)"
+      className={cn(
+        'vip-focus inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium',
+        copied ? 'text-emerald-300' : 'text-white/55 hover:bg-white/[0.05] hover:text-white',
+      )}
+    >
+      {copied ? <Check key="c" className="vip-swap h-[18px] w-[18px]" aria-hidden="true" /> : <Link2 className="h-[18px] w-[18px]" aria-hidden="true" />}
+      <span role="status" className="sr-only">{copied ? 'Link copied' : ''}</span>
     </button>
   )
 }
@@ -241,10 +229,13 @@ export function PostCard({
   viewerId,
   linkToThread = true,
   canModerate = false,
+  canHideInSpace = false,
 }: {
   post: PostView
   viewerId: string
   linkToThread?: boolean
+  /** A space moderator in their own space: hide the post from the space. */
+  canHideInSpace?: boolean
   /** Team account: offers "Remove (team)" on other members' posts. */
   canModerate?: boolean
 }) {
@@ -288,6 +279,17 @@ export function PostCard({
     }
   }
 
+  async function spaceHide() {
+    setMenu(false)
+    if (!confirm('Hide this post from the space? The team can see and restore it.')) return
+    const res = await fetch('/api/vip/spaces/moderate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId: post.id, action: 'hide' }),
+    })
+    if (res.ok) setDeleted(true)
+  }
+
   async function teamRemove() {
     setMenu(false)
     if (await moderatorRemove({ postId: post.id })) {
@@ -305,8 +307,14 @@ export function PostCard({
       className={cn('vip-surface p-4 sm:p-5', post.isAnnouncement && 'border-brand-400/35 bg-brand-950/40')}
       aria-labelledby={`post-${post.id}-author`}
     >
-      {(post.pinned || post.isAnnouncement) && (
+      {(post.pinned || post.isAnnouncement || post.scheduled) && (
         <div className="mb-3 flex flex-wrap gap-2 text-[11px] font-semibold uppercase tracking-wider text-brand-200">
+          {post.scheduled && (
+            <span className="inline-flex items-center gap-1 text-amber-200">
+              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" /> Scheduled · only the team sees it until{' '}
+              {new Date(post.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+            </span>
+          )}
           {post.pinned && (
             <span className="inline-flex items-center gap-1"><Pin className="h-3.5 w-3.5" aria-hidden="true" /> Pinned</span>
           )}
@@ -339,7 +347,7 @@ export function PostCard({
             {post.editedAt && (
               <>
                 {' · '}
-                <span title={`Edited ${new Date(post.editedAt).toLocaleString('en-US')}`}>edited</span>
+                <EditedMarker postId={post.id} editedAt={post.editedAt} />
               </>
             )}
           </p>
@@ -396,6 +404,11 @@ export function PostCard({
                       </button>
                     </>
                   )}
+                  {canHideInSpace && !post.author.isAdmin && (
+                    <button type="button" role="menuitem" onClick={spaceHide} className={cn(itemCls, 'text-amber-200')}>
+                      <ShieldAlert className="h-4 w-4" aria-hidden="true" /> Hide (moderator)
+                    </button>
+                  )}
                   {canModerate && (
                     <button type="button" role="menuitem" onClick={teamRemove} className={cn(itemCls, 'text-amber-200')}>
                       <ShieldAlert className="h-4 w-4" aria-hidden="true" /> Remove (team)
@@ -425,13 +438,34 @@ export function PostCard({
             className="vip-body mt-3 text-[15px] text-white/90"
             dangerouslySetInnerHTML={{ __html: renderPostBody(post.body, { hashtags: true }) }}
           />
+          {post.poll && <PollCard postId={post.id} initial={post.poll} />}
+          {post.linkPreview && !post.images.length && (
+            <a
+              href={post.linkPreview.url}
+              target="_blank"
+              rel="nofollow noopener noreferrer ugc"
+              className="vip-focus group mt-3 block rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5 transition-colors hover:border-brand-400/30 hover:bg-white/[0.05]"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-white/45">
+                <Link2 className="h-3 w-3" aria-hidden="true" /> {post.linkPreview.siteName || post.linkPreview.host}
+              </span>
+              <span className="mt-1 block font-semibold text-white/90 group-hover:text-white">{post.linkPreview.title}</span>
+              {post.linkPreview.description && <span className="mt-0.5 line-clamp-2 block text-sm text-white/60">{post.linkPreview.description}</span>}
+            </a>
+          )}
           <PostImages images={post.images} />
           {post.videoUrl && <PostVideo url={post.videoUrl} />}
         </>
       )}
 
       <footer className="mt-3 flex items-center gap-1 border-t border-white/[0.06] pt-2">
-        <LikeButton target={{ postId: post.id }} initialLiked={post.likedByMe} initialCount={post.likeCount} />
+        <LikeButton
+          target={{ postId: post.id }}
+          initialLiked={post.likedByMe}
+          initialCount={post.likeCount}
+          initialKind={post.myReaction}
+          initialCounts={post.reactionCounts}
+        />
         {linkToThread ? (
           <Link
             href={`/posts/${post.id}`}
@@ -448,6 +482,7 @@ export function PostCard({
           </span>
         )}
         <div className="ml-auto flex items-center gap-0.5">
+          <CopyPostLink postId={post.id} />
           <button
             type="button"
             onClick={() => setSharing(true)}

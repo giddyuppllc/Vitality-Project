@@ -24,7 +24,7 @@ The Clubhouse is an **education and research community**. The products are resea
 
 **Erased:**
 - posts, with their comments, likes and saves
-- the member's likes, saves, follows (both ways), mutes and interests
+- the member's reactions, poll votes, saves, follows (both ways), mutes and interests
 - notifications they received or caused
 - messages they sent (they also leave every conversation)
 - uploaded community photos that nothing else references
@@ -217,6 +217,29 @@ Every action goes through `applyModeration()` in `lib/vip/moderation.ts`, and ev
 3. **The member gets a notice** in the app and by email, with the team's message and, for removals, the removed text.
 4. **The member can appeal once within 30 days** from `/notices`. The appeal shows up at the top of the queue.
 5. **The team accepts and reverses it, or upholds it**, with a reply. The member is told, and a reversal undoes the decision.
+
+## Added in the community pass (docs/VIP_GAP_AUDIT.md)
+
+- **Reactions**: like, celebrate, strong, insightful, support; one per member per item. A tap still likes. `likeCount` is the total of all reactions, and the like notification fires on a member's first reaction only.
+- **Polls**: 2–6 options, optional closing time, one vote per member (move it or take it back). Results show after voting, once closed, and always to the author and the team. Options go through the content filter. Votes are erased with community data.
+- **Spaces as groups**: join and leave. **Private spaces** show their posts only to ACTIVE members and the team, everywhere: feeds, threads, saved, shares, comments, reactions, polls and reports. Joining a private space is a request. The team appoints **moderators**, who approve or decline requests, remove members, and hide posts in their space (logged like any moderation).
+- **Presence**: "Active now / today / this week" from `lastActiveAt`. Writes are throttled to once every 5 minutes. Members can switch it off, and then they don't see others' activity either.
+- **Mutuals**: "Followed by …" on profiles. Blocked members are never listed.
+- **Directory filters**: filter by level, "active this week" or "new this month". Sort by newest, recently active or name.
+- **Edit history**: every earlier version of a post is kept and viewable from "edited", by anyone who can see the post.
+- **Drafts**: kept on the device.
+- **Quote**: on comments.
+- **Copy link**: on posts.
+- **Search**: `/search` covers members, topics and posts.
+- **Top this week**: a sort option on the feed.
+- **Scheduled team posts**: hidden from members until the time. Mentions notify when the post goes live (vip-lifecycle cron).
+- **Link previews**: title, description and site only, never images. They are fetched server-side behind SSRF guards and filtered for content.
+- **Typing indicator**: in messages, over the existing polling. Blocked members are never shown.
+- **Team word lists**: on `/admin/vip/filters`. They add to the built-in rules and never remove them. Matches are reported in the queue as category `CUSTOM`.
+- **Limits added**:
+  - poll votes: 60 per minute
+  - typing pings: 30 per minute
+  - email invites: 10 per hour, plus 10 per day per member and 1 per address per 30 days
 
 ## Data (additive, `prisma/migrations-manual/007_vip_social.sql`)
 

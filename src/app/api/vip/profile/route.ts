@@ -28,6 +28,7 @@ export async function GET() {
         profileVisibility: true,
         dmPolicy: true,
         notifyOff: true,
+        hideActivity: true,
       },
     }),
     prisma.vipInterest.findMany({ where: { userId: gate.viewer.userId }, orderBy: { tag: 'asc' }, select: { tag: true } }),
@@ -43,6 +44,7 @@ export async function GET() {
       profileVisibility: readVisibility(profile?.profileVisibility),
       dmPolicy: readDmPolicy(profile?.dmPolicy),
       notifyOff: profile?.notifyOff ?? [],
+      hideActivity: profile?.hideActivity ?? false,
     },
   })
 }
@@ -58,6 +60,8 @@ const schema = z.object({
   dmPolicy: z.enum(DM_POLICIES as [string, ...string[]]).optional(),
   /** Social notification types switched off in the app (Settings). */
   notifyOff: z.array(z.enum(SOCIAL_NOTIFY_TYPES)).max(SOCIAL_NOTIFY_TYPES.length).optional(),
+  /** Hide "Active now / today" from other members (lib/vip/presence.ts). */
+  hideActivity: z.boolean().optional(),
 })
 
 /** PATCH /api/vip/profile — edit profile, interests and privacy settings. */
@@ -73,7 +77,7 @@ export async function PATCH(req: NextRequest) {
     const many = parsed.error.issues.some((i) => i.path[0] === 'interests')
     return vipJson({ error: many ? `Add up to ${MAX_INTERESTS} interests.` : 'Invalid profile' }, { status: 400 })
   }
-  const { displayName, bio, avatarUrl, coverUrl, location, interests, profileVisibility, dmPolicy, notifyOff } = parsed.data
+  const { displayName, bio, avatarUrl, coverUrl, location, interests, profileVisibility, dmPolicy, notifyOff, hideActivity } = parsed.data
   // A profile is not an ad: the same marketplace / use-instructions / outside-chat filter as posts.
   const compliance = viewer.isAdmin ? { action: 'allow' as const } : complianceCheck(displayName, bio, location, interests?.join(' '))
   if (compliance.action === 'block') return vipJson({ error: compliance.message, code: 'compliance' }, { status: 422 })
@@ -101,6 +105,7 @@ export async function PATCH(req: NextRequest) {
     ...(profileVisibility !== undefined ? { profileVisibility } : {}),
     ...(dmPolicy !== undefined ? { dmPolicy } : {}),
     ...(notifyOff !== undefined ? { notifyOff: [...new Set(notifyOff)] } : {}),
+    ...(hideActivity !== undefined ? { hideActivity } : {}),
   }
   await prisma.$transaction(async (tx) => {
     await tx.vipProfile.upsert({

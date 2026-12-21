@@ -20,7 +20,8 @@
  *   allow
  */
 
-export type ComplianceCategory = 'SELLING' | 'USE_ADVICE' | 'OFF_PLATFORM' | 'MEDICAL_CLAIM'
+// CUSTOM = a term from the team's own list (/admin/vip/filters, lib/vip/filters.ts).
+export type ComplianceCategory = 'SELLING' | 'USE_ADVICE' | 'OFF_PLATFORM' | 'MEDICAL_CLAIM' | 'CUSTOM'
 
 export interface ComplianceResult {
   action: 'allow' | 'block' | 'review'
@@ -31,7 +32,8 @@ export interface ComplianceResult {
   matched?: string
 }
 
-export const COMPLIANCE_NOTICE: Record<'SELLING' | 'USE_ADVICE' | 'OFF_PLATFORM', string> = {
+export const COMPLIANCE_NOTICE: Record<'SELLING' | 'USE_ADVICE' | 'OFF_PLATFORM' | 'CUSTOM', string> = {
+  CUSTOM: 'That includes a word or phrase the team has asked members not to use here. Please edit and try again.',
   SELLING:
     'The Clubhouse isn’t a marketplace. Buying, selling, prices, payment handles and discount codes aren’t allowed here. Please edit and try again.',
   USE_ADVICE:
@@ -89,16 +91,39 @@ export function scanContent(...parts: Array<string | null | undefined>): Complia
   if (!raw.trim()) return { action: 'allow' }
   const variants = [raw.toLowerCase(), normaliseForScan(raw)]
   let review: ComplianceResult | null = null
-  for (const rule of RULES) {
+  for (const rule of [...RULES, ...customRules]) {
     for (const v of variants) {
       const m = rule.re.exec(v)
       if (!m) continue
       if (rule.action === 'block') {
-        const category = rule.category as 'SELLING' | 'USE_ADVICE' | 'OFF_PLATFORM'
+        const category = rule.category as 'SELLING' | 'USE_ADVICE' | 'OFF_PLATFORM' | 'CUSTOM'
         return { action: 'block', category, message: COMPLIANCE_NOTICE[category], matched: m[0].slice(0, 80) }
       }
       review ??= { action: 'review', category: rule.category, matched: m[0].slice(0, 80) }
     }
   }
   return review ?? { action: 'allow' }
+}
+
+// ─── The team's own terms ───────────────────────────────────────────────────
+// Extra block / review terms the owner keeps on /admin/vip/filters (stored in
+// site_settings, loaded by lib/vip/filters.ts). Plain words or phrases,
+// matched case-insensitively as whole words on the same normalised text.
+
+let customRules: Rule[] = []
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+export function customTermRegex(term: string): RegExp {
+  const t = term.trim().toLowerCase().replace(/\s+/g, ' ')
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(t).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'u')
+}
+
+export function setCustomTerms(terms: { block: string[]; review: string[] }): void {
+  customRules = [
+    ...terms.block.filter(Boolean).map((t) => ({ re: customTermRegex(t), category: 'CUSTOM' as const, action: 'block' as const })),
+    ...terms.review.filter(Boolean).map((t) => ({ re: customTermRegex(t), category: 'CUSTOM' as const, action: 'review' as const })),
+  ]
 }

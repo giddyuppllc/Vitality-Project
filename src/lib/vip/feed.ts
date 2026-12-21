@@ -3,6 +3,10 @@ import { prisma } from '@/lib/prisma'
 import type { VipViewer } from './access'
 import { blockedIdSet } from './blocks'
 import { cached, invalidateTags } from '@/lib/data-cache'
+import { commentReactionCounts, isReactionKind, postReactionCounts, type ReactionCounts, type ReactionKind } from './reactions'
+import { pollViews, type PollView } from './polls'
+import { hiddenSpaceIds, visiblePostWhere } from './spaces'
+import { previewsFor, type LinkPreview } from './link-preview'
 
 /**
  * Read models for the community, shared by the server pages and the JSON
@@ -75,13 +79,21 @@ export interface PostView {
   commentCount: number
   likedByMe: boolean
   bookmarkedByMe: boolean
+  /** The viewer's reaction (lib/vip/reactions.ts); likeCount is the total of all reactions. */
+  myReaction: ReactionKind | null
+  reactionCounts: ReactionCounts
+  poll: PollView | null
+  /** A team post scheduled for later (only the team sees it until createdAt). */
+  scheduled: boolean
+  /** Cached preview of the first ordinary link (lib/vip/link-preview.ts). */
+  linkPreview: LinkPreview | null
 }
 
 const postInclude = (viewerId: string) =>
   ({
     author: { select: authorSelect },
     space: { select: { slug: true, name: true } },
-    reactions: { where: { userId: viewerId, kind: 'LIKE' }, select: { id: true } },
+    reactions: { where: { userId: viewerId }, select: { id: true, kind: true }, take: 1 },
     images: { orderBy: { sortOrder: 'asc' }, select: { url: true } },
     bookmarks: { where: { userId: viewerId }, select: { id: true } },
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null, deletedAt: null } } } },
@@ -108,8 +120,37 @@ function toPost(p: PostRow): PostView {
     commentCount: p._count.comments,
     likedByMe: p.reactions.length > 0,
     bookmarkedByMe: p.bookmarks.length > 0,
+    myReaction: p.reactions[0] && isReactionKind(p.reactions[0].kind) ? p.reactions[0].kind : null,
+    reactionCounts: {},
+    poll: null,
+    scheduled: p.createdAt.getTime() > Date.now(),
+    linkPreview: null,
   }
 }
+
+/**
+ * Per-kind reaction counts and polls for a page of posts: a fixed number of
+ * grouped queries for the whole page, never one per post.
+ */
+async function decorate(rows: PostRow[], viewer: Pick<VipViewer, 'userId' | 'isAdmin'>): Promise<PostView[]> {
+  const views = rows.map(toPost)
+  if (!views.length) return views
+  const [counts, polls, previews] = await Promise.all([
+    postReactionCounts(views.map((v) => v.id)),
+    pollViews(rows.map((r) => ({ id: r.id, authorId: r.authorId })), viewer),
+    previewsFor(views.filter((v) => !v.videoUrl).map((v) => ({ id: v.id, body: v.body }))),
+  ])
+  for (const v of views) {
+    v.reactionCounts = counts.get(v.id) ?? {}
+    v.poll = polls.get(v.id) ?? null
+    v.linkPreview = previews.get(v.id) ?? null
+  }
+  return views
+}
+
+export type FeedSort = 'new' | 'top'
+/** "Top" ranks the last 7 days by reactions, then comments. */
+export const TOP_WINDOW_DAYS = 7
 
 export async function listFeed(args: {
   viewer: VipViewer
@@ -122,18 +163,25 @@ export async function listFeed(args: {
   tag?: string | null
   /** Only this member's posts (profile grid). */
   authorId?: string | null
+  /** new (default) or top (most reactions in the last 7 days; offset cursor "o:<n>"). */
+  sort?: FeedSort | null
 }): Promise<{ pinned: PostView[]; posts: PostView[]; nextCursor: string | null }> {
   const q = args.q?.trim().slice(0, 100) || null
   const where: Prisma.VipPostWhereInput = { hiddenAt: null, author: activeAuthor }
+  // Scheduled team posts (createdAt in the future) stay with the team until then.
+  if (!args.viewer.isAdmin) where.createdAt = { lte: new Date() }
   if (args.space) where.space = { slug: args.space, archived: false }
   if (q) where.body = { contains: q, mode: 'insensitive' }
   if (args.tag) where.hashtags = { some: { tag: args.tag } }
 
-  const [blocked, muted] = await Promise.all([
+  const [blocked, muted, hiddenSpaces] = await Promise.all([
     blockedIdSet(args.viewer.userId),
     // A member's own profile grid still shows them; everywhere else a mute hides them.
     args.authorId ? Promise.resolve(new Set<string>()) : mutedIdSet(args.viewer.userId),
+    hiddenSpaceIds(args.viewer),
   ])
+  // Private spaces the viewer is not in never reach them (lib/vip/spaces.ts).
+  if (hiddenSpaces.length) where.AND = [visiblePostWhere(hiddenSpaces)]
   const hidden = new Set([...blocked, ...muted])
   const authorFilter: Prisma.StringFilter = {}
   if (hidden.size) authorFilter.notIn = [...hidden]
@@ -147,8 +195,22 @@ export async function listFeed(args: {
   if (args.authorId) authorFilter.equals = args.authorId
   if (Object.keys(authorFilter).length) where.authorId = authorFilter
 
-  const special = !!(q || args.following || args.tag || args.authorId)
   const include = postInclude(args.viewer.userId)
+  if (args.sort === 'top') {
+    const offset = Math.min(Math.max(Number.parseInt((args.cursor ?? '').replace(/^o:/, ''), 10) || 0, 0), 1000)
+    const rows = await prisma.vipPost.findMany({
+      where: { ...where, createdAt: { gte: new Date(Date.now() - TOP_WINDOW_DAYS * 86400e3), lte: new Date() } },
+      include,
+      orderBy: [{ reactions: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }],
+      skip: offset,
+      take: FEED_PAGE_SIZE + 1,
+    })
+    const hasMore = rows.length > FEED_PAGE_SIZE
+    const page = rows.slice(0, FEED_PAGE_SIZE)
+    return { pinned: [], posts: await decorate(page, args.viewer), nextCursor: hasMore ? `o:${offset + FEED_PAGE_SIZE}` : null }
+  }
+
+  const special = !!(q || args.following || args.tag || args.authorId)
   const pinned =
     !args.cursor && !special
       ? await prisma.vipPost.findMany({
@@ -168,9 +230,10 @@ export async function listFeed(args: {
   })
   const hasMore = rows.length > FEED_PAGE_SIZE
   const page = rows.slice(0, FEED_PAGE_SIZE)
+  const [pinnedViews, postViews] = await Promise.all([decorate(pinned, args.viewer), decorate(page, args.viewer)])
   return {
-    pinned: pinned.map(toPost),
-    posts: page.map(toPost),
+    pinned: pinnedViews,
+    posts: postViews,
     nextCursor: hasMore ? page[page.length - 1].id : null,
   }
 }
@@ -180,11 +243,11 @@ export async function listBookmarks(args: {
   viewer: VipViewer
   cursor?: string | null
 }): Promise<{ posts: PostView[]; nextCursor: string | null }> {
-  const hidden = await blockedIdSet(args.viewer.userId)
+  const [hidden, hiddenSpaces] = await Promise.all([blockedIdSet(args.viewer.userId), hiddenSpaceIds(args.viewer)])
   const rows = await prisma.vipBookmark.findMany({
     where: {
       userId: args.viewer.userId,
-      post: { hiddenAt: null, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}) },
+      post: { hiddenAt: null, createdAt: { lte: new Date() }, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}), ...visiblePostWhere(hiddenSpaces) },
     },
     include: { post: { include: postInclude(args.viewer.userId) } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -193,15 +256,17 @@ export async function listBookmarks(args: {
   })
   const hasMore = rows.length > FEED_PAGE_SIZE
   const page = rows.slice(0, FEED_PAGE_SIZE)
-  return { posts: page.map((b) => toPost(b.post)), nextCursor: hasMore ? page[page.length - 1].id : null }
+  return { posts: await decorate(page.map((b) => b.post), args.viewer), nextCursor: hasMore ? page[page.length - 1].id : null }
 }
 
 /** One post as a card, or null when the viewer may not see it (hidden or blocked). */
 export async function getPostView(viewer: VipViewer, postId: string): Promise<PostView | null> {
   const p = await prisma.vipPost.findFirst({ where: { id: postId, author: activeAuthor }, include: postInclude(viewer.userId) })
   if (!p || p.hiddenAt) return null
+  if (!viewer.isAdmin && p.createdAt > new Date()) return null
   if ((await blockedIdSet(viewer.userId)).has(p.authorId)) return null
-  return toPost(p)
+  if (p.spaceId && (await hiddenSpaceIds(viewer)).includes(p.spaceId)) return null
+  return (await decorate([p], viewer))[0]
 }
 
 export interface CommentView {
@@ -216,6 +281,8 @@ export interface CommentView {
   author: AuthorView
   likeCount: number
   likedByMe: boolean
+  myReaction: ReactionKind | null
+  reactionCounts: ReactionCounts
   replies: CommentView[]
 }
 
@@ -227,8 +294,10 @@ export async function getThread(
   const post = await prisma.vipPost.findFirst({ where: { id: postId, ...(viewer.isAdmin ? {} : { author: activeAuthor }) }, include })
   if (!post) return null
   if (post.hiddenAt && !viewer.isAdmin) return null
+  if (!viewer.isAdmin && post.createdAt > new Date()) return null
   const hidden = await blockedIdSet(viewer.userId)
   if (hidden.has(post.authorId)) return null
+  if (post.spaceId && (await hiddenSpaceIds(viewer)).includes(post.spaceId)) return null
 
   const rows = await prisma.vipComment.findMany({
     where: {
@@ -238,12 +307,13 @@ export async function getThread(
     },
     include: {
       author: { select: authorSelect },
-      reactions: { where: { userId: viewer.userId, kind: 'LIKE' }, select: { id: true } },
+      reactions: { where: { userId: viewer.userId }, select: { id: true, kind: true }, take: 1 },
       _count: { select: { reactions: true } },
     },
     orderBy: { createdAt: 'asc' },
     take: 500,
   })
+  const counts = await commentReactionCounts(rows.map((c) => c.id))
   const views = new Map<string, CommentView>()
   for (const c of rows) {
     views.set(c.id, {
@@ -257,6 +327,8 @@ export async function getThread(
       author: toAuthor(c.author),
       likeCount: c._count.reactions,
       likedByMe: c.reactions.length > 0,
+      myReaction: c.reactions[0] && isReactionKind(c.reactions[0].kind) ? c.reactions[0].kind : null,
+      reactionCounts: counts.get(c.id) ?? {},
       replies: [],
     })
   }
@@ -267,7 +339,7 @@ export async function getThread(
     else if (!v.parentId) top.push(v)
   }
   // A deleted comment whose replies are all gone has nothing left to hold up.
-  return { post: toPost(post), comments: top.filter((c) => !c.deleted || c.replies.length > 0 || viewer.isAdmin) }
+  return { post: (await decorate([post], viewer))[0], comments: top.filter((c) => !c.deleted || c.replies.length > 0 || viewer.isAdmin) }
 }
 
 /**

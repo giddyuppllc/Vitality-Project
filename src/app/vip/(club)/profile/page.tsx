@@ -30,6 +30,7 @@ export default async function MyProfilePage() {
         emailDigest: true,
         emailEvents: true,
         emailRewards: true,
+        hideActivity: true,
       },
     }),
     prisma.vipInterest.findMany({ where: { userId: viewer.userId }, orderBy: { tag: 'asc' }, select: { tag: true } }),
@@ -56,6 +57,7 @@ export default async function MyProfilePage() {
           interests: interests.map((i) => i.tag),
           profileVisibility: readVisibility(profile?.profileVisibility),
           dmPolicy: readDmPolicy(profile?.dmPolicy),
+          hideActivity: profile?.hideActivity ?? false,
         }}
         fallbackName={viewer.name || viewer.username || 'Member'}
         disabled={viewer.suspended}

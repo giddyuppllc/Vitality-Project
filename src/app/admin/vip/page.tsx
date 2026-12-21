@@ -97,7 +97,7 @@ export default async function AdminVipModerationPage() {
   const emails = new Map(
     (await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } })).map((u) => [u.id, u.email]),
   )
-  const catLabel = (c: string | null) => (c ? REPORT_CATEGORY_LABELS[c as ReportCategory] ?? c : null)
+  const catLabel = (c: string | null) => (c ? (c === 'CUSTOM' ? 'Team word list' : REPORT_CATEGORY_LABELS[c as ReportCategory] ?? c) : null)
 
   return (
     <div className="space-y-8">

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
@@ -42,6 +43,12 @@ export default async function AdminVipEventsPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
+                      <Link
+                        href={`/admin/vip/events/${e.id}`}
+                        className="inline-flex items-center rounded-lg bg-brand-500/20 px-2.5 py-1 text-xs font-medium text-brand-200 hover:bg-brand-500/30"
+                      >
+                        Roster
+                      </Link>
                       <AdminActionButton
                         endpoint={E}
                         label={e.cancelledAt ? 'Un-cancel' : 'Cancel'}

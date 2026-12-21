@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { PostView } from '@/lib/vip/feed'
 import { PostCard } from './post-card'
@@ -16,21 +16,40 @@ export function FeedList({
   viewerId,
   endpoint = '/api/vip/posts',
   canModerate = false,
+  canHideInSpace = false,
 }: {
   initial: PostView[]
   initialCursor: string | null
-  query: { space?: string; q?: string; tab?: string; tag?: string }
+  query: { space?: string; q?: string; tab?: string; tag?: string; sort?: string }
   viewerId: string
   endpoint?: string
   canModerate?: boolean
+  /** A space moderator viewing their space: "Hide (moderator)" on posts. */
+  canHideInSpace?: boolean
 }) {
   const [posts, setPosts] = useState(initial)
   const [cursor, setCursor] = useState(initialCursor)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const loading = useRef(false)
+
+  // Infinite scroll: the next page loads as the end of the list comes into
+  // view. The button stays for keyboards, reduced motion and failed loads.
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !cursor || failed || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void more()
+    }, { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arm when the cursor moves
+  }, [cursor, failed])
 
   async function more() {
-    if (!cursor) return
+    if (!cursor || loading.current) return
+    loading.current = true
     setBusy(true)
     setFailed(false)
     const sp = new URLSearchParams({ cursor })
@@ -43,15 +62,16 @@ export function FeedList({
       setCursor(data.nextCursor)
     }
     setBusy(false)
+    loading.current = false
   }
 
   return (
     <div className="space-y-3">
       {posts.map((p) => (
-        <PostCard key={p.id} post={p} viewerId={viewerId} canModerate={canModerate} />
+        <PostCard key={p.id} post={p} viewerId={viewerId} canModerate={canModerate} canHideInSpace={canHideInSpace} />
       ))}
       {cursor && (
-        <div className="flex justify-center pt-2">
+        <div ref={sentinel} className="flex justify-center pt-2">
           <button
             type="button"
             onClick={more}
