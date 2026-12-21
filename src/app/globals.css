@@ -217,3 +217,13 @@
    the width while the digits run, so nothing shifts. */
 .motion-count { display: inline-grid; font-variant-numeric: tabular-nums; }
 .motion-count > * { grid-area: 1 / 1; }
+
+/* The vein background (components/vitality-veins.tsx) fades in once it has
+   loaded after first paint. */
+@keyframes veinsIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[veinsIn"] { animation: none !important; }
+}

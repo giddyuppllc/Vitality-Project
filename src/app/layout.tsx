@@ -4,7 +4,7 @@ import { headers } from 'next/headers'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
-import { VitalityVeins } from '@/components/vitality-veins'
+import { VitalityVeinsLazy } from '@/components/vitality-veins-lazy'
 import { ServiceWorkerRegistration } from '@/components/service-worker-registration'
 import { ExitIntentModal } from '@/components/store/exit-intent-modal'
 import { SITE_HEADER } from '@/lib/vip/host'
@@ -166,7 +166,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <TierLabelsProvider labels={tierLabels}>
           <Providers>
-            <VitalityVeins />
+            <VitalityVeinsLazy />
             {children}
             <ExitIntentModal />
           </Providers>
