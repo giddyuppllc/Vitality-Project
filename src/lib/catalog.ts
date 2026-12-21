@@ -220,6 +220,73 @@ export interface ProductListQuery {
   category?: string
   search?: string
   sort?: string
+  /** Price range in whole dollars (URL ?min= / ?max=), on the price a shopper pays for a size. */
+  min?: string
+  max?: string
+  /** "1" = only products with a size in stock (?stock=1). */
+  stock?: string
+  /** A size name, e.g. "10 mg" (?size=). */
+  size?: string
+}
+
+/** Facet filters parsed from the URL: bad values are ignored, never an error. */
+export interface ProductFacets {
+  minCents: number | null
+  maxCents: number | null
+  inStock: boolean
+  size: string | null
+}
+
+export function parseFacets(q: ProductListQuery): ProductFacets {
+  const dollars = (v: unknown) => {
+    if (typeof v !== 'string' || !v.trim()) return null
+    const n = Number(v)
+    return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? Math.round(n * 100) : null
+  }
+  let minCents = dollars(q.min)
+  let maxCents = dollars(q.max)
+  if (minCents !== null && maxCents !== null && minCents > maxCents) [minCents, maxCents] = [maxCents, minCents]
+  const size = typeof q.size === 'string' && q.size.trim() ? q.size.trim().slice(0, 60) : null
+  return { minCents, maxCents, inStock: q.stock === '1' || q.stock === 'true', size }
+}
+
+const sizeKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ')
+
+/**
+ * The buyable options of a card: each sellable size (price above $0), or the
+ * product itself when it has no sizes. Stock follows the product page: a size
+ * is in stock when its inventory is above zero (no sizes → product inventory).
+ */
+function buyableOptions(row: CardProductRow, productInventory: number) {
+  if (row.variants.length === 0) {
+    return row.price > 0 ? [{ size: null as string | null, price: row.price, inStock: productInventory > 0 }] : []
+  }
+  return row.variants.filter((v) => v.price > 0).map((v) => ({ size: v.name as string | null, price: v.price, inStock: v.inventory > 0 }))
+}
+
+/** True when ONE buyable option meets every active facet (price, size and stock together). */
+export function matchesFacets(row: CardProductRow, productInventory: number, f: ProductFacets): boolean {
+  if (f.minCents === null && f.maxCents === null && !f.inStock && !f.size) return true
+  const want = f.size ? sizeKey(f.size) : null
+  return buyableOptions(row, productInventory).some(
+    (o) =>
+      (f.minCents === null || o.price >= f.minCents) &&
+      (f.maxCents === null || o.price <= f.maxCents) &&
+      (!f.inStock || o.inStock) &&
+      (want === null || (o.size !== null && sizeKey(o.size) === want)),
+  )
+}
+
+/** Natural order for size names ("5 mg" before "10 mg"). */
+const bySizeName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
+export interface ProductListing {
+  products: CardProductRow[]
+  /** Sizes sold among the products in view before the facets were applied. */
+  sizes: string[]
+  /** Lowest / highest buyable price among those products, in cents (null when none). */
+  priceBounds: { min: number; max: number } | null
+  facets: ProductFacets
 }
 
 /** Price sorts use the price shoppers see (lib/display-price); unavailable products last. */
@@ -251,6 +318,34 @@ async function searchProductList(category: string | undefined, search: string, s
   const orderBy: Prisma.ProductOrderByWithRelationInput =
     sort === 'newest' ? { createdAt: 'desc' } : sort === 'name-asc' ? { name: 'asc' } : { featured: 'desc' }
   return sortByShownPrice((await prisma.product.findMany({ where, select: CARD_SELECT, orderBy })).map(oneCardImage), sort)
+}
+
+/**
+ * The /products grid plus its facets: category / search / sort as before,
+ * then the price, stock and size filters from the URL, applied on the server.
+ * The size list and price bounds describe the products in view BEFORE the
+ * facets, so a shopper can always widen a filter again.
+ */
+export async function getProductListing(q: ProductListQuery): Promise<ProductListing> {
+  const [rows, s] = await Promise.all([getProductList(q), snapshot()])
+  const inventory = new Map(s.products.map((p) => [p.id, p.inventory]))
+  const facets = parseFacets(q)
+  const sizes = new Map<string, string>()
+  let lo = Infinity
+  let hi = -Infinity
+  for (const r of rows) {
+    for (const o of buyableOptions(r, inventory.get(r.id) ?? 0)) {
+      if (o.size && !sizes.has(sizeKey(o.size))) sizes.set(sizeKey(o.size), o.size.trim())
+      lo = Math.min(lo, o.price)
+      hi = Math.max(hi, o.price)
+    }
+  }
+  return {
+    products: rows.filter((r) => matchesFacets(r, inventory.get(r.id) ?? 0, facets)),
+    sizes: [...sizes.values()].sort(bySizeName),
+    priceBounds: Number.isFinite(lo) ? { min: lo, max: hi } : null,
+    facets,
+  }
 }
 
 /** The /products grid: browse by category and sort from the snapshot; free-text search from the database. */
