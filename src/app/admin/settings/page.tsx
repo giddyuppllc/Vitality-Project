@@ -19,6 +19,8 @@ type Settings = {
 
   // Fulfillment
   fulfillmentAutoNotify: string
+  returnsEnabled: string
+  returnWindowDays: string
 
   // Zelle
   zelleEmail: string
@@ -58,6 +60,8 @@ const DEFAULTS: Settings = {
   lowStockThreshold: '',
   maintenanceMode: '',
   fulfillmentAutoNotify: '',
+  returnsEnabled: '',
+  returnWindowDays: '',
   zelleEmail: '',
   zelleDisplayName: 'The Vitality Project',
   zellePhone: '',
@@ -430,7 +434,7 @@ export default function AdminSettingsPage() {
         <Section
           title="Fulfillment"
           subtitle="Drop-ship pipeline routing"
-          onSave={() => saveSection('fulfillment', ['fulfillmentAutoNotify'])}
+          onSave={() => saveSection('fulfillment', ['fulfillmentAutoNotify', 'returnsEnabled', 'returnWindowDays'])}
           saving={saving}
           savedNow={savedKey === 'fulfillment'}
         >
@@ -459,6 +463,32 @@ export default function AdminSettingsPage() {
               </p>
             </div>
           </label>
+          <label className="flex items-start gap-3 cursor-pointer pt-2">
+            <input
+              type="checkbox"
+              checked={settings.returnsEnabled === 'true'}
+              onChange={(e) => setSettings({ ...settings, returnsEnabled: e.target.checked ? 'true' : '' })}
+              className="w-4 h-4 mt-0.5 rounded accent-brand-500"
+            />
+            <div>
+              <p className="text-sm font-medium">Customers can request returns</p>
+              <p className="text-xs text-white/40 mt-1 leading-relaxed">
+                Off by default: the published shipping &amp; refund policy says all sales are final. Turn this on only
+                after changing that policy — customers then see &ldquo;Request a return&rdquo; on paid orders, and
+                requests land in Returns for you to approve or reject.
+              </p>
+            </div>
+          </label>
+          <Input
+            label="Return window (days after the order)"
+            type="number"
+            min={1}
+            max={365}
+            step="1"
+            {...s('returnWindowDays')}
+            placeholder={fb('returnWindowDays')}
+            hint={hint('returnWindowDays', 'How long after an order is placed a return can be requested (1–365).')}
+          />
         </Section>
 
         {/* Alerts & contacts */}

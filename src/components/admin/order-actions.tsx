@@ -216,7 +216,7 @@ export function OrderActions({ order, staff = false }: Props) {
 
       {/* Refund */}
       {!staff && order.paymentStatus === 'PAID' && (
-        <div className="border border-amber-500/20 rounded-xl p-4 bg-amber-500/5 space-y-3">
+        <div id="refund" className="scroll-mt-6 border border-amber-500/20 rounded-xl p-4 bg-amber-500/5 space-y-3">
           <p className="text-sm font-medium text-amber-400 flex items-center gap-2">
             <RotateCcw className="w-4 h-4" /> Issue Refund
           </p>

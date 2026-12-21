@@ -10,6 +10,7 @@ import { tierLabelOf } from '@/lib/membership-tiers'
 import { OrderActions } from '@/components/admin/order-actions'
 import type { MembershipTier } from '@prisma/client'
 import { Printer } from 'lucide-react'
+import { RETURN_REASONS, RETURN_STATUS_LABEL, returnStatusVariant } from '@/lib/returns-admin'
 
 const MEMBERSHIP_NOTE_PREFIX = 'MEMBERSHIP:'
 
@@ -109,6 +110,9 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
     orderBy: { createdAt: 'desc' },
     take: 50,
   })
+  const returns = isOwner
+    ? await prisma.returnRequest.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, reason: true, createdAt: true } })
+    : []
   const fulfillments = await prisma.fulfillment.findMany({
     where: { orderId: order.id },
     orderBy: { createdAt: 'desc' },
@@ -337,6 +341,22 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                   </>
                 )}
               </div>
+            </div>
+          )}
+
+          {returns.length > 0 && (
+            <div className="glass rounded-2xl p-6">
+              <h2 className="font-semibold mb-3">Return requests</h2>
+              <ul className="space-y-2 text-sm">
+                {returns.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2">
+                    <Link href={`/admin/returns/${r.id}`} className="hover:text-brand-400">
+                      {formatDate(r.createdAt)} · {RETURN_REASONS[r.reason]}
+                    </Link>
+                    <Badge variant={returnStatusVariant(r.status)}>{RETURN_STATUS_LABEL[r.status].split(' —')[0]}</Badge>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
