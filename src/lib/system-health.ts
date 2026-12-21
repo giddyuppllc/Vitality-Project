@@ -173,12 +173,20 @@ export async function loadCronStatuses(now = new Date()): Promise<CronJobStatus[
   const statuses = cronStatuses(runs, now)
   const missing = statuses.filter((s) => !s.lastSuccess).map((s) => s.name)
   if (missing.length === 0) return statuses
-  const older = await prisma.cronRun.findMany({
-    where: { job: { in: missing }, status: 'OK', startedAt: { lt: since } },
-    orderBy: { startedAt: 'desc' },
-    distinct: ['job'],
-    select: { id: true, job: true, startedAt: true, finishedAt: true, durationMs: true, status: true, result: true },
-  })
+  // One indexed lookup per job (cron_runs_job_startedAt_idx). Prisma's
+  // `distinct` would load every matching old row and de-duplicate in memory
+  // — thousands of rows for busy jobs (13 s measured on a prod-sized copy).
+  const older = (
+    await Promise.all(
+      missing.map((job) =>
+        prisma.cronRun.findFirst({
+          where: { job, status: 'OK', startedAt: { lt: since } },
+          orderBy: { startedAt: 'desc' },
+          select: { id: true, job: true, startedAt: true, finishedAt: true, durationMs: true, status: true, result: true },
+        }),
+      ),
+    )
+  ).filter((r): r is NonNullable<typeof r> => r !== null)
   return older.length ? cronStatuses([...runs, ...older], now) : statuses
 }
 
