@@ -62,15 +62,24 @@ const zelleCheckoutSchema = z.object({
     )
     .min(1, 'Cart is empty'),
   email: z.string().email(),
-  shippingAddress: z.object({
-    name: z.string().min(1),
-    line1: z.string().min(1),
-    line2: z.string().optional(),
-    city: z.string().min(1),
-    state: z.string().min(2),
-    zip: z.string().min(3),
-    country: z.string().default('US'),
-  }),
+  // Either a typed address, or (signed-in only) the id of one of the
+  // shopper's saved addresses. A saved id is re-read from the database and
+  // must belong to the signed-in user; the typed fields are then ignored.
+  shippingAddress: z
+    .object({
+      name: z.string().min(1),
+      line1: z.string().min(1),
+      line2: z.string().optional(),
+      city: z.string().min(1),
+      state: z.string().min(2),
+      zip: z.string().min(3),
+      country: z.string().default('US'),
+    })
+    .optional(),
+  addressId: z.string().min(1).optional(),
+  // Signed-in shoppers: keep a typed address in their address book (the
+  // default, as before) or use it for this order only.
+  saveAddress: z.boolean().optional().default(true),
   discountCode: z.string().optional(),
   // Optional loyalty redemption — points to spend on this order. Server
   // validates against the user's current balance before applying.
@@ -151,7 +160,37 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const data = zelleCheckoutSchema.parse(body)
+    const parsed = zelleCheckoutSchema.parse(body)
+
+    // The address this order ships to. A saved address is only ever looked up
+    // together with the signed-in user's id, so an id from someone else's
+    // address book (or a guest sending any id) is refused, never used.
+    let savedAddress: Awaited<ReturnType<typeof prisma.address.findFirst>> = null
+    if (parsed.addressId) {
+      if (!userId) {
+        return NextResponse.json({ error: 'Sign in to ship to a saved address' }, { status: 400 })
+      }
+      savedAddress = await prisma.address.findFirst({ where: { id: parsed.addressId, userId } })
+      if (!savedAddress) {
+        return NextResponse.json({ error: 'That saved address was not found. Please choose another or enter a new one.' }, { status: 400 })
+      }
+    } else if (!parsed.shippingAddress) {
+      return NextResponse.json({ error: 'Please enter a shipping address' }, { status: 400 })
+    }
+    const data = {
+      ...parsed,
+      shippingAddress: savedAddress
+        ? {
+            name: savedAddress.name,
+            line1: savedAddress.line1,
+            line2: savedAddress.line2 ?? undefined,
+            city: savedAddress.city,
+            state: savedAddress.state,
+            zip: savedAddress.zip,
+            country: savedAddress.country,
+          }
+        : parsed.shippingAddress!,
+    }
 
     const productIds = data.items.map((i) => i.productId)
     const products = await prisma.product.findMany({
@@ -358,19 +397,31 @@ export async function POST(req: NextRequest) {
       zip: data.shippingAddress.zip,
       country: data.shippingAddress.country,
     }
-    const shippingAddress = userId
-      ? // Logged-in: reuse a matching saved address or create one they own.
-        ((await prisma.address.findFirst({
-          where: { userId, line1: addressData.line1, zip: addressData.zip },
-        })) ??
-          (await prisma.address
-            .create({ data: { userId, ...addressData } })
-            .catch(() => null)))
-      : // Guest: store the shipping snapshot under the system guest user (the
-        // order itself stays userId:null with the real email).
-        await prisma.address
-          .create({ data: { userId: await getOrCreateGuestUserId(), ...addressData } })
-          .catch(() => null)
+    const shippingAddress = savedAddress
+      ? // A saved address the signed-in shopper picked (ownership checked above).
+        savedAddress
+      : userId && data.saveAddress
+        ? // Logged-in: reuse a matching saved address or add it to their
+          // address book (their first one becomes the default).
+          ((await prisma.address.findFirst({
+            where: { userId, line1: addressData.line1, zip: addressData.zip },
+          })) ??
+            (await prisma.address
+              .create({
+                data: {
+                  userId,
+                  ...addressData,
+                  isDefault: (await prisma.address.count({ where: { userId } })) === 0,
+                },
+              })
+              .catch(() => null)))
+        : // Guest, or a signed-in shopper who chose not to save it: store the
+          // shipping snapshot under the system guest user, so it ships but
+          // never appears in an address book (a guest order itself stays
+          // userId:null with the real email).
+          await prisma.address
+            .create({ data: { userId: await getOrCreateGuestUserId(), ...addressData } })
+            .catch(() => null)
 
     // Pull the affiliate cookie (set by /r/<code>, /ref/<code>, or /api/affiliate/track)
     // and resolve it to an active Affiliate. Skipped for tenant/B2B traffic where

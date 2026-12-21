@@ -10,6 +10,7 @@ import { useCart } from '@/hooks/useCart'
 import { formatPrice } from '@/lib/utils'
 import { displayPrice, sellableVariants } from '@/lib/display-price'
 import { productImage, isFallbackImage } from '@/lib/product-image'
+import { WishlistShare } from '@/components/store/wishlist-share'
 
 interface LiveProduct {
   id: string
@@ -92,6 +93,7 @@ export default function WishlistPage() {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-6">Wishlist</h1>
+        <WishlistShare />
         <div className="glass rounded-2xl p-10 text-center">
           <Heart className="w-16 h-16 text-white/10 mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">No saved items</h2>
@@ -121,6 +123,7 @@ export default function WishlistPage() {
           <ShoppingCart className="w-4 h-4" /> Move all to cart
         </Button>
       </div>
+      <WishlistShare />
       {notice && (
         <p role="status" className="mb-4 text-sm text-white/60">
           {notice}

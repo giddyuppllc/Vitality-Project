@@ -1159,6 +1159,17 @@ model WishlistItem {
   @@map("wishlist_items")
 }
 
+// A shopper's wishlist share link (public, read-only /wishlist/shared/<token>).
+// Deleting the row revokes it. Plain userId — no back-relation on User.
+model WishlistShare {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  token     String   @unique
+  createdAt DateTime @default(now())
+
+  @@map("wishlist_shares")
+}
+
 // ─── Cron Runs ───────────────────────────────────────────────────────────────
 // Every cron endpoint records a row here when it starts + when it finishes
 // (or throws). Drives /admin/cron-status so admin can spot stalls without

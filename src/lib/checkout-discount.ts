@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { validateCoupon } from '@/lib/coupon-validator'
+import { computeCartTotal } from '@/lib/pricing'
+import { resolveOrderAffiliate } from '@/lib/affiliate-tracking'
 
 /**
  * Discount codes at checkout (card + Zelle).
@@ -125,4 +127,82 @@ export async function claimDiscountCodeUse(code: { id: string; maxUses: number |
     data: { usedCount: { increment: 1 } },
   })
   return count > 0
+}
+
+/**
+ * What a code would do to this cart, BEFORE the order is placed (the Apply
+ * button on the cart and checkout pages).
+ *
+ * It prices the cart through the same engine and the same priceDiscountCode
+ * call, on the same base, as /api/checkout-zelle — so the discount shown here
+ * is the discount the order is charged. Nothing is claimed: the code is
+ * checked again, and its use claimed atomically, when the order is placed.
+ *
+ * Results:
+ *   applied  — a discount code that applies; amount off and the new total
+ *   referral — not a discount code but a live affiliate code: the order is
+ *              credited to that affiliate (no money off)
+ *   invalid  — with the reason (expired, minimum not met, unknown, …)
+ */
+export type DiscountPreview =
+  | {
+      status: 'applied'
+      code: string
+      amountCents: number
+      freeShipping: boolean
+      /** Cart total after member/bundle/promo discounts, before this code. */
+      totalBeforeCents: number
+      /** Cart total after this code (shipping and tax still to come). */
+      totalAfterCents: number
+    }
+  | { status: 'referral'; code: string }
+  | { status: 'invalid'; code: string; reason: string }
+
+export async function previewDiscountCode(
+  raw: string,
+  ctx: {
+    userId: string | null
+    email?: string | null
+    items: Array<{ productId: string; variantId?: string | null; quantity: number }>
+  },
+): Promise<DiscountPreview> {
+  const code = normalizeDiscountCode(raw) ?? ''
+  if (!code) return { status: 'invalid', code, reason: 'Enter a code' }
+
+  const priced = await computeCartTotal(
+    ctx.items.map((i) => ({ productId: i.productId, variantId: i.variantId ?? null, quantity: i.quantity })),
+    { userId: ctx.userId },
+  )
+  if (priced.lines.length === 0 || priced.unavailableCount > 0) {
+    return { status: 'invalid', code, reason: 'Remove unavailable items from your cart first' }
+  }
+  const before = priced.subtotal - priced.totalDiscount
+
+  let pricedCode: PricedDiscountCode | null
+  try {
+    pricedCode = await priceDiscountCode(code, {
+      userId: ctx.userId,
+      subtotal: priced.subtotal,
+      base: before,
+      items: ctx.items,
+    })
+  } catch (err) {
+    if (err instanceof DiscountCodeError) return { status: 'invalid', code, reason: err.message }
+    throw err
+  }
+
+  if (!pricedCode) {
+    const aff = await resolveOrderAffiliate(code, { userId: ctx.userId, email: ctx.email ?? null })
+    if (aff) return { status: 'referral', code }
+    return { status: 'invalid', code, reason: "We don't recognise that code" }
+  }
+
+  return {
+    status: 'applied',
+    code: pricedCode.code,
+    amountCents: pricedCode.amount,
+    freeShipping: pricedCode.freeShipping,
+    totalBeforeCents: Math.max(0, before),
+    totalAfterCents: Math.max(0, before - pricedCode.amount),
+  }
 }
