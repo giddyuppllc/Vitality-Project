@@ -18,7 +18,7 @@ import type { EmailKind } from './email-prefs'
  * it goes out; the emails that already existed keep sending (default true).
  */
 
-export type NotifyArea = 'Membership' | 'Events' | 'Points & rewards' | 'Referrals' | 'Academy' | 'Fitness' | 'Library' | 'Weekly' | 'Account & security' | 'Team alerts'
+export type NotifyArea = 'Membership' | 'Events' | 'Points & rewards' | 'Referrals' | 'Academy' | 'Fitness' | 'Library' | 'Weekly' | 'Account & security' | 'Team alerts' | 'Community'
 
 /** member = active membership (or admin); account = anyone with a membership record; admin = staff. */
 export type NotifyAudience = 'member' | 'account' | 'admin'
@@ -144,6 +144,10 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   T({ key: 'security.new_device', area: 'Account & security', label: 'New device sign-in', trigger: 'A sign-in on vitalityproject.vip from a browser/device not seen before', recipient: 'Member', channels: 'both', transactional: true, pref: null, audience: 'account', subject: 'New sign-in to your Clubhouse account', source: 'sign-in API' }),
   T({ key: 'security.password_changed', area: 'Account & security', label: 'Password changed', trigger: 'The account password changed (any path)', recipient: 'Member', channels: 'both', transactional: true, pref: null, audience: 'account', subject: 'Your Vitality password was changed', source: CRON }),
   T({ key: 'security.email_changed', area: 'Account & security', label: 'Sign-in email changed', trigger: 'The account email changed (sent to the OLD address)', recipient: 'Member (previous address)', channels: 'both', transactional: true, pref: null, audience: 'account', subject: 'Your Vitality sign-in email was changed', source: CRON }),
+
+  // ─── Community (spaces) ──────────────────────────────────────────────────
+  T({ key: 'space.join_request', area: 'Community', label: 'Request to join a private space', trigger: 'A member asks to join a private space', recipient: 'The space’s moderators and the team', channels: 'inapp', transactional: true, pref: null, audience: 'member', subject: '{member} asked to join {space}', source: 'POST /api/vip/spaces/:slug (lib/vip/spaces.ts)' }),
+  T({ key: 'space.request_approved', area: 'Community', label: 'Request to join approved', trigger: 'A moderator approves the member’s request to join a private space', recipient: 'Member', channels: 'inapp', transactional: true, pref: null, audience: 'member', subject: 'You’re in: {space}', source: 'POST /api/vip/spaces/:slug (lib/vip/spaces.ts)' }),
 
   // ─── Team alerts (admins) ────────────────────────────────────────────────
   T({ key: 'admin.new_member', area: 'Team alerts', label: 'New member joined', trigger: 'A membership activates for the first time', recipient: 'Admins', channels: 'both', transactional: false, pref: 'staff', audience: 'admin', subject: 'New member: {name} ({level})', source: CRON }),

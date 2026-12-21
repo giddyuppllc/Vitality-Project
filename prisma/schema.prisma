@@ -1595,6 +1595,10 @@ model VipProfile {
   deactivatedAt        DateTime?
   // In-app social notification types the member switched off (lib/vip/notify.ts SOCIAL_NOTIFY_TYPES).
   notifyOff            String[]  @default([])
+  // Presence (migration 016): last time the member was seen (throttled), and
+  // their choice to hide it.
+  lastActiveAt         DateTime?
+  hideActivity         Boolean   @default(false)
 
   @@map("vip_profiles")
 }
@@ -1612,6 +1616,9 @@ model VipSpace {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   posts       VipPost[]
+  // OPEN (default when null) | PRIVATE: posts only for its members and the team (migration 016).
+  visibility  String?
+  members     VipSpaceMember[]
 
   @@map("vip_spaces")
 }
@@ -1643,6 +1650,10 @@ model VipPost {
   sharedIn       VipMessage[]
   // A poll attached to the post (migration 016).
   poll           VipPoll?
+  // Team posts scheduled for later: createdAt is the publish time; this holds
+  // it until the publish sweep has sent the post's @mention notifications.
+  scheduledAt    DateTime?
+  edits          VipPostEdit[]
 
   @@index([createdAt])
   @@index([spaceId, createdAt])
@@ -2634,6 +2645,8 @@ model VipConversationParticipant {
   leftAt         DateTime?
   // Read receipt: everything sent up to this moment has been seen.
   lastReadAt     DateTime?
+  // Typing indicator (migration 016): last keystroke ping.
+  typingAt       DateTime?
   conversation   VipConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -3336,4 +3349,53 @@ model VipPollVote {
   @@unique([pollId, userId])
   @@index([optionId])
   @@map("vip_poll_votes")
+}
+
+// Space membership (migration 016). ACTIVE members see a private space;
+// PENDING = asked to join a private space. MODERATOR approves requests and
+// can hide posts in the space.
+model VipSpaceMember {
+  id        String   @id @default(cuid())
+  spaceId   String
+  userId    String
+  // MEMBER | MODERATOR
+  role      String   @default("MEMBER")
+  // ACTIVE | PENDING
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  space     VipSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, userId])
+  @@index([userId])
+  @@index([spaceId, status])
+  @@map("vip_space_members")
+}
+
+// Earlier versions of an edited post (the body before each edit).
+model VipPostEdit {
+  id        String   @id @default(cuid())
+  postId    String
+  editorId  String
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+  post      VipPost  @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("vip_post_edits")
+}
+
+// Link previews (title, description, site) for links in posts. Fetched
+// server-side with SSRF guards (lib/vip/link-preview.ts); no remote images.
+model VipLinkPreview {
+  id          String   @id @default(cuid())
+  url         String   @unique
+  // OK | FAILED
+  status      String
+  title       String?
+  description String?
+  siteName    String?
+  fetchedAt   DateTime @default(now())
+
+  @@map("vip_link_previews")
 }

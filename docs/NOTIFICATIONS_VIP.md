@@ -4,7 +4,7 @@ Every automated notification the Clubhouse sends, outside the social ones
 (comments, replies, mentions, follows, messages and moderation, which live in
 `src/lib/vip/notify.ts` and the daily digest and are owned by the social build).
 
-**62 types · 55 new · 7 existing** (the 7 existing emails keep sending and gained an
+**64 types · 57 new · 7 existing** (the 7 existing emails keep sending and gained an
 in-app line and an admin switch). One registry drives everything:
 `src/lib/vip/notification-types.ts`. `test/vip/notifications.test.ts` fails if a
 type is missing from the table below.
@@ -132,6 +132,9 @@ Columns: key · trigger · recipient · channel (default) · email subject (exam
 | `referral.joined` | The referred person’s first membership payment is confirmed | Referrer | email (off) + in-app (on) | Your referral is now a member | marketing | rewards | `vip.notify.referral.joined.email`<br>`vip.notify.referral.joined.inapp` | new |
 | `referral.reward_earned` | The referral award is paid | Referrer | email (off) + in-app (on) | You earned {points} referral points | transactional | — | `vip.notify.referral.reward_earned.email`<br>`vip.notify.referral.reward_earned.inapp` | new |
 | `referral.invite` | A member enters a friend’s address on Rewards → Invite a friend (one per address per 30 days; never to an existing account or an address that opted out) | The friend (not a member) | email (off) | {member} invited you to The Vitality Project Clubhouse | transactional (sent at the member’s request; one-click “no more invites” link) | — | `vip.notify.referral.invite.email` | new |
+| **Community** | | | | | | | | |
+| `space.join_request` | A member asks to join a private space | The space’s moderators and the team | in-app (on) | — | transactional | — | `vip.notify.space.join_request.inapp` | new |
+| `space.request_approved` | A moderator approves the member’s request to join a private space | Member | in-app (on) | — | transactional | — | `vip.notify.space.request_approved.inapp` | new |
 | **Academy** | | | | | | | | |
 | `academy.enrolled` | First lesson completed in a course | Member | email (off) + in-app (on) | You started {course} | marketing | learning | `vip.notify.academy.enrolled.email`<br>`vip.notify.academy.enrolled.inapp` | new |
 | `academy.course_unlocked` | A course is unlocked with points, a reward or by the team (Zelle purchases use the existing email) | Member | email (off) + in-app (on) | {course} is open | transactional | — | `vip.notify.academy.course_unlocked.email`<br>`vip.notify.academy.course_unlocked.inapp` | new |

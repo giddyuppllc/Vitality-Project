@@ -4,6 +4,7 @@ import type { VipViewer } from './access'
 import { blockedIdSet } from './blocks'
 import { commentReactionCounts, isReactionKind, postReactionCounts, type ReactionCounts, type ReactionKind } from './reactions'
 import { pollViews, type PollView } from './polls'
+import { hiddenSpaceIds, visiblePostWhere } from './spaces'
 
 /**
  * Read models for the community, shared by the server pages and the JSON
@@ -161,11 +162,14 @@ export async function listFeed(args: {
   if (q) where.body = { contains: q, mode: 'insensitive' }
   if (args.tag) where.hashtags = { some: { tag: args.tag } }
 
-  const [blocked, muted] = await Promise.all([
+  const [blocked, muted, hiddenSpaces] = await Promise.all([
     blockedIdSet(args.viewer.userId),
     // A member's own profile grid still shows them; everywhere else a mute hides them.
     args.authorId ? Promise.resolve(new Set<string>()) : mutedIdSet(args.viewer.userId),
+    hiddenSpaceIds(args.viewer),
   ])
+  // Private spaces the viewer is not in never reach them (lib/vip/spaces.ts).
+  if (hiddenSpaces.length) where.AND = [visiblePostWhere(hiddenSpaces)]
   const hidden = new Set([...blocked, ...muted])
   const authorFilter: Prisma.StringFilter = {}
   if (hidden.size) authorFilter.notIn = [...hidden]
@@ -227,11 +231,11 @@ export async function listBookmarks(args: {
   viewer: VipViewer
   cursor?: string | null
 }): Promise<{ posts: PostView[]; nextCursor: string | null }> {
-  const hidden = await blockedIdSet(args.viewer.userId)
+  const [hidden, hiddenSpaces] = await Promise.all([blockedIdSet(args.viewer.userId), hiddenSpaceIds(args.viewer)])
   const rows = await prisma.vipBookmark.findMany({
     where: {
       userId: args.viewer.userId,
-      post: { hiddenAt: null, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}) },
+      post: { hiddenAt: null, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}), ...visiblePostWhere(hiddenSpaces) },
     },
     include: { post: { include: postInclude(args.viewer.userId) } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -248,6 +252,7 @@ export async function getPostView(viewer: VipViewer, postId: string): Promise<Po
   const p = await prisma.vipPost.findFirst({ where: { id: postId, author: activeAuthor }, include: postInclude(viewer.userId) })
   if (!p || p.hiddenAt) return null
   if ((await blockedIdSet(viewer.userId)).has(p.authorId)) return null
+  if (p.spaceId && (await hiddenSpaceIds(viewer)).includes(p.spaceId)) return null
   return (await decorate([p], viewer))[0]
 }
 
@@ -278,6 +283,7 @@ export async function getThread(
   if (post.hiddenAt && !viewer.isAdmin) return null
   const hidden = await blockedIdSet(viewer.userId)
   if (hidden.has(post.authorId)) return null
+  if (post.spaceId && (await hiddenSpaceIds(viewer)).includes(post.spaceId)) return null
 
   const rows = await prisma.vipComment.findMany({
     where: {

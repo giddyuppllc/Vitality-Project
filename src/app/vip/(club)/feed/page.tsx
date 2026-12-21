@@ -1,7 +1,9 @@
 import Link from 'next/link'
-import { Clock, Flame, Search } from 'lucide-react'
+import { Clock, Flame, LayoutGrid, Lock, Search } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
-import { listFeed, listSpaces } from '@/lib/vip/feed'
+import { listFeed } from '@/lib/vip/feed'
+import { isSpaceModerator, listSpaceCards } from '@/lib/vip/spaces'
+import { SpaceJoinButton } from '@/components/vip/spaces'
 import { PostCard } from '@/components/vip/post-card'
 import { FeedList } from '@/components/vip/feed-list'
 import { Composer } from '@/components/vip/composer'
@@ -28,12 +30,16 @@ export default async function FeedPage({
   // "Top this week" ranks the Everyone feed (and a space) by reactions.
   const top = sortParam === 'top' && !q && !following
   const [spaces, feed, steps, suggestions] = await Promise.all([
-    listSpaces(),
+    listSpaceCards(viewer),
     listFeed({ viewer, space: following ? null : space, q, following, sort: top ? 'top' : 'new' }),
     viewer.onboarded ? Promise.resolve(null) : onboardingSteps(viewer.userId),
     following ? suggestedMembers(viewer, 5) : Promise.resolve([]),
   ])
   const current = following ? null : (spaces.find((s) => s.slug === space) ?? null)
+  // A private space the viewer is not in: they see what it is and can ask to join.
+  const locked = !!current && current.visibility === 'PRIVATE' && current.myStatus !== 'ACTIVE' && !viewer.isAdmin
+  const moderatesHere = current ? await isSpaceModerator(viewer, current.id) : false
+  const postable = spaces.filter((s) => (viewer.isAdmin || !s.adminOnly) && (s.visibility === 'OPEN' || s.myStatus === 'ACTIVE' || viewer.isAdmin))
   const showOnboarding = !!steps && !q && !space && !following && steps.some((s) => !s.done)
   const empty = q ? VIP_COPY.empty.search : current ? VIP_COPY.empty.space : VIP_COPY.empty.feed
 
@@ -64,7 +70,7 @@ export default async function FeedPage({
 
       {spaces.length > 0 && !q && !following && (
         <nav className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="Spaces">
-          {[{ slug: '', name: 'All' }, ...spaces].map((s) => {
+          {[{ slug: '', name: 'All', visibility: 'OPEN' as const }, ...spaces].map((s) => {
             const on = (s.slug || null) === (space || null)
             return (
               <Link
@@ -77,13 +83,25 @@ export default async function FeedPage({
                 )}
               >
                 {s.slug ? `# ${s.name}` : s.name}
+                {s.visibility === 'PRIVATE' && <Lock className="ml-1 inline h-3 w-3 text-amber-200" aria-label="private" />}
               </Link>
             )
           })}
+          <Link href="/spaces" className="vip-focus inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-white/15 px-3.5 py-1.5 text-sm font-medium text-white/60 hover:text-white">
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> All spaces
+          </Link>
         </nav>
       )}
 
-      {current?.description && <p className="mb-4 text-sm text-white/55">{current.description}</p>}
+      {current && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          {current.description && <p className="min-w-0 flex-1 text-sm text-white/55">{current.description}</p>}
+          <Link href={`/spaces/${current.slug}`} className="vip-focus text-sm text-white/55 hover:text-white">
+            {current.memberCount} member{current.memberCount === 1 ? '' : 's'}
+          </Link>
+          <SpaceJoinButton slug={current.slug} name={current.name} initial={current.myStatus} isPrivate={current.visibility === 'PRIVATE'} size="sm" />
+        </div>
+      )}
 
       {!q && !following && (
         <nav aria-label="Sort posts" className="mb-4 inline-flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1 text-sm">
@@ -117,13 +135,13 @@ export default async function FeedPage({
           <Link href="/feed" className="text-brand-300 hover:text-brand-200">clear</Link>
         </p>
       ) : (
-        !following && !top && (
+        !following && !top && !locked && (
           <div className="mb-4">
             <Composer
               viewerName={viewer.displayName}
               viewerAvatar={viewer.avatarUrl}
-              spaces={spaces.map((s) => ({ id: s.id, name: s.name, adminOnly: s.adminOnly }))}
-              defaultSpaceId={current && (!current.adminOnly || viewer.isAdmin) ? current.id : null}
+              spaces={postable.map((s) => ({ id: s.id, name: s.name, adminOnly: s.adminOnly }))}
+              defaultSpaceId={current && postable.some((p) => p.id === current.id) ? current.id : null}
               isAdmin={viewer.isAdmin}
             />
           </div>
@@ -138,7 +156,16 @@ export default async function FeedPage({
         </section>
       )}
 
-      {following && feed.posts.length === 0 ? (
+      {locked ? (
+        <div className="vip-surface p-5 text-sm text-white/65">
+          <p className="flex items-center gap-2 font-semibold text-white">
+            <Lock className="h-4 w-4 text-amber-200" aria-hidden="true" /> This space is private
+          </p>
+          <p className="mt-1">
+            {current?.myStatus === 'PENDING' ? 'Your request is with its moderators. You’ll get a notification when you’re in.' : 'Ask to join and a moderator will let you in.'}
+          </p>
+        </div>
+      ) : following && feed.posts.length === 0 ? (
         <div className="space-y-4">
           <EmptyState title={SOCIAL_COPY.following.emptyTitle}>{SOCIAL_COPY.following.emptyBody}</EmptyState>
           <SuggestedMembers members={suggestions} />
@@ -163,6 +190,7 @@ export default async function FeedPage({
             query={{ space: following ? undefined : space, q, tab: following ? 'following' : undefined, sort: top ? 'top' : undefined }}
             viewerId={viewer.userId}
             canModerate={viewer.isAdmin}
+            canHideInSpace={moderatesHere && !viewer.isAdmin}
           />
         </>
       )}

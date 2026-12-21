@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { canSeeSpace } from '@/lib/vip/spaces'
 import { requireVipApi, vipJson } from '@/lib/vip/access'
 import { memberRateLimit } from '@/lib/vip/guard'
 import { createAdminNotification } from '@/lib/notifications'
@@ -65,9 +66,10 @@ export async function POST(req: NextRequest) {
   } else {
     // Only content the viewer can see: not hidden, not by someone blocked either way, not their own.
     const item = postId
-      ? await prisma.vipPost.findUnique({ where: { id: postId }, select: { authorId: true, hiddenAt: true } })
-      : await prisma.vipComment.findUnique({ where: { id: commentId! }, select: { authorId: true, hiddenAt: true } })
-    if (!item || item.hiddenAt || (await isBlockedBetween(viewer.userId, item.authorId))) {
+      ? await prisma.vipPost.findUnique({ where: { id: postId }, select: { authorId: true, hiddenAt: true, spaceId: true } })
+      : await prisma.vipComment.findUnique({ where: { id: commentId! }, select: { authorId: true, hiddenAt: true, post: { select: { spaceId: true } } } })
+    const itemSpace = item ? ('spaceId' in item ? item.spaceId : item.post.spaceId) : null
+    if (!item || item.hiddenAt || (await isBlockedBetween(viewer.userId, item.authorId)) || !(await canSeeSpace(viewer, itemSpace))) {
       return vipJson({ error: 'Not found' }, { status: 404 })
     }
     if (item.authorId === viewer.userId) return vipJson({ error: 'You can’t report your own post or comment.' }, { status: 400 })

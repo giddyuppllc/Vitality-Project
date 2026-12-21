@@ -179,7 +179,7 @@ export function VipShell({
 
           {!viewer.suspended && spaces.length > 0 && (
             <div className="mt-6">
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Spaces</p>
+              <Link href="/spaces" className="vip-focus block rounded px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60 hover:text-white">Spaces</Link>
               <nav className="mt-1.5 space-y-0.5" aria-label="Spaces">
                 {spaces.map((s) => (
                   <Link

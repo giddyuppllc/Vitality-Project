@@ -16,6 +16,7 @@ export function FeedList({
   viewerId,
   endpoint = '/api/vip/posts',
   canModerate = false,
+  canHideInSpace = false,
 }: {
   initial: PostView[]
   initialCursor: string | null
@@ -23,6 +24,8 @@ export function FeedList({
   viewerId: string
   endpoint?: string
   canModerate?: boolean
+  /** A space moderator viewing their space: "Hide (moderator)" on posts. */
+  canHideInSpace?: boolean
 }) {
   const [posts, setPosts] = useState(initial)
   const [cursor, setCursor] = useState(initialCursor)
@@ -65,7 +68,7 @@ export function FeedList({
   return (
     <div className="space-y-3">
       {posts.map((p) => (
-        <PostCard key={p.id} post={p} viewerId={viewerId} canModerate={canModerate} />
+        <PostCard key={p.id} post={p} viewerId={viewerId} canModerate={canModerate} canHideInSpace={canHideInSpace} />
       ))}
       {cursor && (
         <div ref={sentinel} className="flex justify-center pt-2">

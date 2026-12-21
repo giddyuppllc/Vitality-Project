@@ -11,6 +11,8 @@ const schema = z.object({
   description: z.string().trim().max(500).nullish(),
   sortOrder: z.number().int().min(-1000).max(1000).optional(),
   adminOnly: z.boolean().optional(),
+  // OPEN | PRIVATE (private: posts only for its members and the team)
+  visibility: z.enum(['OPEN', 'PRIVATE']).optional(),
   archived: z.boolean().optional(),
 })
 
@@ -29,6 +31,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(d.description !== undefined ? { description: d.description || null } : {}),
       ...(d.sortOrder !== undefined ? { sortOrder: d.sortOrder } : {}),
       ...(d.adminOnly !== undefined ? { adminOnly: d.adminOnly } : {}),
+      ...(d.visibility !== undefined ? { visibility: d.visibility === 'PRIVATE' ? 'PRIVATE' : null } : {}),
       ...(d.archived !== undefined ? { archived: d.archived } : {}),
     },
   })

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import type { Tx } from './points'
 import type { VipViewer } from './access'
 import { blockedIdSet } from './blocks'
+import { canSeeSpace } from './spaces'
 
 /**
  * Polls on posts (vip_polls / vip_poll_options / vip_poll_votes, migration
@@ -99,10 +100,11 @@ export type VoteResult = { ok: true; poll: PollView } | { ok: false; status: num
 export async function votePoll(viewer: VipViewer, postId: string, optionId: string | null, now = new Date()): Promise<VoteResult> {
   const post = await prisma.vipPost.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true, hiddenAt: true, author: { select: { vipProfile: { select: { deactivatedAt: true } } } }, poll: { select: { id: true, closesAt: true, options: { select: { id: true } } } } },
+    select: { id: true, authorId: true, hiddenAt: true, spaceId: true, author: { select: { vipProfile: { select: { deactivatedAt: true } } } }, poll: { select: { id: true, closesAt: true, options: { select: { id: true } } } } },
   })
   if (!post || post.hiddenAt || post.author.vipProfile?.deactivatedAt || !post.poll) return { ok: false, status: 404, error: 'Not found' }
   if ((await blockedIdSet(viewer.userId)).has(post.authorId)) return { ok: false, status: 404, error: 'Not found' }
+  if (!(await canSeeSpace(viewer, post.spaceId))) return { ok: false, status: 404, error: 'Not found' }
   const poll = post.poll
   if (poll.closesAt && poll.closesAt <= now) return { ok: false, status: 409, error: 'This poll has closed.' }
   if (optionId && !poll.options.some((o) => o.id === optionId)) return { ok: false, status: 400, error: 'That option is not in this poll.' }

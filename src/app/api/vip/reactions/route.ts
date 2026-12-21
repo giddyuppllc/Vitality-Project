@@ -6,6 +6,7 @@ import { memberRateLimit } from '@/lib/vip/guard'
 import { isBlockedBetween } from '@/lib/vip/blocks'
 import { notifyLike } from '@/lib/vip/notify'
 import { REACTION_KINDS, setReaction } from '@/lib/vip/reactions'
+import { canSeeSpace } from '@/lib/vip/spaces'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,16 +41,16 @@ export async function POST(req: NextRequest) {
   let ownerId: string
   let threadPostId: string
   if (postId) {
-    const post = await prisma.vipPost.findUnique({ where: { id: postId }, select: { hiddenAt: true, authorId: true } })
-    if (!post || post.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
+    const post = await prisma.vipPost.findUnique({ where: { id: postId }, select: { hiddenAt: true, authorId: true, spaceId: true } })
+    if (!post || post.hiddenAt || !(await canSeeSpace(viewer, post.spaceId))) return vipJson({ error: 'Not found' }, { status: 404 })
     ownerId = post.authorId
     threadPostId = postId
   } else {
     const c = await prisma.vipComment.findUnique({
       where: { id: commentId! },
-      select: { hiddenAt: true, deletedAt: true, authorId: true, postId: true, post: { select: { hiddenAt: true, authorId: true } } },
+      select: { hiddenAt: true, deletedAt: true, authorId: true, postId: true, post: { select: { hiddenAt: true, authorId: true, spaceId: true } } },
     })
-    if (!c || c.hiddenAt || c.deletedAt || c.post.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
+    if (!c || c.hiddenAt || c.deletedAt || c.post.hiddenAt || !(await canSeeSpace(viewer, c.post.spaceId))) return vipJson({ error: 'Not found' }, { status: 404 })
     if (await isBlockedBetween(viewer.userId, c.post.authorId)) return vipJson({ error: 'Not found' }, { status: 404 })
     ownerId = c.authorId
     threadPostId = c.postId

@@ -11,6 +11,7 @@ import { notifyForContent } from '@/lib/vip/notify'
 import { syncPostHashtags } from '@/lib/vip/hashtags'
 import { awardPostPoints } from '@/lib/vip/engagement'
 import { checkVideoUrl, normaliseTag } from '@/lib/vip/text'
+import { canSeeSpace } from '@/lib/vip/spaces'
 import { cleanPollOptions, createPoll, pollInputSchema } from '@/lib/vip/polls'
 
 export const dynamic = 'force-dynamic'
@@ -90,6 +91,9 @@ export async function POST(req: NextRequest) {
     if (!space || space.archived) return vipJson({ error: 'That space does not exist.' }, { status: 400 })
     if (space.adminOnly && !viewer.isAdmin) {
       return vipJson({ error: 'Only the team can post in this space.' }, { status: 403 })
+    }
+    if (!(await canSeeSpace(viewer, space.id))) {
+      return vipJson({ error: 'Join this space to post in it.' }, { status: 403 })
     }
   }
   let pollOptions: string[] | null = null

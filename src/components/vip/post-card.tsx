@@ -228,10 +228,13 @@ export function PostCard({
   viewerId,
   linkToThread = true,
   canModerate = false,
+  canHideInSpace = false,
 }: {
   post: PostView
   viewerId: string
   linkToThread?: boolean
+  /** A space moderator in their own space: hide the post from the space. */
+  canHideInSpace?: boolean
   /** Team account: offers "Remove (team)" on other members' posts. */
   canModerate?: boolean
 }) {
@@ -273,6 +276,17 @@ export function PostCard({
       setDeleted(true)
       if (!linkToThread) router.replace('/feed')
     }
+  }
+
+  async function spaceHide() {
+    setMenu(false)
+    if (!confirm('Hide this post from the space? The team can see and restore it.')) return
+    const res = await fetch('/api/vip/spaces/moderate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId: post.id, action: 'hide' }),
+    })
+    if (res.ok) setDeleted(true)
   }
 
   async function teamRemove() {
@@ -382,6 +396,11 @@ export function PostCard({
                         <Ban className="h-4 w-4" aria-hidden="true" /> Block {post.author.displayName.split(/\s+/)[0]}
                       </button>
                     </>
+                  )}
+                  {canHideInSpace && !post.author.isAdmin && (
+                    <button type="button" role="menuitem" onClick={spaceHide} className={cn(itemCls, 'text-amber-200')}>
+                      <ShieldAlert className="h-4 w-4" aria-hidden="true" /> Hide (moderator)
+                    </button>
                   )}
                   {canModerate && (
                     <button type="button" role="menuitem" onClick={teamRemove} className={cn(itemCls, 'text-amber-200')}>

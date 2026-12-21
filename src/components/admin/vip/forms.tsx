@@ -62,15 +62,17 @@ export function SpaceCreateForm() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [adminOnly, setAdminOnly] = useState(false)
+  const [priv, setPriv] = useState(false)
   return (
     <form
       className="glass space-y-3 rounded-2xl p-5"
       onSubmit={async (e) => {
         e.preventDefault()
-        if (await send('/api/admin/vip/spaces', 'POST', { name, description, adminOnly }, 'Space created.')) {
+        if (await send('/api/admin/vip/spaces', 'POST', { name, description, adminOnly, visibility: priv ? 'PRIVATE' : 'OPEN' }, 'Space created.')) {
           setName('')
           setDescription('')
           setAdminOnly(false)
+          setPriv(false)
         }
       }}
     >
@@ -87,6 +89,10 @@ export function SpaceCreateForm() {
         <input type="checkbox" checked={adminOnly} onChange={(e) => setAdminOnly(e.target.checked)} className="accent-brand-500" />
         Only admins can start posts here
       </label>
+      <label className="flex items-center gap-2 text-sm text-white/70">
+        <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-brand-500" />
+        Private: members ask to join; only its members and the team see its posts
+      </label>
       <Msg msg={msg} />
       <Submit busy={busy}>Create space</Submit>
     </form>
@@ -96,16 +102,17 @@ export function SpaceCreateForm() {
 export function SpaceRowEditor({
   space,
 }: {
-  space: { id: string; name: string; description: string | null; sortOrder: number; adminOnly: boolean; archived: boolean }
+  space: { id: string; name: string; description: string | null; sortOrder: number; adminOnly: boolean; archived: boolean; visibility?: string | null }
 }) {
   const { busy, msg, send } = useSubmit()
   const [name, setName] = useState(space.name)
   const [description, setDescription] = useState(space.description ?? '')
   const [sortOrder, setSortOrder] = useState(String(space.sortOrder))
   const [adminOnly, setAdminOnly] = useState(space.adminOnly)
+  const [priv, setPriv] = useState(space.visibility === 'PRIVATE')
   return (
     <form
-      className="grid gap-2 sm:grid-cols-[1fr_1.5fr_5rem_auto_auto] sm:items-center"
+      className="grid gap-2 sm:grid-cols-[1fr_1.5fr_5rem_auto_auto_auto] sm:items-center"
       onSubmit={(e) => {
         e.preventDefault()
         send(`/api/admin/vip/spaces/${space.id}`, 'PATCH', {
@@ -113,6 +120,7 @@ export function SpaceRowEditor({
           description,
           sortOrder: Number(sortOrder) || 0,
           adminOnly,
+          visibility: priv ? 'PRIVATE' : 'OPEN',
         })
       }}
     >
@@ -121,6 +129,9 @@ export function SpaceRowEditor({
       <input aria-label="Sort order" className={adminInput} type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
       <label className="flex items-center gap-1.5 text-xs text-white/60">
         <input type="checkbox" checked={adminOnly} onChange={(e) => setAdminOnly(e.target.checked)} className="accent-brand-500" /> admins only
+      </label>
+      <label className="flex items-center gap-1.5 text-xs text-white/60">
+        <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-brand-500" /> private
       </label>
       <div className="flex items-center gap-2">
         <Submit busy={busy}>Save</Submit>
@@ -132,7 +143,7 @@ export function SpaceRowEditor({
           {space.archived ? 'Unarchive' : 'Archive'}
         </button>
       </div>
-      <div className="sm:col-span-5"><Msg msg={msg} /></div>
+      <div className="sm:col-span-6"><Msg msg={msg} /></div>
     </form>
   )
 }
