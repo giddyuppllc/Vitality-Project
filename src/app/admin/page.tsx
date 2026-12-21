@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getSiteConfig } from '@/lib/site-settings'
 import { formatPrice, formatDate } from '@/lib/utils'
 import {
   ShoppingBag,
@@ -24,6 +25,8 @@ async function getDashboardStats(adminUserId: string | null) {
   // Month-to-date window for the P&L card.
   const now = new Date()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+  // Settings → Storefront → low-stock alert level.
+  const lowStock = (await getSiteConfig()).lowStockThreshold
 
   const [
     totalOrders,
@@ -49,7 +52,7 @@ async function getDashboardStats(adminUserId: string | null) {
       include: { items: { take: 1 } },
     }),
     prisma.product.findMany({
-      where: { inventory: { lte: 5 }, status: 'ACTIVE' },
+      where: { inventory: { lte: lowStock }, status: 'ACTIVE' },
       take: 5,
       orderBy: { inventory: 'asc' },
     }),

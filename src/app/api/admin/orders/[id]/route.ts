@@ -13,6 +13,7 @@ import {
   adminAlertEmail,
 } from '@/lib/email-templates'
 import { logAudit } from '@/lib/audit'
+import { getSiteConfig } from '@/lib/site-settings'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { z } from 'zod'
 import { decrementStock } from '@/lib/inventory'
@@ -20,7 +21,6 @@ import { outstandingOrderCredit, restoreOrderCredit } from '@/lib/order-credit'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { awardPointsForOrder } from '@/lib/loyalty'
 
-const LOW_STOCK_THRESHOLD = 5
 
 const updateSchema = z.object({
   status: z.enum(['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED']).optional(),
@@ -147,6 +147,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
       // Decrement inventory on payment confirmation
       if (order) {
+        const lowStock = (await getSiteConfig()).lowStockThreshold
         for (const item of order.items) {
           if (item.variantId) {
             // Guarded: never below zero, oversell logged. src/lib/inventory.ts
@@ -158,7 +159,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               where: { id: item.variantId },
               include: { product: { select: { name: true } } },
             })
-            if (v && res.remaining <= LOW_STOCK_THRESHOLD) {
+            if (v && res.remaining <= lowStock) {
               await notifyAdmin({
                 key: 'admin.low_stock',
                 dedupeKey: `variant:${v.id}:order:${order.id}`,
@@ -178,7 +179,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
               'order-patch',
             )
             const p = await prisma.product.findUnique({ where: { id: item.productId } })
-            if (p && res.remaining <= LOW_STOCK_THRESHOLD) {
+            if (p && res.remaining <= lowStock) {
               await notifyAdmin({
                 key: 'admin.low_stock',
                 dedupeKey: `product:${p.id}:order:${order.id}`,

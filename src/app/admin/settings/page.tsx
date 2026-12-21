@@ -14,6 +14,7 @@ type Settings = {
   defaultCommissionRate: string
   // Storefront
   freeShippingThreshold: string
+  lowStockThreshold: string
   maintenanceMode: string
 
   // Fulfillment
@@ -54,6 +55,7 @@ const DEFAULTS: Settings = {
   affiliateCookieDays: '',
   defaultCommissionRate: '',
   freeShippingThreshold: '',
+  lowStockThreshold: '',
   maintenanceMode: '',
   fulfillmentAutoNotify: '',
   zelleEmail: '',
@@ -379,6 +381,7 @@ export default function AdminSettingsPage() {
           onSave={() =>
             saveSection('storefront', [
               'freeShippingThreshold',
+              'lowStockThreshold',
               'maintenanceMode',
             ])
           }
@@ -390,6 +393,16 @@ export default function AdminSettingsPage() {
             type="number"
             {...s('freeShippingThreshold')}
             placeholder="0 = always charge"
+          />
+          <Input
+            label="Low-stock alert level (units)"
+            type="number"
+            min={0}
+            max={1000}
+            step="1"
+            {...s('lowStockThreshold')}
+            placeholder={fb('lowStockThreshold')}
+            hint={hint('lowStockThreshold', 'A size at or below this many units shows as low stock on the dashboard and in the daily stock alert.')}
           />
           <label className="flex items-center gap-3 cursor-pointer pt-2">
             <input

@@ -19,6 +19,7 @@ const EDITABLE_KEYS = new Set([
   'siteEmail',
   'affiliateCookieDays',
   'defaultCommissionRate',
+  'lowStockThreshold',
   'freeShippingThreshold',
   'maintenanceMode',
   'fulfillmentAutoNotify',
@@ -60,6 +61,9 @@ function invalid(key: string, value: string): string | null {
   }
   if (key === 'defaultCommissionRate' && !(Number.isFinite(Number(value)) && +value >= 0 && +value <= 100)) {
     return 'Default commission: enter a percent from 0 to 100'
+  }
+  if (key === 'lowStockThreshold' && !(/^\d+$/.test(value) && +value <= 1000)) {
+    return 'Low-stock level: enter whole units from 0 to 1000'
   }
   if (key === 'ownerSmsNumber' && !/^\+?[0-9 ().-]{7,20}$/.test(value)) return 'Alert phone: enter a phone number'
   if ((key === 'maintenanceMode' || key === 'fulfillmentAutoNotify') && value !== 'true') {
@@ -159,6 +163,7 @@ export async function GET() {
     companyAddress: d.companyAddress,
     affiliateCookieDays: String(d.affiliateCookieDays),
     defaultCommissionRate: String(+(d.defaultCommissionRate * 100).toFixed(2)),
+    lowStockThreshold: String(d.lowStockThreshold),
   }
   return NextResponse.json({ ...result, __defaults: defaults })
 }

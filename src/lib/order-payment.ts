@@ -22,10 +22,10 @@ import { sendClubhouseWelcome } from '@/lib/vip/mailer'
 import { awardReferralOnFirstPayment } from '@/lib/vip/referrals'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { logAudit } from '@/lib/audit'
+import { getSiteConfig } from '@/lib/site-settings'
 import { tierPlanName } from '@/lib/membership-tiers'
 
 export const MEMBERSHIP_NOTE_PREFIX = 'MEMBERSHIP:'
-const LOW_STOCK_THRESHOLD = 5
 
 // If this order is a membership invoice (notes starts with "MEMBERSHIP:<id>:<tier>"),
 // flip the Membership to ACTIVE, stamp paymentConfirmedAt, push renewsAt 30d
@@ -302,6 +302,7 @@ export async function confirmOrderPayment(
     // whole branch only runs on the UNPAID→PAID transition (a repeat call hits
     // the alreadyPaid early-return). Ported from the order-detail PATCH so both
     // confirm paths now run the same full pipeline.
+    const lowStock = (await getSiteConfig()).lowStockThreshold
     for (const item of order.items) {
       try {
         if (item.variantId) {
@@ -314,7 +315,7 @@ export async function confirmOrderPayment(
             where: { id: item.variantId },
             include: { product: { select: { name: true } } },
           })
-          if (v && res.remaining <= LOW_STOCK_THRESHOLD) {
+          if (v && res.remaining <= lowStock) {
             await notifyAdmin({
               key: 'admin.low_stock',
               dedupeKey: `variant:${v.id}:order:${order.id}`,
@@ -334,7 +335,7 @@ export async function confirmOrderPayment(
             'mark-paid',
           )
           const p = await prisma.product.findUnique({ where: { id: item.productId } })
-          if (p && res.remaining <= LOW_STOCK_THRESHOLD) {
+          if (p && res.remaining <= lowStock) {
             await notifyAdmin({
               key: 'admin.low_stock',
               dedupeKey: `product:${p.id}:order:${order.id}`,
