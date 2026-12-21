@@ -1,6 +1,7 @@
 import type { Category, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { catalogCached } from '@/lib/catalog-cache'
+import { CATALOG_TAG, catalogCached } from '@/lib/catalog-cache'
+import { registerWarmer } from '@/lib/data-cache'
 import { displayPrice } from '@/lib/display-price'
 
 /**
@@ -158,6 +159,10 @@ function snapshot(): Promise<Snapshot> {
   )
 }
 
+// Reload the snapshot (and the unfiltered CoA list) in the background right
+// after an admin save and at server start, so no visitor pays for it.
+registerWarmer(CATALOG_TAG, 'catalog-snapshot', () => Promise.all([snapshot(), getCoaList('')]))
+
 // ─── shapes ──────────────────────────────────────────────────────────────
 
 /**
@@ -293,6 +298,19 @@ export async function getActiveCategories(): Promise<Category[]> {
  */
 export async function getShopNavCategories(): Promise<{ slug: string; name: string }[]> {
   return (await getActiveCategories()).filter((c) => c.slug !== 'stacks').map((c) => ({ slug: c.slug, name: c.name }))
+}
+
+/**
+ * /shop: categories with an ACTIVE product, by name, with how many — from the
+ * snapshot (the page used to run its own count query on every view).
+ */
+export async function getShopCategoryCards(): Promise<Array<Pick<Category, 'id' | 'name' | 'slug' | 'description' | 'image'> & { productCount: number }>> {
+  const s = await snapshot()
+  const counts = new Map<string, number>()
+  for (const p of s.products) if (p.categoryId) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1)
+  return s.categories
+    .filter((c) => counts.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, image: c.image, productCount: counts.get(c.id)! }))
 }
 
 // ─── /products/[slug] ────────────────────────────────────────────────────

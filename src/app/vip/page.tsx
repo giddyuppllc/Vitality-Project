@@ -6,16 +6,13 @@ import {
   PlayCircle, Route, ShieldCheck, Sparkles, Users,
 } from 'lucide-react'
 import type { MembershipTier } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
 import { getVipViewer, PAID_TIERS, TIER_RANK } from '@/lib/vip/access'
 import { getTierBenefits } from '@/lib/tier-benefits'
 import { GLOBAL_LINKS, globalUrl } from '@/lib/vip/links'
 import { VIP_COPY, faq, tierBullets } from '@/lib/vip/copy'
 import { LANDING, LANDING_FAQ_EXTRA } from '@/lib/vip/landing-copy'
-import { getTierRewardSettings } from '@/lib/vip/rewards'
-import { getVipSettings } from '@/lib/vip/settings'
-import { getEarningRules } from '@/lib/vip/earning'
 import { ART } from '@/lib/vip/art'
+import { getVipLandingData } from '@/lib/vip/landing-data'
 import { Wordmark } from '@/components/vip/ui'
 import { VipLogo } from '@/components/vip/brand/vip-logo'
 import { SignOutButton } from '@/components/vip/sign-out-button'
@@ -35,27 +32,16 @@ const usd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 :
  * chosen tier preselected. Every number is live data or a live setting.
  */
 export default async function VipLanding() {
-  const viewer = await getVipViewer()
+  // Together: the viewer (per request) and the public data (cached — one
+  // entry from lib/vip/landing-data instead of six queries per view).
+  const [viewer, TIER_BENEFITS, { credits, settings, rules, courses, tracks, upcoming }] = await Promise.all([
+    getVipViewer(),
+    getTierBenefits(),
+    getVipLandingData(),
+  ])
   if (viewer?.isMember) redirect('/dashboard')
 
-  const TIER_BENEFITS = await getTierBenefits()
   const names = { NONE: TIER_BENEFITS.NONE.label, CLUB: TIER_BENEFITS.CLUB.label, PLUS: TIER_BENEFITS.PLUS.label, PREMIUM: TIER_BENEFITS.PREMIUM.label }
-  const [credits, settings, rules, courses, tracks, upcoming] = await Promise.all([
-    getTierRewardSettings(),
-    getVipSettings(),
-    getEarningRules(),
-    prisma.vipCourse.findMany({ where: { published: true }, select: { minTier: true, purchaseOnly: true } }),
-    prisma.vipTrack.findMany({
-      where: { published: true, courses: { some: { published: true } } },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { title: true },
-    }),
-    prisma.vipEvent.findMany({
-      where: { published: true, cancelledAt: null, startsAt: { gte: new Date() } },
-      select: { minTier: true },
-      take: 100,
-    }),
-  ])
   const included = (t: MembershipTier) => courses.filter((c) => !c.purchaseOnly && TIER_RANK[t] >= TIER_RANK[c.minTier === 'NONE' ? 'CLUB' : c.minTier]).length
   const sessionsFor = (t: MembershipTier) => upcoming.filter((e) => TIER_RANK[t] >= TIER_RANK[e.minTier === 'NONE' ? 'CLUB' : e.minTier]).length
   const lessonPts = rules['vip.points.lesson']

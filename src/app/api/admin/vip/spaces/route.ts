@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { invalidateSpaces } from '@/lib/vip/feed'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdminApi } from '@/lib/vip/access'
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
       adminOnly: !!parsed.data.adminOnly,
     },
   })
+  invalidateSpaces()
   await logAudit({ userId: gate.userId, action: 'vip.space.create', entityType: 'VipSpace', entityId: space.id })
   return NextResponse.json({ space }, { status: 201 })
 }

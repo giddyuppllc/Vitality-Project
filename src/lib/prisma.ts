@@ -44,10 +44,23 @@ function isTransientConnectionError(err: unknown): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// PRISMA_QUERY_LOG=1: one stdout line per query ("[prisma:q] <ms>ms <sql>"),
+// for counting round trips per page (each costs a Neon round trip in prod).
+// Off by default; diagnostics only.
+const QUERY_LOG = process.env.PRISMA_QUERY_LOG === '1'
+
 function createPrismaClient() {
-  return new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
-  }).$extends({
+  const base = QUERY_LOG
+    ? new PrismaClient({ log: [{ emit: 'event', level: 'query' }, 'error'] })
+    : new PrismaClient({
+        log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+      })
+  if (QUERY_LOG) {
+    ;(base as unknown as PrismaClient<Prisma.PrismaClientOptions, 'query'>).$on('query', (e) => {
+      console.log(`[prisma:q] ${e.duration}ms @${new Date(e.timestamp).getTime() % 100000} ${e.query.replace(/\s+/g, ' ').slice(0, 160)}`)
+    })
+  }
+  return base.$extends({
     query: {
       async $allOperations({ args, query }) {
         let lastError: unknown

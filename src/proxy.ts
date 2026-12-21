@@ -12,6 +12,7 @@ import {
   resolveSite,
   routeFor,
 } from '@/lib/vip/host'
+import { EDGE_CDN_HEADER, EDGE_PRIVATE_VALUE, applyEdgeHeaders, edgeCacheDecision } from '@/lib/edge-cache'
 
 /**
  * Host-based split between the two front-ends of this one app
@@ -48,7 +49,10 @@ if (process.env.NEXT_PHASE !== 'phase-production-build') void loadMaintenance().
 
 async function maintenanceGate(request: NextRequest): Promise<NextResponse> {
   if ((await sessionRole(request)) === 'ADMIN') return route(request)
-  return maintenanceResponse(request.nextUrl.pathname)
+  const res = maintenanceResponse(request.nextUrl.pathname)
+  // Never let the edge keep the maintenance page (or an admin's view of the store).
+  res.headers.set(EDGE_CDN_HEADER, EDGE_PRIVATE_VALUE)
+  return res
 }
 
 function resolveSiteFor(request: NextRequest) {
@@ -86,7 +90,9 @@ async function sessionRole(request: NextRequest): Promise<unknown> {
 
 async function guardAdmin(request: NextRequest): Promise<NextResponse> {
   if ((await sessionRole(request)) !== 'ADMIN') {
-    return NextResponse.redirect(publicUrl(request, '/auth/login'), { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.redirect(publicUrl(request, '/auth/login'), {
+      headers: { 'Cache-Control': 'no-store', [EDGE_CDN_HEADER]: EDGE_PRIVATE_VALUE },
+    })
   }
   return route(request)
 }
@@ -134,6 +140,26 @@ function route(request: NextRequest): NextResponse {
   // the sitemap listing them (lib/vip/host.ts isVipIndexable).
   if (site === 'vip' && !(decision.kind === 'rewrite' && isVipIndexable(pathname))) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
+  }
+
+  // Cloudflare edge caching (lib/edge-cache.ts): public, session-independent
+  // pages may be kept at the edge; private areas never. Off for the 404
+  // rewrite, and in dev while a ?__host= pin is in play.
+  if (decision.kind !== 'not-found' && !devParam) {
+    applyEdgeHeaders(
+      site,
+      edgeCacheDecision(site, {
+        method: request.method,
+        pathname,
+        searchParams,
+        header: (name) => request.headers.get(name),
+        cookieNames: request.cookies.getAll().map((c) => c.name),
+      }),
+      response.headers,
+      pathname,
+    )
+  } else {
+    response.headers.set(EDGE_CDN_HEADER, EDGE_PRIVATE_VALUE)
   }
 
   if (process.env.NODE_ENV !== 'production' && devParam) {

@@ -62,4 +62,10 @@ export async function setVipSettings(values: Partial<VipSettings>): Promise<void
       create: { key: k, value: String(v) },
     })
   }
+  // The clubhouse landing shows some of these (lib/vip/landing-data) —
+  // lazy import: landing-data imports this module.
+  const { invalidateVipPublic } = await import('@/lib/vip/landing-data')
+  invalidateVipPublic()
+  const { purgeEdgeHtml } = await import('@/lib/cloudflare-purge')
+  purgeEdgeHtml('vip-settings')
 }

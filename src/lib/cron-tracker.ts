@@ -77,6 +77,13 @@ export async function trackCronRun<T extends Record<string, unknown>>(
         .catch((err2) => console.error('[cron-tracker] failure update failed:', err2))
     }
     console.error(`[cron-tracker] ${job} failed:`, err)
+    // Owner-readable error log (/admin/system). Lazy, like the alert below.
+    try {
+      const { recordServerError } = await import('@/lib/server-errors')
+      await recordServerError({ source: 'cron', error: err, path: job })
+    } catch {
+      /* never let logging change the cron's outcome */
+    }
     // Ring the admin bell (once per failed run). Imported lazily so this
     // module keeps no static dependency on the notification engine.
     try {

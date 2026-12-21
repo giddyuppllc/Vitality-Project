@@ -2,6 +2,7 @@ import type { MembershipTier, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import type { VipViewer } from './access'
 import { blockedIdSet } from './blocks'
+import { cached, invalidateTags } from '@/lib/data-cache'
 
 /**
  * Read models for the community, shared by the server pages and the JSON
@@ -269,12 +270,31 @@ export async function getThread(
   return { post: toPost(post), comments: top.filter((c) => !c.deleted || c.replies.length > 0 || viewer.isAdmin) }
 }
 
+/**
+ * The community spaces (same for every member): read by the members' shell on
+ * every page, so cached; the admin space editor invalidates at once
+ * (invalidateSpaces).
+ */
+export const VIP_SPACES_TAG = 'vip-spaces'
+
 export async function listSpaces() {
-  return prisma.vipSpace.findMany({
-    where: { archived: false },
-    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    select: { id: true, slug: true, name: true, description: true, adminOnly: true },
-  })
+  return cached(
+    'vip:spaces',
+    [VIP_SPACES_TAG],
+    5 * 60_000,
+    () =>
+      prisma.vipSpace.findMany({
+        where: { archived: false },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        select: { id: true, slug: true, name: true, description: true, adminOnly: true },
+      }),
+    { staleMs: 24 * 60 * 60_000 },
+  )
+}
+
+/** After any write to vip_spaces. */
+export function invalidateSpaces(): void {
+  invalidateTags(VIP_SPACES_TAG)
 }
 
 export { authorSelect }

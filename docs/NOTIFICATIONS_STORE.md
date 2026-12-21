@@ -164,6 +164,7 @@ Research-Use-Only footer.
 | `admin.membership_lapsed` | A membership is paused for non-payment. | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Membership paused: {name} | Admin alert | `notify.admin.membership_lapsed.inapp` | new |
 | `admin.email_failed` | Any notification above fails at the email provider (retried automatically, up to 3 tries). | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Email failed: {notification} to {recipient} | Admin alert | `notify.admin.email_failed.inapp` | new |
 | `admin.cron_failed` | Any cron job throws (see Cron Status). | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Scheduled job failed: {job} | Admin alert | `notify.admin.cron_failed.inapp` | new |
+| `admin.cron_overdue` | A scheduled job that has run before has not succeeded for twice its interval (checked every 10 minutes; see System health). | Owner (ADMIN_EMAIL / bell) | Email + Admin in-app (bell) | Scheduled job overdue: {job} | Admin alert | `notify.admin.cron_overdue.email` (default off)<br>`notify.admin.cron_overdue.inapp` (default off) | new |
 
 
 ## Other channels and surfaces

@@ -155,6 +155,7 @@ export const NOTIFICATIONS = [
   { key: 'admin.membership_lapsed', label: 'Member lapsed (benefits paused)', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Membership paused: {name}', trigger: 'A membership is paused for non-payment.', status: 'new' },
   { key: 'admin.email_failed', label: 'An email failed to send', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Email failed: {notification} to {recipient}', trigger: 'Any notification above fails at the email provider (retried automatically, up to 3 tries).', status: 'new' },
   { key: 'admin.cron_failed', label: 'Scheduled job failed', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['inapp'], subject: 'Scheduled job failed: {job}', trigger: 'Any cron job throws (see Cron Status).', status: 'new' },
+  { key: 'admin.cron_overdue', label: 'Scheduled job overdue', group: 'Admin alerts', audience: 'admin', kind: A, channels: ['email', 'inapp'], subject: 'Scheduled job overdue: {job}', trigger: 'A scheduled job that has run before has not succeeded for twice its interval (checked every 10 minutes; see System health).', defaultOff: ['email', 'inapp'], status: 'new' },
 ] as const satisfies readonly NotificationDef[]
 
 export type NotificationKey = (typeof NOTIFICATIONS)[number]['key']
