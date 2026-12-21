@@ -115,7 +115,7 @@ describe('content compliance filter (lib/community-compliance.ts)', () => {
       const dm = await as(ann, conversation.POST, req(`/api/vip/messages/${conv.data.id}`, { body: { body: 'cash app me $50 each' } }), { id: conv.data.id })
       expect(dm.status).toBe(422)
       // DMs are never auto-flagged (no machine-opened conversations).
-      expect((await as(ann, conversation.POST, req(`/api/vip/messages/${conv.data.id}`, { body: { body: uniq('magnesium 400 mg?') } }), { id: conv.data.id })).status).toBe(201)
+      expect((await as(ann, conversation.POST, req(`/api/vip/messages/${conv.data.id}`, { body: { body: `magnesium 400 mg? (${++n})` } }  /* no random suffix: letters like 'bid'/'tid' would read as dosing */), { id: conv.data.id })).status).toBe(201)
       expect(await prisma.vipReport.count({ where: { conversationId: conv.data.id } })).toBe(0)
 
       expect((await as(ann, profileApi.PATCH, req('/api/vip/profile', { method: 'PATCH', body: { bio: 'Wholesale pricing, DM for prices' } }))).status).toBe(422)
