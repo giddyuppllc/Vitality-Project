@@ -37,6 +37,11 @@ export function ReorderButton({ lines, skipped, compact = false }: { lines: Reor
       >
         <RotateCcw className="w-4 h-4" /> {done ? 'Added to cart' : 'Buy again'}
       </button>
+      {compact && skipped.length > 0 ? (
+        <p className="text-[11px] text-white/40 mt-1" title={`No longer available: ${skipped.join(', ')}`}>
+          {skipped.length} item{skipped.length === 1 ? '' : 's'} no longer sold
+        </p>
+      ) : null}
       {!compact && skipped.length > 0 ? (
         <p className="text-xs text-white/45">Not added (no longer available): {skipped.join(', ')}</p>
       ) : null}

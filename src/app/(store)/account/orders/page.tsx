@@ -6,6 +6,9 @@ import { formatPrice, formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Package } from 'lucide-react'
+import { reorderLines } from '@/lib/reorder'
+import { ReorderButton } from '@/components/store/reorder-button'
+import { isTrainingInvoice } from '@/lib/vip/training-invoice'
 
 const statusVariant: Record<string, 'default' | 'success' | 'warning' | 'danger' | 'info'> = {
   PENDING: 'warning',
@@ -52,6 +55,14 @@ export default async function OrdersPage({
   ])
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+
+  // "Buy again" per row (refs only — the cart re-prices at today's prices).
+  // Membership / training invoices aren't products, so they get none.
+  const reorders = await Promise.all(
+    orders.map((o) =>
+      o.notes?.startsWith('MEMBERSHIP:') || isTrainingInvoice(o.notes) ? null : reorderLines(o.items),
+    ),
+  )
 
   function buildUrl(overrides: Record<string, string>) {
     const p = new URLSearchParams()
@@ -129,34 +140,47 @@ export default async function OrdersPage({
         </div>
       ) : (
         <div className="space-y-3">
-          {orders.map((order) => (
-            <Link key={order.id} href={`/account/orders/${order.id}`}>
-              <div className="glass rounded-2xl p-5 card-hover cursor-pointer">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-3 mb-1">
-                      <span className="font-mono font-bold text-brand-400">
-                        {order.orderNumber}
-                      </span>
-                      <Badge variant={statusVariant[order.status] ?? 'default'}>
-                        {order.status}
+          {orders.map((order, idx) => {
+            const reorder = reorders[idx]
+            return (
+              // The row is a card holding a link AND a button side by side —
+              // never a button inside the link.
+              <div key={order.id} className="glass rounded-2xl card-hover flex flex-col sm:flex-row sm:items-stretch">
+                <Link
+                  href={`/account/orders/${order.id}`}
+                  className="flex-1 min-w-0 p-5 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-3 mb-1">
+                        <span className="font-mono font-bold text-brand-400">
+                          {order.orderNumber}
+                        </span>
+                        <Badge variant={statusVariant[order.status] ?? 'default'}>
+                          {order.status}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-white/40">
+                        {formatDate(order.createdAt)} &middot; {order.items.length} item
+                        {order.items.length !== 1 ? 's' : ''}
+                      </p>
+                    </div>
+                    <div className="sm:text-right">
+                      <p className="font-bold text-lg">{formatPrice(order.total)}</p>
+                      <Badge variant={order.paymentStatus === 'PAID' ? 'success' : 'warning'}>
+                        {order.paymentStatus}
                       </Badge>
                     </div>
-                    <p className="text-sm text-white/40">
-                      {formatDate(order.createdAt)} &middot; {order.items.length} item
-                      {order.items.length !== 1 ? 's' : ''}
-                    </p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold text-lg">{formatPrice(order.total)}</p>
-                    <Badge variant={order.paymentStatus === 'PAID' ? 'success' : 'warning'}>
-                      {order.paymentStatus}
-                    </Badge>
+                </Link>
+                {reorder && reorder.lines.length > 0 && (
+                  <div className="px-5 pb-4 sm:pb-0 sm:pl-0 sm:pr-5 flex items-center">
+                    <ReorderButton lines={reorder.lines} skipped={reorder.skipped} compact />
                   </div>
-                </div>
+                )}
               </div>
-            </Link>
-          ))}
+            )
+          })}
         </div>
       )}
 
