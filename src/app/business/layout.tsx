@@ -10,7 +10,7 @@ export default async function BusinessLayout({ children }: { children: React.Rea
   const session = await getServerSession(authOptions)
 
   if (!session) {
-    redirect('/auth/login')
+    redirect('/auth/login?callbackUrl=/business')
   }
 
   // Check user has an OrgMember record
