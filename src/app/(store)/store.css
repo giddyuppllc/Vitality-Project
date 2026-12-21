@@ -68,6 +68,11 @@
 #store-header[data-scrolled] .store-nav:hover {
   background-color: rgba(13, 15, 34, 0.9);
 }
+/* Phones: the bar is small and always over content, so keep it solid. */
+@media (max-width: 767.98px) {
+  #store-header .store-nav,
+  #store-header .store-nav:hover { background-color: rgba(13, 15, 34, 0.92); }
+}
 /* Nav links: an underline that draws in from the left. */
 .store-nav-link { position: relative; }
 .store-nav-link::after {

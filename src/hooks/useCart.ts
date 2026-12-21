@@ -27,6 +27,24 @@ import type { CartState } from '@/types'
  * Derive it with the selector below instead, which recomputes on every change
  * and cannot go stale.
  */
+/**
+ * Whether the persisted cart has been read back from localStorage yet.
+ *
+ * The server renders with an empty cart because localStorage does not exist
+ * there. Without this flag the first client paint also shows empty, then the
+ * cart appears a moment later — which reads as "my cart vanished". Components
+ * can hold the badge back until this is true instead of rendering a wrong
+ * number and correcting it.
+ *
+ * Declared BEFORE useCart on purpose: persist rehydrates from localStorage
+ * synchronously while useCart is being created, and its callback sets this
+ * flag. Declared after, the callback hit the temporal dead zone, threw, and
+ * the flag never flipped, so the cart badge never appeared at all.
+ */
+export const useCartHydrated = create<{ hydrated: boolean }>(() => ({
+  hydrated: false,
+}))
+
 export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
@@ -161,15 +179,3 @@ export function useCartItemCount(): number {
   return useCart((state) => state.items.reduce((sum, i) => sum + i.quantity, 0))
 }
 
-/**
- * Whether the persisted cart has been read back from localStorage yet.
- *
- * The server renders with an empty cart because localStorage does not exist
- * there. Without this flag the first client paint also shows empty, then the
- * cart appears a moment later — which reads as "my cart vanished". Components
- * can hold the badge back until this is true instead of rendering a wrong
- * number and correcting it.
- */
-export const useCartHydrated = create<{ hydrated: boolean }>(() => ({
-  hydrated: false,
-}))

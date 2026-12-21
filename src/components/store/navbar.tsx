@@ -220,7 +220,7 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
 
       {/* Search drawer */}
       {searchOpen && (
-        <div className="store-drop border-t border-white/10 bg-dark-900/70 backdrop-blur px-4 py-3">
+        <div className="store-drop border-t border-white/10 bg-[#0d0f22]/95 backdrop-blur-xl px-4 py-3">
           <div className="max-w-2xl mx-auto">
             <SearchBar autoFocus variant="full" onClose={() => setSearchOpen(false)} />
           </div>
@@ -229,7 +229,7 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
 
       {/* Mobile nav */}
       {mobileOpen && (
-        <div className="store-drop md:hidden border-t border-white/10 px-4 py-4 space-y-1 max-h-[75dvh] overflow-y-auto overscroll-contain">
+        <div className="store-drop md:hidden border-t border-white/10 bg-[#0d0f22]/95 backdrop-blur-xl px-4 py-4 space-y-1 max-h-[75dvh] overflow-y-auto overscroll-contain shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]">
           <p className="text-xs font-medium text-white/30 uppercase tracking-wider px-3 pb-1">Shop</p>
           {shopCategories.map((cat) => (
             <Link
