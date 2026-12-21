@@ -34,7 +34,7 @@ export async function trendingHashtags(opts: { days?: number; take?: number } = 
   const since = new Date(Date.now() - (opts.days ?? 7) * 24 * 3600e3)
   const rows = await prisma.vipPostHashtag.groupBy({
     by: ['tag'],
-    where: { createdAt: { gte: since }, post: { hiddenAt: null } },
+    where: { createdAt: { gte: since, lte: new Date() }, post: { hiddenAt: null } },
     _count: { _all: true },
     orderBy: [{ _count: { tag: 'desc' } }, { tag: 'asc' }],
     take: opts.take ?? 10,
@@ -48,7 +48,7 @@ export async function searchHashtags(term: string, take = 12): Promise<TagCount[
   if (!t || !/^[a-z0-9_]+$/.test(t)) return []
   const rows = await prisma.vipPostHashtag.groupBy({
     by: ['tag'],
-    where: { tag: { contains: t }, post: { hiddenAt: null } },
+    where: { tag: { contains: t }, createdAt: { lte: new Date() }, post: { hiddenAt: null } },
     _count: { _all: true },
     orderBy: [{ _count: { tag: 'desc' } }, { tag: 'asc' }],
     take: 50,

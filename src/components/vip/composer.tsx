@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ImagePlus, ListChecks, Loader2, Plus, Video, X } from 'lucide-react'
+import { CalendarClock, ImagePlus, ListChecks, Loader2, Plus, Video, X } from 'lucide-react'
 import { MAX_POLL_OPTIONS, MAX_POLL_OPTION_CHARS, MIN_POLL_OPTIONS, POLL_DURATIONS } from '@/lib/vip/poll-limits'
 import { Avatar } from './ui'
 import { MentionTextarea } from './mention-textarea'
@@ -66,6 +66,8 @@ export function Composer({
   const [showPoll, setShowPoll] = useState(false)
   const [pollOptions, setPollOptions] = useState<string[]>(['', ''])
   const [pollDays, setPollDays] = useState<number | null>(3)
+  const [showSchedule, setShowSchedule] = useState(false)
+  const [scheduleAt, setScheduleAt] = useState('')
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -164,6 +166,7 @@ export function Composer({
         videoUrl: showVideo && videoUrl.trim() ? videoUrl.trim() : null,
         isAnnouncement: announce,
         poll: showPoll ? { options: pollOptions.map((o) => o.trim()).filter(Boolean), closesInDays: pollDays } : null,
+        scheduledFor: isAdmin && showSchedule && scheduleAt ? new Date(scheduleAt).toISOString() : null,
       }),
     })
     const data = await res.json().catch(() => ({}))
@@ -173,7 +176,10 @@ export function Composer({
       return
     }
     const pts = (data.points?.firstPost ?? 0) + (data.points?.postDay ?? 0)
-    if (pts > 0) setEarned(`Posted · +${pts} points`)
+    if (data.scheduledFor) setEarned(`Scheduled for ${new Date(data.scheduledFor).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`)
+    else if (pts > 0) setEarned(`Posted · +${pts} points`)
+    setShowSchedule(false)
+    setScheduleAt('')
     setBody('')
     setImages([])
     setVideoUrl('')
@@ -353,13 +359,35 @@ export function Composer({
             Announcement
           </label>
         )}
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setShowSchedule((v) => !v)}
+            aria-pressed={showSchedule}
+            className={`vip-focus inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm hover:bg-white/[0.06] hover:text-white ${showSchedule ? 'bg-white/[0.06] text-white' : 'text-white/70'}`}
+          >
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+            Schedule
+          </button>
+        )}
+        {isAdmin && showSchedule && (
+          <label className="vip-swap inline-flex items-center gap-1.5 text-sm text-white/60">
+            <span className="sr-only">Publish at</span>
+            <input
+              type="datetime-local"
+              value={scheduleAt}
+              onChange={(e) => setScheduleAt(e.target.value)}
+              className="vip-focus h-8 rounded-lg border border-white/10 bg-[#161a33] px-2 text-sm text-white/80 [color-scheme:dark]"
+            />
+          </label>
+        )}
         <button
           type="submit"
           disabled={busy || uploading > 0 || !body.trim() || (showPoll && pollOptions.filter((o) => o.trim()).length < MIN_POLL_OPTIONS)}
           className="vip-focus ml-auto inline-flex h-9 items-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-40"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          Post
+          {isAdmin && showSchedule && scheduleAt ? 'Schedule' : 'Post'}
         </button>
       </div>
     </form>

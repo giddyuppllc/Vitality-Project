@@ -56,6 +56,8 @@ const createSchema = z.object({
   isAnnouncement: z.boolean().optional(),
   // A poll: the post body is the question (lib/vip/polls.ts).
   poll: pollInputSchema.nullish(),
+  // Team only: publish later (ISO time, up to 60 days ahead).
+  scheduledFor: z.string().datetime({ offset: true }).nullish(),
 })
 
 /** POST /api/vip/posts — start a post (up to 6 images, an optional video link). */
@@ -96,6 +98,14 @@ export async function POST(req: NextRequest) {
       return vipJson({ error: 'Join this space to post in it.' }, { status: 403 })
     }
   }
+  let scheduledFor: Date | null = null
+  if (parsed.data.scheduledFor) {
+    if (!viewer.isAdmin) return vipJson({ error: 'Only the team can schedule posts.' }, { status: 403 })
+    const at = new Date(parsed.data.scheduledFor)
+    if (at.getTime() < Date.now() + 60_000) return vipJson({ error: 'Pick a time at least a minute from now.' }, { status: 400 })
+    if (at.getTime() > Date.now() + 60 * 86400e3) return vipJson({ error: 'Schedule up to 60 days ahead.' }, { status: 400 })
+    scheduledFor = at
+  }
   let pollOptions: string[] | null = null
   if (parsed.data.poll) {
     const cleaned = cleanPollOptions(parsed.data.poll.options)
@@ -120,6 +130,9 @@ export async function POST(req: NextRequest) {
         videoUrl,
         // Announcements are an admin-only flag.
         isAnnouncement: viewer.isAdmin ? !!parsed.data.isAnnouncement : false,
+        // Scheduled: the post's time IS the publish time; scheduledAt holds it
+        // until the publish sweep sends its @mention notifications.
+        ...(scheduledFor ? { createdAt: scheduledFor, scheduledAt: scheduledFor } : {}),
         images: { create: images.map((url, i) => ({ url, sortOrder: i })) },
       },
       select: { id: true, createdAt: true },
@@ -131,6 +144,7 @@ export async function POST(req: NextRequest) {
   if (compliance.action === 'review' && compliance.category) {
     await flagForReview({ authorId: viewer.userId, postId: post.id, category: compliance.category, matched: compliance.matched })
   }
+  if (scheduledFor) return vipJson({ ok: true, id: post.id, scheduledFor: scheduledFor.toISOString() }, { status: 201 })
   await notifyForContent({ actorId: viewer.userId, body, postId: post.id })
   const points = await awardPostPoints(viewer.userId, post.createdAt)
   return vipJson({ ok: true, id: post.id, points }, { status: 201 })

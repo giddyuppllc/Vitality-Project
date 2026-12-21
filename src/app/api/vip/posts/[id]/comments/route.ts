@@ -35,11 +35,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const post = await prisma.vipPost.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true, hiddenAt: true, spaceId: true },
+    select: { id: true, authorId: true, hiddenAt: true, spaceId: true, createdAt: true },
   })
   if (!post || post.hiddenAt) return vipJson({ error: 'Not found' }, { status: 404 })
   if (await isBlockedBetween(viewer.userId, post.authorId)) return vipJson({ error: 'Not found' }, { status: 404 })
   if (!(await canSeeSpace(viewer, post.spaceId))) return vipJson({ error: 'Not found' }, { status: 404 })
+  if (!viewer.isAdmin && post.createdAt > new Date()) return vipJson({ error: 'Not found' }, { status: 404 })
 
   let parentId: string | null = null
   let parentAuthorId: string | undefined

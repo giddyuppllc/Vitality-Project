@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import {
-  Ban, Bookmark, Check, Flag, ImagePlus, Link2, Loader2, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Send, ShieldAlert, Trash2, VolumeX,
+  Ban, Bookmark, CalendarClock, Check, Flag, ImagePlus, Link2, Loader2, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Send, ShieldAlert, Trash2, VolumeX,
 } from 'lucide-react'
 import type { PostView } from '@/lib/vip/feed'
 import { renderPostBody } from '@/lib/vip/text'
@@ -307,8 +307,14 @@ export function PostCard({
       className={cn('vip-surface p-4 sm:p-5', post.isAnnouncement && 'border-brand-400/35 bg-brand-950/40')}
       aria-labelledby={`post-${post.id}-author`}
     >
-      {(post.pinned || post.isAnnouncement) && (
+      {(post.pinned || post.isAnnouncement || post.scheduled) && (
         <div className="mb-3 flex flex-wrap gap-2 text-[11px] font-semibold uppercase tracking-wider text-brand-200">
+          {post.scheduled && (
+            <span className="inline-flex items-center gap-1 text-amber-200">
+              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" /> Scheduled · only the team sees it until{' '}
+              {new Date(post.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+            </span>
+          )}
           {post.pinned && (
             <span className="inline-flex items-center gap-1"><Pin className="h-3.5 w-3.5" aria-hidden="true" /> Pinned</span>
           )}

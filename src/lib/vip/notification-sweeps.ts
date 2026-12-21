@@ -1,3 +1,4 @@
+import { publishScheduledPosts } from './scheduled-posts'
 import { createHash } from 'node:crypto'
 import type { MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -1106,6 +1107,7 @@ export async function runVipLifecycle(opts: { now?: Date; dryRun?: boolean; only
   const local = zonedParts(o.now, o.tz)
   const parts: Array<[string, boolean, (x: SweepOpts) => Promise<unknown>]> = [
     ['members', true, sweepMemberStates],
+    ['scheduled-posts', true, (x) => publishScheduledPosts(x.now)],
     ['rsvps', true, (x) => sweepRsvps(x)],
     ['events', true, (x) => sweepEvents(x)],
     ['rewards', true, (x) => sweepRewards(x)],

@@ -81,6 +81,8 @@ export interface PostView {
   myReaction: ReactionKind | null
   reactionCounts: ReactionCounts
   poll: PollView | null
+  /** A team post scheduled for later (only the team sees it until createdAt). */
+  scheduled: boolean
 }
 
 const postInclude = (viewerId: string) =>
@@ -117,6 +119,7 @@ function toPost(p: PostRow): PostView {
     myReaction: p.reactions[0] && isReactionKind(p.reactions[0].kind) ? p.reactions[0].kind : null,
     reactionCounts: {},
     poll: null,
+    scheduled: p.createdAt.getTime() > Date.now(),
   }
 }
 
@@ -158,6 +161,8 @@ export async function listFeed(args: {
 }): Promise<{ pinned: PostView[]; posts: PostView[]; nextCursor: string | null }> {
   const q = args.q?.trim().slice(0, 100) || null
   const where: Prisma.VipPostWhereInput = { hiddenAt: null, author: activeAuthor }
+  // Scheduled team posts (createdAt in the future) stay with the team until then.
+  if (!args.viewer.isAdmin) where.createdAt = { lte: new Date() }
   if (args.space) where.space = { slug: args.space, archived: false }
   if (q) where.body = { contains: q, mode: 'insensitive' }
   if (args.tag) where.hashtags = { some: { tag: args.tag } }
@@ -187,7 +192,7 @@ export async function listFeed(args: {
   if (args.sort === 'top') {
     const offset = Math.min(Math.max(Number.parseInt((args.cursor ?? '').replace(/^o:/, ''), 10) || 0, 0), 1000)
     const rows = await prisma.vipPost.findMany({
-      where: { ...where, createdAt: { gte: new Date(Date.now() - TOP_WINDOW_DAYS * 86400e3) } },
+      where: { ...where, createdAt: { gte: new Date(Date.now() - TOP_WINDOW_DAYS * 86400e3), lte: new Date() } },
       include,
       orderBy: [{ reactions: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }],
       skip: offset,
@@ -235,7 +240,7 @@ export async function listBookmarks(args: {
   const rows = await prisma.vipBookmark.findMany({
     where: {
       userId: args.viewer.userId,
-      post: { hiddenAt: null, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}), ...visiblePostWhere(hiddenSpaces) },
+      post: { hiddenAt: null, createdAt: { lte: new Date() }, author: activeAuthor, ...(hidden.size ? { authorId: { notIn: [...hidden] } } : {}), ...visiblePostWhere(hiddenSpaces) },
     },
     include: { post: { include: postInclude(args.viewer.userId) } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -251,6 +256,7 @@ export async function listBookmarks(args: {
 export async function getPostView(viewer: VipViewer, postId: string): Promise<PostView | null> {
   const p = await prisma.vipPost.findFirst({ where: { id: postId, author: activeAuthor }, include: postInclude(viewer.userId) })
   if (!p || p.hiddenAt) return null
+  if (!viewer.isAdmin && p.createdAt > new Date()) return null
   if ((await blockedIdSet(viewer.userId)).has(p.authorId)) return null
   if (p.spaceId && (await hiddenSpaceIds(viewer)).includes(p.spaceId)) return null
   return (await decorate([p], viewer))[0]
@@ -281,6 +287,7 @@ export async function getThread(
   const post = await prisma.vipPost.findFirst({ where: { id: postId, ...(viewer.isAdmin ? {} : { author: activeAuthor }) }, include })
   if (!post) return null
   if (post.hiddenAt && !viewer.isAdmin) return null
+  if (!viewer.isAdmin && post.createdAt > new Date()) return null
   const hidden = await blockedIdSet(viewer.userId)
   if (hidden.has(post.authorId)) return null
   if (post.spaceId && (await hiddenSpaceIds(viewer)).includes(post.spaceId)) return null

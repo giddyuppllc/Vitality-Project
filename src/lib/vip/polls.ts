@@ -100,9 +100,9 @@ export type VoteResult = { ok: true; poll: PollView } | { ok: false; status: num
 export async function votePoll(viewer: VipViewer, postId: string, optionId: string | null, now = new Date()): Promise<VoteResult> {
   const post = await prisma.vipPost.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true, hiddenAt: true, spaceId: true, author: { select: { vipProfile: { select: { deactivatedAt: true } } } }, poll: { select: { id: true, closesAt: true, options: { select: { id: true } } } } },
+    select: { id: true, authorId: true, hiddenAt: true, spaceId: true, createdAt: true, author: { select: { vipProfile: { select: { deactivatedAt: true } } } }, poll: { select: { id: true, closesAt: true, options: { select: { id: true } } } } },
   })
-  if (!post || post.hiddenAt || post.author.vipProfile?.deactivatedAt || !post.poll) return { ok: false, status: 404, error: 'Not found' }
+  if (!post || post.hiddenAt || post.author.vipProfile?.deactivatedAt || !post.poll || (!viewer.isAdmin && post.createdAt > now)) return { ok: false, status: 404, error: 'Not found' }
   if ((await blockedIdSet(viewer.userId)).has(post.authorId)) return { ok: false, status: 404, error: 'Not found' }
   if (!(await canSeeSpace(viewer, post.spaceId))) return { ok: false, status: 404, error: 'Not found' }
   const poll = post.poll

@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
   let ownerId: string
   let threadPostId: string
   if (postId) {
-    const post = await prisma.vipPost.findUnique({ where: { id: postId }, select: { hiddenAt: true, authorId: true, spaceId: true } })
-    if (!post || post.hiddenAt || !(await canSeeSpace(viewer, post.spaceId))) return vipJson({ error: 'Not found' }, { status: 404 })
+    const post = await prisma.vipPost.findUnique({ where: { id: postId }, select: { hiddenAt: true, authorId: true, spaceId: true, createdAt: true } })
+    if (!post || post.hiddenAt || (!viewer.isAdmin && post.createdAt > new Date()) || !(await canSeeSpace(viewer, post.spaceId))) return vipJson({ error: 'Not found' }, { status: 404 })
     ownerId = post.authorId
     threadPostId = postId
   } else {
