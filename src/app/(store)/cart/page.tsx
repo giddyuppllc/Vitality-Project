@@ -8,6 +8,9 @@ import { useCart, useCartItemCount } from '@/hooks/useCart'
 import { useSession } from 'next-auth/react'
 import { formatPrice } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { DiscountCodeField } from '@/components/store/discount-code-field'
+import { RecentlyViewed } from '@/components/store/recently-viewed'
+import type { DiscountPreview } from '@/lib/checkout-discount'
 
 interface PricedLine {
   productId: string
@@ -44,6 +47,9 @@ export default function CartPage() {
   // class of "stale price" bugs. See plan: eventual-floating-beaver.md.
   const [cart, setCart] = useState<PricedCart | null>(null)
   const [loading, setLoading] = useState(false)
+  // Applied discount code: previewed against this cart, carried to checkout.
+  const [codePreview, setCodePreview] = useState<DiscountPreview | null>(null)
+  const applied = codePreview?.status === 'applied' ? codePreview : null
 
   useEffect(() => {
     if (items.length === 0) {
@@ -261,15 +267,29 @@ export default function CartPage() {
                   </p>
                 )}
 
+                {applied && (applied.amountCents > 0 || applied.freeShipping) && (
+                  <div className="flex justify-between text-sm text-sky-300/90" data-testid="cart-code-line">
+                    <span>Code {applied.code}</span>
+                    <span>{applied.amountCents > 0 ? `−${formatPrice(applied.amountCents)}` : 'Free shipping'}</span>
+                  </div>
+                )}
+
                 <div className="flex justify-between text-sm">
                   <span className="text-white/60">Shipping</span>
-                  <span className="text-white/40">Calculated at checkout</span>
+                  <span className="text-white/40">{applied?.freeShipping ? 'Free' : 'Calculated at checkout'}</span>
                 </div>
               </div>
-              <div className="border-t border-white/12 pt-4 mb-6">
+              <div className="pb-4 mb-4 border-b border-white/12">
+                <DiscountCodeField
+                  compact
+                  items={items.map((i) => ({ productId: i.productId, variantId: i.variantId ?? null, quantity: i.quantity }))}
+                  onPreview={setCodePreview}
+                />
+              </div>
+              <div className="mb-6">
                 <div className="flex justify-between font-bold">
                   <span>Total</span>
-                  <span>{formatPrice(cart.total)}</span>
+                  <span>{formatPrice(Math.max(0, cart.total - (applied?.amountCents ?? 0)))}</span>
                 </div>
               </div>
             </>
@@ -284,6 +304,8 @@ export default function CartPage() {
           </Link>
         </div>
       </div>
+
+      <RecentlyViewed excludeIds={items.map((i) => i.productId)} />
     </div>
   )
 }
