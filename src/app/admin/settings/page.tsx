@@ -36,13 +36,23 @@ type Settings = {
   wireAccount: string
   wireRouting: string
   wireSwift: string
+
+  // Alerts & contacts (blank = server env var, then built-in default)
+  adminEmail: string
+  ownerSmsNumber: string
+  fulfillmentEmail: string
+  emailReplyTo: string
+  companyAddress: string
 }
 
+/** What the site uses when a field is blank (from GET /api/admin/settings). */
+type Fallbacks = Partial<Record<keyof Settings, string>>
+
 const DEFAULTS: Settings = {
-  siteName: 'The Vitality Project',
+  siteName: '',
   siteEmail: '',
-  affiliateCookieDays: '30',
-  defaultCommissionRate: '10',
+  affiliateCookieDays: '',
+  defaultCommissionRate: '',
   freeShippingThreshold: '',
   maintenanceMode: '',
   fulfillmentAutoNotify: '',
@@ -58,10 +68,16 @@ const DEFAULTS: Settings = {
   wireAccount: '',
   wireRouting: '',
   wireSwift: '',
+  adminEmail: '',
+  ownerSmsNumber: '',
+  fulfillmentEmail: '',
+  emailReplyTo: '',
+  companyAddress: '',
 }
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<Settings>(DEFAULTS)
+  const [fallbacks, setFallbacks] = useState<Fallbacks>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [savedKey, setSavedKey] = useState<string | null>(null)
@@ -75,8 +91,10 @@ export default function AdminSettingsPage() {
         if (!r.ok) throw new Error(`Could not load saved settings (${r.status}) — showing defaults`)
         return r.json()
       })
-      .then((data: Record<string, string>) => {
-        setSettings((s) => ({ ...s, ...data }))
+      .then((data: Record<string, string> & { __defaults?: Fallbacks }) => {
+        const { __defaults, ...saved } = data
+        setFallbacks(__defaults ?? {})
+        setSettings((s) => ({ ...s, ...saved }))
       })
       .catch((err) => setSaveError(err instanceof Error ? err.message : 'Could not load saved settings'))
       .finally(() => setLoading(false))
@@ -111,6 +129,13 @@ export default function AdminSettingsPage() {
     onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
       setSettings({ ...settings, [field]: e.target.value }),
   })
+
+  /** One-line hint: what the field does, and what is used while it is blank. */
+  const hint = (field: keyof Settings, what: string) => {
+    const fb = fallbacks[field]
+    return settings[field]?.trim() || !fb ? what : `${what} Blank uses: ${fb}`
+  }
+  const fb = (field: keyof Settings) => fallbacks[field] || undefined
 
   const maskAccount = (v: string) =>
     v.length <= 4 ? v : `••••••${v.slice(-4)}`
@@ -148,12 +173,18 @@ export default function AdminSettingsPage() {
           saving={saving}
           savedNow={savedKey === 'general'}
         >
-          <Input label="Site Name" {...s('siteName')} />
+          <Input
+            label="Site Name"
+            {...s('siteName')}
+            placeholder={fb('siteName')}
+            hint={hint('siteName', 'Used in browser tab titles, link previews and email headers.')}
+          />
           <Input
             label="Contact Email"
             type="email"
             {...s('siteEmail')}
-            placeholder="vital@vitalityproject.global"
+            placeholder={fb('siteEmail')}
+            hint={hint('siteEmail', 'The public contact address shown on the store and in emails.')}
           />
         </Section>
 
@@ -195,7 +226,7 @@ export default function AdminSettingsPage() {
         {/* Financials — ACH */}
         <Section
           title="Payment · ACH transfer"
-          subtitle="Bank routing details for direct ACH payments (B2B / wholesale)"
+          subtitle="Shown only on wholesale orders and wholesale order emails — never at retail checkout — once routing and account numbers are filled in"
           accent
           onSave={() =>
             saveSection('ach', [
@@ -255,7 +286,7 @@ export default function AdminSettingsPage() {
         {/* Financials — Wire */}
         <Section
           title="Payment · Wire transfer"
-          subtitle="International or large-ticket wholesale payments"
+          subtitle="Shown only on wholesale orders and wholesale order emails, once routing and account numbers are filled in"
           accent
           onSave={() =>
             saveSection('wire', [
@@ -321,12 +352,22 @@ export default function AdminSettingsPage() {
             <Input
               label="Default Commission (%)"
               type="number"
+              min={0}
+              max={100}
+              step="0.1"
               {...s('defaultCommissionRate')}
+              placeholder={fb('defaultCommissionRate')}
+              hint={hint('defaultCommissionRate', 'Starting rate for new affiliates. Existing affiliates keep theirs.')}
             />
             <Input
               label="Cookie Duration (days)"
               type="number"
+              min={1}
+              max={365}
+              step="1"
               {...s('affiliateCookieDays')}
+              placeholder={fb('affiliateCookieDays')}
+              hint={hint('affiliateCookieDays', 'How long a referral link click is remembered (1–365).')}
             />
           </div>
         </Section>
@@ -365,7 +406,8 @@ export default function AdminSettingsPage() {
             <div>
               <p className="text-sm font-medium">Maintenance mode</p>
               <p className="text-xs text-white/40">
-                Shows a maintenance page to all non-admin visitors
+                Store visitors see a &ldquo;We&rsquo;ll be back shortly&rdquo; page. Signed-in admins still
+                see the store; the clubhouse is not affected.
               </p>
             </div>
           </label>
@@ -394,8 +436,8 @@ export default function AdminSettingsPage() {
             <div>
               <p className="text-sm font-medium">Auto-notify supplier on payment</p>
               <p className="text-xs text-white/40 mt-1 leading-relaxed">
-                When ON, marking an order paid emails the configured supplier
-                (FULFILLMENT_EMAIL) — or pushes to NetSuite if creds are set —
+                When ON, marking an order paid emails the fulfillment address
+                (Alerts &amp; contacts below) — or pushes to NetSuite if creds are set —
                 with full order details for drop-shipping.
                 <br />
                 When OFF (current manual-fulfillment phase), Fulfillment rows
@@ -405,7 +447,268 @@ export default function AdminSettingsPage() {
             </div>
           </label>
         </Section>
+
+        {/* Alerts & contacts */}
+        <Section
+          title="Alerts & contacts"
+          subtitle="Where store alerts and emails go. Blank fields use the server default shown."
+          onSave={() =>
+            saveSection('contacts', [
+              'adminEmail',
+              'ownerSmsNumber',
+              'fulfillmentEmail',
+              'emailReplyTo',
+              'companyAddress',
+            ])
+          }
+          saving={saving}
+          savedNow={savedKey === 'contacts'}
+        >
+          <Input
+            label="Owner alert email"
+            type="email"
+            {...s('adminEmail')}
+            placeholder={fb('adminEmail')}
+            hint={hint('adminEmail', 'Gets new-order, application and low-stock alerts.')}
+          />
+          <Input
+            label="Owner alert phone (text messages)"
+            type="tel"
+            {...s('ownerSmsNumber')}
+            placeholder={fb('ownerSmsNumber')}
+            hint={hint('ownerSmsNumber', 'Gets a text for new orders and applications. Blank = no texts.')}
+          />
+          <Input
+            label="Fulfillment email"
+            type="email"
+            {...s('fulfillmentEmail')}
+            placeholder={fb('fulfillmentEmail')}
+            hint={hint('fulfillmentEmail', 'Receives the pick-and-ship email for each paid order.')}
+          />
+          <Input
+            label="Reply-to email"
+            type="email"
+            {...s('emailReplyTo')}
+            placeholder={settings.siteEmail.trim() || fb('emailReplyTo')}
+            hint={
+              settings.emailReplyTo.trim()
+                ? 'Where customer replies to store emails go.'
+                : `Where customer replies to store emails go. Blank uses: ${settings.siteEmail.trim() || fallbacks.emailReplyTo || 'the contact email'}`
+            }
+          />
+          <Input
+            label="Company address (email footer)"
+            {...s('companyAddress')}
+            placeholder={fb('companyAddress')}
+            hint={hint('companyAddress', 'Printed at the bottom of every store email.')}
+          />
+        </Section>
+
+        <TaxSection />
       </div>
+    </div>
+  )
+}
+
+type TaxData = {
+  defaults: Record<string, number>
+  overrides: Record<string, number>
+  b2bExempt: boolean
+  maxRate: number
+}
+
+const fmtPct = (rate: number) => `${+(rate * 100).toFixed(4)}%`
+
+/** Sales tax: per-state overrides of the built-in rates, and the business-order exemption. */
+function TaxSection() {
+  const [data, setData] = useState<TaxData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [state, setState] = useState('')
+  const [rate, setRate] = useState('')
+  const [edits, setEdits] = useState<Record<string, string>>({})
+
+  async function load() {
+    const r = await fetch('/api/admin/tax')
+    if (!r.ok) throw new Error(`Could not load tax settings (${r.status})`)
+    const d: TaxData = await r.json()
+    setData(d)
+    setEdits(Object.fromEntries(Object.entries(d.overrides).map(([k, v]) => [k, String(+(v * 100).toFixed(4))])))
+  }
+
+  useEffect(() => {
+    load().catch((e) => setError(e instanceof Error ? e.message : 'Could not load tax settings'))
+  }, [])
+
+  async function call(method: 'POST' | 'DELETE' | 'PUT', body: unknown) {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await fetch('/api/admin/tax', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => null)
+        setError(typeof d?.error === 'string' ? d.error : `Save failed (${r.status})`)
+        return false
+      }
+      await load()
+      return true
+    } catch {
+      setError('Save failed — check your connection and try again')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const valid = (v: string) => {
+    const n = Number(v)
+    return v.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= (data?.maxRate ?? 0.2) * 100
+  }
+
+  const states = data ? Object.keys(data.defaults).sort() : []
+  const overridden = data ? Object.keys(data.overrides).sort() : []
+
+  return (
+    <div className="glass rounded-2xl p-6 space-y-4">
+      <div>
+        <h2 className="font-semibold">Sales tax</h2>
+        <p className="text-xs text-white/40 mt-0.5">
+          Each state uses its built-in rate unless you set your own here. Rates apply to new orders at checkout.
+        </p>
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
+
+      {!data ? (
+        <div className="flex items-center gap-2 text-sm text-white/50">
+          <Loader2 className="w-4 h-4 animate-spin" /> Loading tax settings…
+        </div>
+      ) : (
+        <>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={data.b2bExempt}
+              disabled={busy}
+              onChange={(e) => void call('PUT', { b2bExempt: e.target.checked })}
+              className="w-4 h-4 mt-0.5 rounded accent-brand-500"
+            />
+            <div>
+              <p className="text-sm font-medium">Business orders are tax-exempt</p>
+              <p className="text-xs text-white/40">
+                When on, no sales tax is charged on orders placed for a business (clinic) account. Saves right away.
+              </p>
+            </div>
+          </label>
+
+          {overridden.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wider text-white/40">
+                    <th className="py-2 pr-4 font-medium">State</th>
+                    <th className="py-2 pr-4 font-medium">Built-in rate</th>
+                    <th className="py-2 pr-4 font-medium">Your rate (%)</th>
+                    <th className="py-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {overridden.map((st) => (
+                    <tr key={st}>
+                      <td className="py-2 pr-4 font-mono">{st}</td>
+                      <td className="py-2 pr-4 text-white/50">{fmtPct(data.defaults[st] ?? 0)}</td>
+                      <td className="py-2 pr-4">
+                        <input
+                          aria-label={`${st} tax rate percent`}
+                          type="number"
+                          min={0}
+                          max={data.maxRate * 100}
+                          step="0.001"
+                          value={edits[st] ?? ''}
+                          onChange={(e) => setEdits({ ...edits, [st]: e.target.value })}
+                          className="w-28 px-3 py-1.5 rounded-lg bg-dark-700 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                      </td>
+                      <td className="py-2 text-right whitespace-nowrap space-x-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy || !valid(edits[st] ?? '')}
+                          onClick={() => void call('POST', { state: st, ratePercent: Number(edits[st]) })}
+                        >
+                          Save
+                        </Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void call('DELETE', { state: st })}>
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-sm text-white/50">No state overrides — every state uses its built-in rate.</p>
+          )}
+
+          <div className="flex flex-wrap items-end gap-3 pt-2 border-t border-white/5">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="tax-state" className="text-sm font-medium text-white/70">State</label>
+              <select
+                id="tax-state"
+                value={state}
+                onChange={(e) => {
+                  setState(e.target.value)
+                  setRate('')
+                }}
+                className="px-3 py-2.5 rounded-xl bg-dark-700 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="">Choose…</option>
+                {states.map((st) => (
+                  <option key={st} value={st}>
+                    {st} — built-in {fmtPct(data.defaults[st])}
+                    {data.overrides[st] !== undefined ? ` (yours ${fmtPct(data.overrides[st])})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-40">
+              <Input
+                label="Rate (%)"
+                type="number"
+                min={0}
+                max={data.maxRate * 100}
+                step="0.001"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+                placeholder={state ? String(+(data.defaults[state] * 100).toFixed(4)) : undefined}
+              />
+            </div>
+            <Button
+              size="sm"
+              disabled={busy || !state || !valid(rate)}
+              onClick={async () => {
+                if (await call('POST', { state, ratePercent: Number(rate) })) {
+                  setState('')
+                  setRate('')
+                }
+              }}
+            >
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              Set rate
+            </Button>
+            <p className="w-full text-xs text-white/40">From 0 to {data.maxRate * 100}%. Remove an override to go back to the built-in rate.</p>
+          </div>
+        </>
+      )}
     </div>
   )
 }
