@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getServerSession } from 'next-auth'
+import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getSiteConfig } from '@/lib/site-settings'
@@ -183,6 +184,8 @@ async function getDashboardStats(adminUserId: string | null) {
 
 export default async function AdminDashboard() {
   const session = await getServerSession(authOptions)
+  // Fulfilment staff have no dashboard (it is all money); their home is orders.
+  if (session?.user?.role !== 'ADMIN') redirect('/admin/orders')
   const stats = await getDashboardStats(session?.user?.id ?? null)
 
   const statCards = [

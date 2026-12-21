@@ -17,7 +17,15 @@ interface Props {
     trackingUrl?: string | null
     notes?: string | null
   }
+  /**
+   * Fulfilment staff: tracking + Processing / Shipped / Delivered only. No
+   * payment confirmation, cancel, refund or internal notes (the API refuses
+   * them too — lib/admin/permissions.ts).
+   */
+  staff?: boolean
 }
+
+const SHIPPING_ONLY = new Set(['PROCESSING', 'SHIPPED', 'DELIVERED'])
 
 const statusActions = [
   { status: 'PROCESSING', label: 'Mark Processing', icon: CheckCircle, color: 'text-blue-400' },
@@ -27,7 +35,7 @@ const statusActions = [
   { status: 'REFUNDED', label: 'Mark Refunded', icon: RotateCcw, color: 'text-amber-400' },
 ]
 
-export function OrderActions({ order }: Props) {
+export function OrderActions({ order, staff = false }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [tracking, setTracking] = useState(order.trackingNumber ?? '')
@@ -117,7 +125,12 @@ export function OrderActions({ order }: Props) {
       <h2 className="font-semibold">Order Actions</h2>
 
       {/* Payment confirmation */}
-      {order.paymentStatus === 'UNPAID' && (
+      {staff && order.paymentStatus !== 'PAID' && (
+        <p className="text-xs text-amber-300/80">
+          Payment not confirmed yet — check with the store owner before shipping.
+        </p>
+      )}
+      {!staff && order.paymentStatus === 'UNPAID' && (
         <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5">
           <p className="text-sm text-amber-400 font-medium mb-3">Awaiting Payment Confirmation</p>
           <Button
@@ -137,7 +150,7 @@ export function OrderActions({ order }: Props) {
         <p className="text-sm text-white/50 mb-3">Update Status</p>
         <div className="flex flex-wrap gap-2">
           {statusActions
-            .filter((a) => a.status !== order.status)
+            .filter((a) => a.status !== order.status && (!staff || SHIPPING_ONLY.has(a.status)))
             .map((action) => (
               <button
                 key={action.status}
@@ -178,7 +191,7 @@ export function OrderActions({ order }: Props) {
 
       {/* Internal notes — not editable on membership invoices, whose notes
           field holds the MEMBERSHIP:<id>:<tier> activation marker. */}
-      {order.notes?.startsWith('MEMBERSHIP:') ? (
+      {staff ? null : order.notes?.startsWith('MEMBERSHIP:') ? (
         <div className="space-y-1">
           <p className="text-sm text-white/50">Internal Notes</p>
           <p className="text-xs text-white/40">
@@ -202,7 +215,7 @@ export function OrderActions({ order }: Props) {
       )}
 
       {/* Refund */}
-      {order.paymentStatus === 'PAID' && (
+      {!staff && order.paymentStatus === 'PAID' && (
         <div className="border border-amber-500/20 rounded-xl p-4 bg-amber-500/5 space-y-3">
           <p className="text-sm font-medium text-amber-400 flex items-center gap-2">
             <RotateCcw className="w-4 h-4" /> Issue Refund

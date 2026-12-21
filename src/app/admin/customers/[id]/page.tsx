@@ -184,6 +184,14 @@ export default async function AdminCustomerProfilePage({
       >
         <ArrowLeft className="w-4 h-4" /> All customers
       </Link>
+      <div className="flex justify-end -mt-8 mb-2">
+        <Link
+          href={`/admin/staff?email=${encodeURIComponent(user.email)}`}
+          className="text-xs text-white/40 hover:text-brand-300 transition-colors"
+        >
+          {user.role === 'ADMIN' ? 'Role: Admin' : user.role === 'FULFILMENT' ? 'Role: Fulfilment staff' : 'Give console access'} →
+        </Link>
+      </div>
 
       <CustomerHeader
         user={user}

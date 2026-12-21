@@ -10,10 +10,12 @@ import {
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
   Menu, X, Calculator, Store, BadgePercent, HeartPulse, Mail, ShoppingCart, Bot,
+  ShieldCheck, Undo2, HelpCircle,
 } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
+import { visibleAdminLinks } from '@/lib/admin/permissions'
 
 interface NavItem {
   href: string
@@ -58,6 +60,8 @@ const MORE: NavItem[] = [
   { href: '/admin/tags', label: 'Tags', icon: TagsIcon },
   { href: '/admin/tasks', label: 'Tasks', icon: CheckSquare },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
+  { href: '/admin/questions', label: 'Product Q&A', icon: HelpCircle },
+  { href: '/admin/returns', label: 'Returns', icon: Undo2 },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
   { href: '/admin/reports', label: 'Sales reports', icon: BarChart2 },
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
@@ -65,6 +69,7 @@ const MORE: NavItem[] = [
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },
   { href: '/admin/audit', label: 'Audit Log', icon: FileSearch },
   { href: '/admin/cron-status', label: 'Cron Status', icon: Activity },
+  { href: '/admin/staff', label: 'Staff & roles', icon: ShieldCheck },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -72,8 +77,12 @@ function isActive(pathname: string, item: NavItem): boolean {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
 }
 
-export function AdminSidebar() {
+export function AdminSidebar({ role = 'ADMIN' }: { role?: string }) {
   const pathname = usePathname()
+  // Staff (FULFILMENT) see only the pages they may open, as one flat list.
+  const allowed = visibleAdminLinks(role)
+  const staffItems = allowed ? [...PRIMARY, ...MORE].filter((i) => allowed.includes(i.href)) : null
+  const showBell = allowed === null
   const inMore = MORE.some((i) => isActive(pathname, i))
   const [moreOpen, setMoreOpen] = useState(inMore)
   // Mobile drawer state. On desktop (lg+) the sidebar is always in-flow and
@@ -137,7 +146,7 @@ export function AdminSidebar() {
           <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 leading-none">Admin</div>
           <div className="font-bold text-gradient text-sm leading-tight truncate">VITALITY PROJECT</div>
         </div>
-        <NotificationBell />
+        {showBell ? <NotificationBell /> : null}
       </div>
 
       {/* Overlay behind the drawer (below lg only) */}
@@ -167,7 +176,7 @@ export function AdminSidebar() {
           </div>
           {/* Bell on desktop; close button on mobile drawer. */}
           <div className="hidden lg:block">
-            <NotificationBell />
+            {showBell ? <NotificationBell /> : null}
           </div>
           <button
             type="button"
@@ -181,18 +190,24 @@ export function AdminSidebar() {
 
         {/* Nav */}
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {PRIMARY.map(renderItem)}
+          {staffItems ? (
+            staffItems.map(renderItem)
+          ) : (
+            <>
+              {PRIMARY.map(renderItem)}
 
-          <button
-            type="button"
-            onClick={() => setMoreOpen((v) => !v)}
-            aria-expanded={moreOpen}
-            className="mt-3 flex w-full items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white/30 hover:text-white/70 hover:bg-white/5 transition-all"
-          >
-            <span>More</span>
-            <ChevronDown className={cn('w-4 h-4 transition-transform', moreOpen ? '' : '-rotate-90')} />
-          </button>
-          {moreOpen ? <div className="space-y-1">{MORE.map(renderItem)}</div> : null}
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+                className="mt-3 flex w-full items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white/30 hover:text-white/70 hover:bg-white/5 transition-all"
+              >
+                <span>More</span>
+                <ChevronDown className={cn('w-4 h-4 transition-transform', moreOpen ? '' : '-rotate-90')} />
+              </button>
+              {moreOpen ? <div className="space-y-1">{MORE.map(renderItem)}</div> : null}
+            </>
+          )}
         </nav>
 
         {/* Footer */}

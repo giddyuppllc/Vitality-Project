@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { adminSession } from '@/lib/admin/session'
+import { staffSession } from '@/lib/admin/session'
 import { logAudit } from '@/lib/audit'
 import { PATCH as patchOrder } from '@/app/api/admin/orders/[id]/route'
 
@@ -21,7 +21,8 @@ const schema = z.object({
 })
 
 export async function POST(req: NextRequest) {
-  const admin = await adminSession()
+  // Fulfilment staff may do this too: the statuses are all shipping ones.
+  const admin = await staffSession('orders.ship')
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) {

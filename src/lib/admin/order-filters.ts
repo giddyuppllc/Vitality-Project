@@ -16,7 +16,13 @@ export type OrderFilters = {
   channel?: 'WHOLESALE'
   from: string
   to: string
+  /** Column sort (default: newest first). */
+  sort: OrderSort
+  dir: 'asc' | 'desc'
 }
+
+export const ORDER_SORTS = ['date', 'total', 'status', 'customer'] as const
+export type OrderSort = (typeof ORDER_SORTS)[number]
 
 type Getter = { get(k: string): string | null }
 
@@ -31,7 +37,30 @@ export function parseOrderFilters(sp: Getter | Record<string, string | undefined
     channel: get('channel') === 'WHOLESALE' ? 'WHOLESALE' : undefined,
     from: parseDateOnly(from) ? from : '',
     to: parseDateOnly(to) ? to : '',
+    sort: ORDER_SORTS.find((x) => x === get('sort')) ?? 'date',
+    dir: get('dir') === 'asc' ? 'asc' : 'desc',
   }
+}
+
+/** Prisma orderBy for the chosen column; ties fall back to newest first. */
+export function orderOrderBy(f: Pick<OrderFilters, 'sort' | 'dir'>): Prisma.OrderOrderByWithRelationInput[] {
+  const dir = f.dir
+  switch (f.sort) {
+    case 'total':
+      return [{ total: dir }, { createdAt: 'desc' }]
+    case 'status':
+      return [{ status: dir }, { createdAt: 'desc' }]
+    case 'customer':
+      return [{ email: dir }, { createdAt: 'desc' }]
+    default:
+      return [{ createdAt: dir }, { id: dir }]
+  }
+}
+
+/** The sort a column header links to: same column flips direction, a new one starts at its natural order. */
+export function nextSort(f: Pick<OrderFilters, 'sort' | 'dir'>, col: OrderSort): { sort: OrderSort; dir: 'asc' | 'desc' } {
+  if (f.sort === col) return { sort: col, dir: f.dir === 'asc' ? 'desc' : 'asc' }
+  return { sort: col, dir: col === 'customer' || col === 'status' ? 'asc' : 'desc' }
 }
 
 export function orderWhere(f: OrderFilters): Prisma.OrderWhereInput {
@@ -67,6 +96,10 @@ export function orderFilterParams(f: OrderFilters): Record<string, string> {
   if (f.channel) out.channel = f.channel
   if (f.from) out.from = f.from
   if (f.to) out.to = f.to
+  if (f.sort && (f.sort !== 'date' || f.dir === 'asc')) {
+    out.sort = f.sort
+    out.dir = f.dir
+  }
   return out
 }
 
