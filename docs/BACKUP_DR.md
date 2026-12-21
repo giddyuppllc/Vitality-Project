@@ -3,23 +3,44 @@
 This document covers what's backed up automatically, what isn't, recovery
 objectives, and the procedure to restore the Vitality Project from cold storage.
 
-Last verified: 2026-05-11.
+Last verified: 2026-12-21 (database moved to the Hetzner box).
 
 ---
 
 ## Inventory of data + where it lives
 
+Since 2026-12-21 the database runs on the Hetzner box (postgres container,
+`docker-compose.yml`), not Neon. Neon was kept unchanged for one week after the
+move as a fallback (`NEON_DATABASE_URL` in `.env.production`).
+
 | Data | System | Backup mechanism | Retention |
 |---|---|---|---|
-| Postgres database | **Neon** (`ep-square-snow-anwn2dwu-pooler.c-6.us-east-1.aws.neon.tech`) | Neon point-in-time recovery (branching) | **7 days** rolling on the free/launch plan; longer on Scale |
-| Application code | **GitHub** (`zebrastrike/Vitality-Project`) | git push + tags | Indefinite |
-| Container image | Rebuilt from source on each `master` push | n/a (re-buildable) | n/a |
-| `.env.production` (secrets) | **Hetzner box only** at `/opt/vitality/.env.production` + dated `.env.production.bak.before-*` copies | Manual local copies on every edit | Indefinite on disk |
-| GitHub Actions secrets | GitHub repo settings | Set manually, no auto backup | n/a |
-| Resend templates / domain config | **Resend** dashboard | Provider | Provider |
-| Cloudflare DNS | **Cloudflare** dashboard | Provider | Provider |
+| Postgres database | **Hetzner box**, container `vitality_postgres`, volume `pgdata` | `scripts/ops/db-backup.sh` hourly: local dump + **encrypted** copy on Cloudflare R2 bucket `vitality-db-backups` (Edward's account) | Local: 48 hourly + 35 daily. R2: `hourly/` 14 days, `daily/` 365 days (bucket lifecycle rules) |
+| `.env.production` (secrets) | Hetzner box | Encrypted daily copy in R2 `daily/env-production-<date>.enc` | 365 days |
+| Uploaded files (CoAs, product images, member photos) | Hetzner box (`public/uploads`, `public/coa`, `private-uploads`) | Encrypted daily tarball in R2 `daily/files-<date>.tgz.enc` | 365 days |
+| Application code | **GitHub** (`giddyuppllc/Vitality-Project`) | git | Indefinite |
+| Container image | Rebuilt from source on each `master` push | n/a | n/a |
+| GitHub Actions secrets | GitHub repo settings | Set manually | n/a |
+| Resend / Cloudflare config | Provider dashboards | Provider | Provider |
 
-**Critical:** `.env.production` is **not** in version control and is **not** copied off-box automatically. If the Hetzner CPX42 is destroyed, the env file is gone with it. The dated `.env.production.bak.before-*` files only protect against bad edits, not host loss. Mitigation in progress: see "Off-box env backup" below.
+**Encryption passphrase:** every off-box copy is AES-256 encrypted with the
+passphrase in `/opt/vitality/.backup.pass`. The owner keeps a copy **off the
+box** (password manager). Without it, the R2 copies cannot be read after a host
+loss. The R2 key on the box (`/opt/vitality/.backup.env`) is scoped to the one
+bucket — it cannot read any other bucket on the account.
+
+**Proof the backups work:** `scripts/ops/db-restore-test.sh` runs weekly. It
+downloads the newest **off-box** copy, decrypts it, restores it into a scratch
+database and compares it with live. Both jobs write rows to `cron_runs`, so the
+admin **System health** page shows "Database backup" and "Database restore
+test" with their last success, and the overdue alert covers them.
+
+Host crontab (root):
+
+```
+5 * * * *  /opt/vitality/scripts/ops/db-backup.sh       >> /var/log/vitality-backup.log 2>&1
+30 4 * * 0 /opt/vitality/scripts/ops/db-restore-test.sh >> /var/log/vitality-backup.log 2>&1
+```
 
 ---
 
@@ -27,12 +48,26 @@ Last verified: 2026-05-11.
 
 | Scenario | RTO (target) | RPO (target) |
 |---|---|---|
-| App crash, container won't start | **15 min** | 0 (no data loss) |
+| App crash, container won't start | **15 min** | 0 |
 | Bad code deploy | **5 min** (`git revert` + push) | 0 |
-| Bad DB migration | **30 min** (Neon branch from earlier point) | ≤ 5 min |
-| Accidental data delete | **30 min** | ≤ 5 min (PITR window) |
-| Hetzner host failure | **2 hr** (fresh box + restore from env backup + redeploy) | 0 (app is stateless; DB is on Neon) |
-| Neon account loss | **24+ hr** (catastrophic — no off-Neon snapshot today) | up to 7 days |
+| Bad DB migration / accidental delete | **30 min** (restore the last good hourly dump) | ≤ 1 hour |
+| Hetzner host failure | **2–3 hr** (fresh box, restore env + files + database from R2, redeploy) | ≤ 1 hour |
+| Cloudflare R2 loss | 0 (live DB unaffected); re-point backups | n/a |
+
+### Restore the database from a backup
+
+```bash
+cd /opt/vitality
+# newest local dump (or download + decrypt one from R2 — see db-restore-test.sh)
+F=$(ls -1t backups/hourly/vitality-*.dump | head -1)
+docker compose stop app
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < "$F"
+docker compose up -d app
+```
+
+From R2 (host lost): download `hourly/…dump.enc` (or `daily/…`), then
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:.backup.pass -in X.enc -out X.dump`.
 
 ---
 
@@ -57,7 +92,7 @@ git reset --hard <good-sha>
 docker compose up -d --build app
 ```
 
-### 2. Restore Postgres from a Neon snapshot
+### 2. Restore Postgres from a Neon snapshot (legacy — only while Neon is kept as the fallback, until 2026-12-28)
 
 1. Open the Neon console → project → "Branches".
 2. Click "Create branch from point-in-time" — pick the timestamp just before the damage.
@@ -120,15 +155,11 @@ docker compose up -d --build
 
 ---
 
-## Off-box env backup (recommended, not yet implemented)
+## Off-box env backup
 
-Mitigate the single-point-of-failure on `.env.production` by copying it nightly to a private S3 bucket (or to your local Mac, or to a private GitHub gist). Suggested cron line for Hetzner:
-
-```
-30 3 * * * gpg --batch --yes --passphrase-file ~/.env-backup-pass -c /opt/vitality/.env.production -o ~/env-backups/.env.$(date +\%F).gpg && rclone copy ~/env-backups/ remote:vitality-env/
-```
-
-(Replace `remote:` with your configured rclone target — Cloudflare R2, Backblaze B2, or S3.)
+Implemented: `scripts/ops/db-backup.sh` uploads an encrypted copy of
+`.env.production` and the uploaded files to R2 once a day (see the top of this
+document).
 
 ---
 

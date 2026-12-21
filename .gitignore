@@ -45,3 +45,9 @@ private-uploads/
 
 # test artifacts written by the COA tests
 public/coa/*-first.png
+
+# Database backups on the host (scripts/ops)
+/backups/
+.env.postgres
+.backup.env
+.backup.pass
