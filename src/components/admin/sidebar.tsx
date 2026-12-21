@@ -59,6 +59,7 @@ const MORE: NavItem[] = [
   { href: '/admin/tasks', label: 'Tasks', icon: CheckSquare },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
+  { href: '/admin/reports', label: 'Sales reports', icon: BarChart2 },
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
   { href: '/admin/chats', label: 'AI chat transcripts', icon: Bot },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },
