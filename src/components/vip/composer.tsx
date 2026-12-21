@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ImagePlus, ListChecks, Loader2, Plus, Video, X } from 'lucide-react'
 import { MAX_POLL_OPTIONS, MAX_POLL_OPTION_CHARS, MIN_POLL_OPTIONS, POLL_DURATIONS } from '@/lib/vip/poll-limits'
@@ -9,6 +9,15 @@ import { MentionTextarea } from './mention-textarea'
 import { uploadVipImage } from './upload'
 
 export const MAX_POST_IMAGES = 6
+
+const DRAFT_KEY = 'vip:draft:post'
+const DRAFT_TTL_MS = 14 * 86400e3
+interface Draft {
+  body: string
+  videoUrl: string
+  pollOptions: string[] | null
+  at: number
+}
 
 /** Photo thumbnails with remove buttons (composer + post editor). */
 export function ImageTray({ images, onRemove }: { images: string[]; onRemove: (url: string) => void }) {
@@ -62,6 +71,67 @@ export function Composer({
   const [error, setError] = useState<string | null>(null)
   const [earned, setEarned] = useState<string | null>(null)
   const postable = spaces.filter((s) => isAdmin || !s.adminOnly)
+  const [draftNote, setDraftNote] = useState<string | null>(null)
+  const restored = useRef(false)
+
+  // Drafts: an unsent post is kept on this device (text, video link, poll)
+  // and comes back when the member returns. Photos are not kept (they are
+  // uploads tied to the session's tray).
+  useEffect(() => {
+    if (restored.current) return
+    restored.current = true
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY)
+      if (!raw) return
+      const d = JSON.parse(raw) as Draft
+      if (!d || typeof d.body !== 'string' || Date.now() - (d.at ?? 0) > DRAFT_TTL_MS) {
+        window.localStorage.removeItem(DRAFT_KEY)
+        return
+      }
+      setBody(d.body)
+      if (d.videoUrl) {
+        setVideoUrl(d.videoUrl)
+        setShowVideo(true)
+      }
+      if (Array.isArray(d.pollOptions) && d.pollOptions.length >= MIN_POLL_OPTIONS) {
+        setPollOptions(d.pollOptions.slice(0, MAX_POLL_OPTIONS).map(String))
+        setShowPoll(true)
+      }
+      if (d.body.trim()) setDraftNote('Draft restored')
+    } catch {
+      // private mode / storage off: drafts just aren't kept
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!restored.current) return
+    const t = setTimeout(() => {
+      try {
+        const empty = !body.trim() && !videoUrl.trim() && !(showPoll && pollOptions.some((o) => o.trim()))
+        if (empty) window.localStorage.removeItem(DRAFT_KEY)
+        else {
+          const d: Draft = { body, videoUrl: showVideo ? videoUrl : '', pollOptions: showPoll ? pollOptions : null, at: Date.now() }
+          window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+          setDraftNote('Draft saved on this device')
+        }
+      } catch {
+        // storage full or off
+      }
+    }, 600)
+    return () => clearTimeout(t)
+  }, [body, videoUrl, showVideo, showPoll, pollOptions])
+
+  function discardDraft() {
+    try {
+      window.localStorage.removeItem(DRAFT_KEY)
+    } catch {}
+    setBody('')
+    setVideoUrl('')
+    setShowVideo(false)
+    setShowPoll(false)
+    setPollOptions(['', ''])
+    setDraftNote(null)
+  }
 
   async function addFiles(files: File[]) {
     setError(null)
@@ -112,6 +182,10 @@ export function Composer({
     setShowPoll(false)
     setPollOptions(['', ''])
     setPollDays(3)
+    try {
+      window.localStorage.removeItem(DRAFT_KEY)
+    } catch {}
+    setDraftNote(null)
     router.refresh()
   }
 
@@ -206,6 +280,14 @@ export function Composer({
         )}
         {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
         {earned && <p role="status" className="mt-2 text-sm text-emerald-300">{earned}</p>}
+        {draftNote && !earned && (
+          <p className="mt-2 flex items-center gap-2 text-xs text-white/45" aria-live="polite">
+            {draftNote}
+            <button type="button" onClick={discardDraft} className="vip-focus rounded text-white/55 underline-offset-2 hover:text-white hover:underline">
+              Discard
+            </button>
+          </p>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-[52px]">

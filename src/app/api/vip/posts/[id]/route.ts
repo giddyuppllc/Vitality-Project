@@ -69,6 +69,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (compliance.action === 'block') return vipJson({ error: compliance.message, code: 'compliance' }, { status: 422 })
 
   await prisma.$transaction(async (tx) => {
+    // Edit history: the text as it read before this edit (lib/vip/post-history.ts).
+    if (post.body !== body) await tx.vipPostEdit.create({ data: { postId: id, editorId: gate.viewer.userId, body: post.body } })
     await tx.vipPost.update({
       where: { id },
       data: {

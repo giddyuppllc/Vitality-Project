@@ -19,6 +19,7 @@ import { uploadVipImage } from './upload'
 import { moderatorRemove } from './safety'
 import { ReactionButton } from './reactions'
 import { PollCard } from './poll'
+import { EditedMarker } from './edit-history'
 import type { ReactionCounts, ReactionKind } from '@/lib/vip/reaction-kinds'
 
 /** Kept for older imports: the reaction control (a tap likes). */
@@ -340,7 +341,7 @@ export function PostCard({
             {post.editedAt && (
               <>
                 {' · '}
-                <span title={`Edited ${new Date(post.editedAt).toLocaleString('en-US')}`}>edited</span>
+                <EditedMarker postId={post.id} editedAt={post.editedAt} />
               </>
             )}
           </p>
