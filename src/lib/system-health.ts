@@ -107,6 +107,9 @@ export const CRON_JOBS: CronJobDef[] = [
   { name: 'VIP member rewards', endpoint: '/api/cron/vip-member-rewards', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'VIP points expiry', endpoint: '/api/cron/vip-points-expiry', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'VIP partner statements', endpoint: '/api/cron/vip-partner-statements', intervalMinutes: 24 * 60, schedule: 'Daily' },
+  // Host scripts (not HTTP routes): they write their own cron_runs rows.
+  { name: 'Database backup', endpoint: 'scripts/ops/db-backup.sh', intervalMinutes: 60, schedule: 'Hourly (local + encrypted off-site copy)' },
+  { name: 'Database restore test', endpoint: 'scripts/ops/db-restore-test.sh', intervalMinutes: 7 * 24 * 60, schedule: 'Weekly (restores the latest off-site copy)' },
 ]
 
 export type CronState = 'healthy' | 'failed' | 'overdue' | 'running' | 'never'

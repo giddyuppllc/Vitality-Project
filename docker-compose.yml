@@ -15,6 +15,44 @@ services:
       timeout: 5s
       retries: 5
 
+  # ─── Postgres (moved off Neon 2026-12) ─────────────────────────
+  # The app's database. Not published on any host port: only containers on
+  # the compose network (app, migrate) can reach it. Credentials live in
+  # /opt/vitality/.env.postgres (host only, never in git). Backups:
+  # scripts/ops/db-backup.sh hourly (local + encrypted copy on Cloudflare R2)
+  # and scripts/ops/db-restore-test.sh weekly — see docs/BACKUP_DR.md.
+  postgres:
+    image: postgres:17-alpine
+    container_name: vitality_postgres
+    restart: unless-stopped
+    env_file: .env.postgres
+    shm_size: 256mb
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=100
+      - -c
+      - wal_compression=on
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - timezone=UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   # ─── Next.js App ──────────────────────────────────────────────
   app:
     build:
@@ -31,6 +69,8 @@ services:
       - "127.0.0.1:3000:3000"
     depends_on:
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     volumes:
       - ./public/uploads:/app/public/uploads
@@ -81,3 +121,4 @@ services:
 volumes:
   redis-data:
   nginx-logs:
+  pgdata:
