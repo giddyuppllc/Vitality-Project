@@ -16,6 +16,9 @@ type Settings = {
   freeShippingThreshold: string
   lowStockThreshold: string
   maintenanceMode: string
+  // Refer a friend
+  referralRewardReferrer: string
+  referralRewardFriend: string
 
   // Fulfillment
   fulfillmentAutoNotify: string
@@ -57,6 +60,8 @@ const DEFAULTS: Settings = {
   freeShippingThreshold: '',
   lowStockThreshold: '',
   maintenanceMode: '',
+  referralRewardReferrer: '',
+  referralRewardFriend: '',
   fulfillmentAutoNotify: '',
   zelleEmail: '',
   zelleDisplayName: 'The Vitality Project',
@@ -370,6 +375,38 @@ export default function AdminSettingsPage() {
               {...s('affiliateCookieDays')}
               placeholder={fb('affiliateCookieDays')}
               hint={hint('affiliateCookieDays', 'How long a referral link click is remembered (1–365).')}
+            />
+          </div>
+        </Section>
+
+        {/* Refer a friend */}
+        <Section
+          title="Refer a Friend"
+          subtitle="Store credit for customers who bring a friend (separate from affiliates). Both 0 = programme off and hidden."
+          onSave={() => saveSection('referral', ['referralRewardReferrer', 'referralRewardFriend'])}
+          saving={saving}
+          savedNow={savedKey === 'referral'}
+        >
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Reward to the customer who referred ($)"
+              type="number"
+              min={0}
+              max={1000}
+              step="0.01"
+              {...s('referralRewardReferrer')}
+              placeholder="0"
+              hint="Store credit, once, when the friend's first store order is marked paid."
+            />
+            <Input
+              label="Reward to the friend ($)"
+              type="number"
+              min={0}
+              max={1000}
+              step="0.01"
+              {...s('referralRewardFriend')}
+              placeholder="0"
+              hint="Store credit to the new customer at the same moment. Referrals list: Admin → Referrals."
             />
           </div>
         </Section>

@@ -38,6 +38,9 @@ export const SITE_CONFIG_KEYS = [
   'affiliateCookieDays',
   'defaultCommissionRate',
   'lowStockThreshold',
+  // Refer a friend (store credit, dollars; 0/blank = programme off)
+  'referralRewardReferrer',
+  'referralRewardFriend',
   // Alerts & contacts
   'adminEmail',
   'ownerSmsNumber',
@@ -76,6 +79,8 @@ export interface SiteConfig {
   defaultCommissionRate: number
   /** Units at or below which a size is "low stock" (0–1000). */
   lowStockThreshold: number
+  /** Refer-a-friend store credit in cents; enabled when either side is > 0. */
+  referral: { referrerCents: number; friendCents: number; enabled: boolean }
   /** Owner alert email; null = not configured (bell alerts still work). */
   adminEmail: string | null
   /** Owner SMS alert number; null = SMS alerts off. */
@@ -106,6 +111,14 @@ function parseThreshold(v: string | undefined | null): number | null {
   return n <= 1000 ? n : null
 }
 
+/** Dollars 0–1000 (two decimals) → cents; anything else = 0 (off). */
+export function parseRewardDollars(v: string | undefined | null): number {
+  const t = v?.trim()
+  if (!t || !/^\d+(\.\d{1,2})?$/.test(t)) return 0
+  const n = Math.round(Number(t) * 100)
+  return n <= 100_000 ? n : 0
+}
+
 /** Admin enters a percent ("12.5"); stored as entered; returned as a fraction. */
 function parsePercent(v: string | undefined | null): number | null {
   const t = v?.trim()
@@ -134,6 +147,11 @@ export function resolveSiteConfig(rows: SiteConfigRows): SiteConfig {
       parseDays(rows.affiliateCookieDays) ?? parseDays(env('AFFILIATE_COOKIE_DAYS')) ?? DEFAULT_AFFILIATE_COOKIE_DAYS,
     defaultCommissionRate: parsePercent(rows.defaultCommissionRate) ?? DEFAULT_COMMISSION_RATE,
     lowStockThreshold: parseThreshold(rows.lowStockThreshold) ?? DEFAULT_LOW_STOCK_THRESHOLD,
+    referral: (() => {
+      const referrerCents = parseRewardDollars(rows.referralRewardReferrer)
+      const friendCents = parseRewardDollars(rows.referralRewardFriend)
+      return { referrerCents, friendCents, enabled: referrerCents > 0 || friendCents > 0 }
+    })(),
     adminEmail: r('adminEmail') ?? nonEmpty(env('ADMIN_EMAIL')),
     ownerSmsNumber: r('ownerSmsNumber') ?? nonEmpty(env('OWNER_SMS_NUMBER')),
     // `??` on the env var on purpose: same as before this was a setting.

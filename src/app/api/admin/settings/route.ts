@@ -20,6 +20,8 @@ const EDITABLE_KEYS = new Set([
   'affiliateCookieDays',
   'defaultCommissionRate',
   'lowStockThreshold',
+  'referralRewardReferrer',
+  'referralRewardFriend',
   'freeShippingThreshold',
   'maintenanceMode',
   'fulfillmentAutoNotify',
@@ -64,6 +66,9 @@ function invalid(key: string, value: string): string | null {
   }
   if (key === 'lowStockThreshold' && !(/^\d+$/.test(value) && +value <= 1000)) {
     return 'Low-stock level: enter whole units from 0 to 1000'
+  }
+  if ((key === 'referralRewardReferrer' || key === 'referralRewardFriend') && !(/^\d+(\.\d{1,2})?$/.test(value) && +value <= 1000)) {
+    return 'Referral reward: enter dollars from 0 to 1000'
   }
   if (key === 'ownerSmsNumber' && !/^\+?[0-9 ().-]{7,20}$/.test(value)) return 'Alert phone: enter a phone number'
   if ((key === 'maintenanceMode' || key === 'fulfillmentAutoNotify') && value !== 'true') {
@@ -164,6 +169,8 @@ export async function GET() {
     affiliateCookieDays: String(d.affiliateCookieDays),
     defaultCommissionRate: String(+(d.defaultCommissionRate * 100).toFixed(2)),
     lowStockThreshold: String(d.lowStockThreshold),
+    referralRewardReferrer: '0',
+    referralRewardFriend: '0',
   }
   return NextResponse.json({ ...result, __defaults: defaults })
 }
