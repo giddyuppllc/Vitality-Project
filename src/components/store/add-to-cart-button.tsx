@@ -111,7 +111,7 @@ export function AddToCartButton({ product }: Props) {
                   type="button"
                   onClick={() => setVariantId(v.id)}
                   aria-pressed={v.id === variantId}
-                  className={`rounded-lg border px-3 py-2.5 text-left text-sm transition-all duration-200 active:scale-[0.98] ${
+                  className={`rounded-lg border px-3 py-2.5 text-left text-sm transition-all duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
                     v.id === variantId
                       ? 'border-brand-400 bg-brand-500/15 text-white shadow-[0_0_18px_-6px_rgba(99,102,241,0.9)]'
                       : 'border-white/10 bg-white/[0.02] text-white/70 hover:border-white/25 hover:text-white hover:-translate-y-px'
@@ -163,30 +163,37 @@ export function AddToCartButton({ product }: Props) {
           <button
             type="button"
             onClick={() => setQty((q) => Math.max(1, q - 1))}
-            className="px-3 py-2.5 text-white/60 hover:text-white"
+            className="w-11 h-11 flex items-center justify-center rounded-l-lg text-white/70 hover:text-white hover:bg-white/5 disabled:opacity-40"
+            disabled={qty <= 1}
             aria-label="Decrease quantity"
           >
             <Minus className="w-4 h-4" />
           </button>
-          <span className="px-2 min-w-[28px] text-center text-sm tabular-nums">{qty}</span>
+          <span key={qty} className="store-swap px-1 min-w-[28px] justify-center text-sm tabular-nums" aria-live="polite">{qty}</span>
           <button
             type="button"
             onClick={() => setQty((q) => q + 1)}
-            className="px-3 py-2.5 text-white/60 hover:text-white"
+            className="w-11 h-11 flex items-center justify-center rounded-r-lg text-white/70 hover:text-white hover:bg-white/5"
             aria-label="Increase quantity"
           >
             <Plus className="w-4 h-4" />
           </button>
         </div>
 
-        <Button onClick={handleAdd} size="lg" className="flex-1" disabled={unsellable}>
+        <Button
+          onClick={handleAdd}
+          size="lg"
+          className={`flex-1 min-h-12 ${added ? '!bg-emerald-500 !shadow-emerald-500/30' : ''}`}
+          disabled={unsellable}
+          aria-live="polite"
+        >
           {unsellable ? (
             <>Currently unavailable</>
           ) : added ? (
-            <>
+            <span key="added" className="store-swap">
               <Check className="w-5 h-5" />
               Added — ${((unitPrice * qty) / 100).toFixed(2)}
-            </>
+            </span>
           ) : (
             <>
               <ShoppingCart className="w-5 h-5" />
@@ -196,7 +203,7 @@ export function AddToCartButton({ product }: Props) {
         </Button>
       </div>
 
-      <p className="text-[11px] text-white/55 leading-relaxed">
+      <p className="text-[11px] text-white/60 leading-relaxed">
         Pay via Zelle. After you place the order we email you the send-to address. Items ship same day funds arrive.
       </p>
     </div>

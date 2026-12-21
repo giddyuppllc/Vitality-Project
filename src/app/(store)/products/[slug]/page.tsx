@@ -132,10 +132,23 @@ export default async function ProductPage({ params }: Props) {
             <Badge variant="info">{product.category.name}</Badge>
           )}
 
-          <div>
+          {/* Title + save. The heart sits by the name (it used to squeeze the
+              add-to-cart button onto two lines on phones). */}
+          <div className="flex items-start justify-between gap-3">
             {/* SKU: the picked size's own, shown by the size picker (the
                 product-level SKU is a leftover of the first size, e.g. VP-RETA-5). */}
-            <h1 className="text-3xl font-bold mb-2">{product.name}</h1>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2">{product.name}</h1>
+            <WishlistButton
+              product={{
+                id: product.id,
+                name: product.name,
+                slug: product.slug,
+                price: price ?? product.price,
+                image: mainImage?.url,
+              }}
+              size="lg"
+              className="shrink-0"
+            />
           </div>
 
           {/* Price */}
@@ -166,8 +179,8 @@ export default async function ProductPage({ params }: Props) {
           )}
 
           {/* Add to cart */}
-          <div className="flex items-start gap-3">
-            <div className="flex-1">
+          <div>
+            <div>
               <AddToCartButton
                 product={{
                   id: product.id,
@@ -181,16 +194,6 @@ export default async function ProductPage({ params }: Props) {
                 }}
               />
             </div>
-            <WishlistButton
-              product={{
-                id: product.id,
-                name: product.name,
-                slug: product.slug,
-                price: price ?? product.price,
-                image: mainImage?.url,
-              }}
-              size="lg"
-            />
           </div>
 
           {/* All-sales-final notice — compact, links to full policy */}
@@ -203,9 +206,11 @@ export default async function ProductPage({ params }: Props) {
               { icon: Package, label: 'Discreet Shipping' },
               { icon: Zap, label: 'Lab Tested' },
             ].map((item) => (
-              <div key={item.label} className="flex flex-col items-center gap-2 text-center">
-                <item.icon className="w-5 h-5 text-brand-400" />
-                <span className="text-xs text-white/40">{item.label}</span>
+              <div key={item.label} className="group flex flex-col items-center gap-2 text-center">
+                <span className="store-icon w-10 h-10 rounded-xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center">
+                  <item.icon className="w-5 h-5 text-brand-300" />
+                </span>
+                <span className="text-xs text-white/60">{item.label}</span>
               </div>
             ))}
           </div>
@@ -289,7 +294,7 @@ export default async function ProductPage({ params }: Props) {
       {related.length > 0 && (
         <div className="mt-16">
           <h2 className="text-2xl font-bold mb-6">You May Also Like</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+          <div className="store-grid grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
             {related.map((p) => {
               const img = p.images?.[0]
               const relPrice = displayPrice(p)
@@ -299,13 +304,13 @@ export default async function ProductPage({ params }: Props) {
                   href={`/products/${p.slug}`}
                   className="group glass rounded-2xl overflow-hidden card-hover"
                 >
-                  <div className="relative aspect-square bg-dark-800">
+                  <div className="relative aspect-square bg-dark-800 overflow-hidden">
                     <Image
                       src={productImage(p)}
                       alt={img?.alt ?? p.name}
                       fill
                       sizes="(max-width: 768px) 50vw, 25vw"
-                      className={`${isFallbackImage(p) ? 'object-contain p-4' : 'object-cover'} group-hover:scale-105 transition-transform duration-500`}
+                      className={`store-pan ${isFallbackImage(p) ? 'object-contain p-4' : 'object-cover'} group-hover:scale-105 transition-transform duration-700`}
                     />
                   </div>
                   <div className="p-4">

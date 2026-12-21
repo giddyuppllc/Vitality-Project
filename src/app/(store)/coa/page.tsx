@@ -101,7 +101,7 @@ export default async function PublicCoaPage({ searchParams }: Props) {
               {items[0].productSlug && activeSlugs.has(items[0].productSlug) && (
                 <a
                   href={`/products/${items[0].productSlug}`}
-                  className="text-[11px] text-brand-300 hover:text-brand-200 inline-flex items-center gap-1"
+                  className="text-[11px] text-brand-300 hover:text-brand-200 inline-flex items-center gap-1 min-h-8 sm:min-h-0"
                 >
                   View product <ExternalLink className="w-3 h-3" />
                 </a>

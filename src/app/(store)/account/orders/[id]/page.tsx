@@ -235,7 +235,7 @@ export default async function OrderDetailPage({ params }: Props) {
         </div>
 
         {/* Order Summary */}
-        <div className="glass rounded-2xl p-6 h-fit sticky top-20">
+        <div className="glass rounded-2xl p-6 h-fit sticky top-[calc(var(--store-header-h,5rem)+1rem)]">
           <div className="flex items-center gap-3 mb-5">
             <CreditCard className="w-5 h-5 text-brand-400" />
             <h2 className="font-semibold">Payment Summary</h2>

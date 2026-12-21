@@ -73,7 +73,7 @@ export default async function StackDetailPage({ params }: Props) {
   const { def, components } = stack;
 
   return (
-    <main className="min-h-screen bg-[#0a0d12] text-white">
+    <div className="min-h-screen text-white">
       <div className="mx-auto max-w-5xl px-6 py-12">
         {/* Breadcrumb */}
         <nav className="text-xs text-white/40 mb-4">
@@ -107,6 +107,6 @@ export default async function StackDetailPage({ params }: Props) {
         {/* Builder (client component) */}
         <StackBuilder stackName={def.name} stackSlug={def.slug} components={components} />
       </div>
-    </main>
+    </div>
   );
 }

@@ -11,6 +11,8 @@ import { getTenantContextForRequest } from '@/lib/tenant-db'
 import { notFound } from 'next/navigation'
 import { MemberPricingProvider } from '@/components/store/member-pricing'
 import { getShopNavCategories } from '@/lib/catalog'
+import { StoreMotion } from '@/components/store/store-motion'
+import './store.css'
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { isTenantRequest, organization } = await getTenantContextForRequest()
@@ -28,13 +30,28 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   // data. Tenant (gym) storefronts show regular prices.
   return (
     <MemberPricingProvider enabled={!isTenantRequest}>
-    <div className="flex flex-col min-h-screen relative z-2">
-      <RuoBanner />
-      <Navbar categories={shopCategories} />
-      <main className="flex-1 pt-24 md:pt-44">{children}</main>
+    <div className="store-scope flex flex-col min-h-screen relative z-2">
+      {/* One sticky header: the RUO notice sits ABOVE the bar, never over it.
+          (Both used to be position:fixed, so on a phone the three-line notice
+          covered the logo, menu and cart entirely.) Being in flow, the page
+          below needs no guessed top padding. */}
+      <header id="store-header" className="sticky top-0 z-50">
+        <RuoBanner />
+        {/* A visitor who dismissed the notice never sees it flash in: hidden
+            before first paint, then the component unmounts it on hydration. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('ruo-banner-dismissed')){var b=document.getElementById('ruo-banner');if(b)b.hidden=true}}catch(e){}",
+          }}
+        />
+        <Navbar categories={shopCategories} />
+      </header>
+      <main id="main" className="store-main flex-1">{children}</main>
       <Footer categories={shopCategories} />
       <AiChat />
       <SessionSync />
+      <StoreMotion />
       <Suspense fallback={null}>
         <AnalyticsTracker />
       </Suspense>

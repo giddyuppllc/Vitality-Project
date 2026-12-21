@@ -211,7 +211,7 @@ export default function CartPage() {
         </div>
 
         {/* Summary — every number sourced from /api/cart */}
-        <div className="glass rounded-2xl p-6 h-fit sticky top-20">
+        <div className="glass rounded-2xl p-6 h-fit sticky top-[calc(var(--store-header-h,5rem)+1rem)]">
           <h2 className="font-bold text-lg mb-5">Order Summary</h2>
           {!cart ? (
             <div className="flex items-center justify-center py-8 text-white/40">

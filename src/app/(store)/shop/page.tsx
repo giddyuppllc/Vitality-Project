@@ -27,7 +27,7 @@ export default async function ShopIndexPage() {
   const categories = await getCategoriesWithCount();
 
   return (
-    <main className="min-h-screen bg-[#0a0d12] text-white">
+    <div className="min-h-screen text-white">
       <div className="mx-auto max-w-6xl px-6 py-16">
         <div className="mb-10 text-center">
           <p className="text-xs uppercase tracking-[0.18em] text-emerald-300/80 font-semibold">
@@ -40,19 +40,21 @@ export default async function ShopIndexPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="store-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {categories.map((c) => (
             <Link
               key={c.id}
               href={`/shop/${c.slug}`}
-              className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 hover:border-emerald-400/40 hover:bg-white/[0.04] transition-colors"
+              className="group glass card-hover rounded-2xl p-6 flex flex-col"
               data-testid={`category-card-${c.slug}`}
             >
               {c.image && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.image} alt="" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl object-cover border border-white/[0.06]" />
+                <span className="mb-4 block overflow-hidden rounded-xl border border-white/[0.06]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={c.image} alt="" loading="lazy" className="store-pan aspect-[16/9] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                </span>
               )}
-              <h2 className="text-xl font-semibold text-white group-hover:text-emerald-200">
+              <h2 className="text-xl font-semibold text-white transition-colors group-hover:text-emerald-200">
                 {c.name}
               </h2>
               {c.description && (
@@ -60,8 +62,9 @@ export default async function ShopIndexPage() {
                   {c.description}
                 </p>
               )}
-              <p className="mt-4 text-xs uppercase tracking-[0.14em] text-white/40">
-                {c._count.products} product{c._count.products === 1 ? "" : "s"}
+              <p className="mt-auto pt-4 flex items-center justify-between text-xs uppercase tracking-[0.14em] text-white/40">
+                <span>{c._count.products} product{c._count.products === 1 ? "" : "s"}</span>
+                <span aria-hidden="true" className="text-emerald-300 opacity-0 -translate-x-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0">→</span>
               </p>
             </Link>
           ))}
@@ -72,6 +75,6 @@ export default async function ShopIndexPage() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

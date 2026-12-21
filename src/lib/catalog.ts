@@ -178,7 +178,11 @@ const oneCardImage = <T extends { images: { variantId: string | null }[]; varian
 
 const card = (s: Snapshot, p: ProductRow): CardProductRow => {
   const cat = p.categoryId ? s.categories.find((c) => c.id === p.categoryId) : null
-  const img = cardImage(s.images[p.id] ?? [], s.variants[p.id] ?? [])
+  const all = s.images[p.id] ?? []
+  const img = cardImage(all, s.variants[p.id] ?? [])
+  // A second, different photo (another size's vial, a product shot) is the
+  // card's hover image. Cards read images[0] as THE photo; images[1] is optional.
+  const alt = img ? all.find((i) => i.url !== img.url) : undefined
   return {
     id: p.id,
     name: p.name,
@@ -186,7 +190,9 @@ const card = (s: Snapshot, p: ProductRow): CardProductRow => {
     price: p.price,
     comparePrice: p.comparePrice,
     memberPrice: p.memberPrice,
-    images: img ? [{ url: img.url, alt: img.alt, position: img.position, variantId: img.variantId }] : [],
+    images: img
+      ? [img, ...(alt ? [alt] : [])].map((i) => ({ url: i.url, alt: i.alt, position: i.position, variantId: i.variantId }))
+      : [],
     category: cat ? { name: cat.name, slug: cat.slug } : null,
     variants: (s.variants[p.id] ?? []).map((v) => ({ id: v.id, name: v.name, price: v.price, inventory: v.inventory, memberPrice: v.memberPrice })),
   }
