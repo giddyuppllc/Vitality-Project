@@ -17,6 +17,10 @@ interface Product {
   sku: string | null
   price: number
   inventory: number
+  /** Own low-stock alert level; null = the store-wide level. */
+  lowStockThreshold?: number | null
+  /** Shoppers waiting for a back-in-stock email. */
+  restockWaiting?: number
   status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'
   featured: boolean
   category?: { name: string } | null
@@ -24,7 +28,7 @@ interface Product {
   _count: { orderItems: number }
 }
 
-export function ProductsTable({ products }: { products: Product[] }) {
+export function ProductsTable({ products, storeLowStock = 5 }: { products: Product[]; storeLowStock?: number }) {
   const router = useRouter()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(false)
@@ -310,13 +314,22 @@ export function ProductsTable({ products }: { products: Product[] }) {
                     className={`text-sm font-medium ${
                       p.inventory === 0
                         ? 'text-red-400'
-                        : p.inventory <= 5
+                        : p.inventory <= (p.lowStockThreshold ?? storeLowStock)
                         ? 'text-amber-400'
                         : 'text-emerald-400'
                     }`}
                   >
                     {p.inventory}
                   </span>
+                  {p.restockWaiting ? (
+                    <Link
+                      href="/admin/stock?tab=waiting"
+                      className="block text-[11px] text-emerald-300/80 hover:text-emerald-300 whitespace-nowrap"
+                      title="Shoppers waiting for a back-in-stock email"
+                    >
+                      {p.restockWaiting} waiting
+                    </Link>
+                  ) : null}
                 </td>
                 <td className="px-5 py-4">
                   <Badge

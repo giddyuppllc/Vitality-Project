@@ -8,6 +8,7 @@ import { purgeProductCache } from '@/lib/cloudflare-purge'
 import { zodMessage } from '@/lib/zod-message'
 import { syncProductInventory, hasVariants } from '@/lib/product-stock'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { recordStockMovement } from '@/lib/stock-ledger'
 import { productPriceSyncOp, staleFields, staleMessage, syncProductPrice, type PriceChange } from '@/lib/product-price'
 
 const patchSchema = z.object({
@@ -44,7 +45,7 @@ export async function PATCH(
     // product), one batched transaction for every write. A size save used to
     // be ~12 sequential round trips (1.7–3.3 s against the live database).
     const [product, sizes] = await Promise.all([
-      prisma.product.findUnique({ where: { id }, select: { slug: true, price: true } }),
+      prisma.product.findUnique({ where: { id }, select: { slug: true, price: true, name: true } }),
       prisma.productVariant.findMany({ where: { productId: id } }),
     ])
     // The variant must belong to the product in the URL.
@@ -70,6 +71,25 @@ export async function PATCH(
       ...(sync ? [sync.op] : []),
       ...(data.inventory !== undefined
         ? [prisma.$executeRaw`UPDATE products SET inventory = (SELECT COALESCE(SUM(GREATEST(inventory, 0)), 0) FROM product_variants WHERE "productId" = ${id}) WHERE id = ${id}`]
+        : []),
+      // A stock edit on the size goes on the stock ledger (lib/stock-ledger).
+      ...(data.inventory !== undefined && data.inventory !== before.inventory
+        ? [
+            prisma.stockMovement.create({
+              data: {
+                productId: id,
+                variantId,
+                productName: product.name,
+                variantName: data.name ?? before.name,
+                delta: data.inventory - before.inventory,
+                resultingLevel: data.inventory,
+                reason: 'ADJUSTMENT',
+                note: 'Stock set in the size editor',
+                actorId: actor.userId ?? null,
+                actorEmail: actor.userEmail ?? null,
+              },
+            }),
+          ]
         : []),
       prisma.auditLog.createMany({
         data: [
@@ -116,6 +136,12 @@ export async function DELETE(
     await prisma.$transaction(async (tx) => {
       await tx.productVariant.delete({ where: { id: variantId } })
       await syncProductPrice(id, tx, { userId: session.user.id, userEmail: session.user.email })
+      if (before.inventory !== 0) {
+        await recordStockMovement(
+          { productId: id, variantId, variantName: before.name, delta: -before.inventory, resultingLevel: 0, reason: 'ADJUSTMENT', note: 'Size deleted', actor: { id: session.user.id, email: session.user.email } },
+          tx,
+        )
+      }
     })
     await syncProductInventory(id)
     await logAudit({

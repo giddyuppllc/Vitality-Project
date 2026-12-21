@@ -352,6 +352,9 @@ model Product {
   facilities     ProductFacility[]
   wishlistedBy   WishlistItem[]
   economics      ProductEconomics[]
+  /// Low-stock alert level for this product's sizes. Null = the store-wide
+  /// level (Settings -> Storefront, SiteConfig.lowStockThreshold).
+  lowStockThreshold Int?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
 
@@ -401,6 +404,73 @@ model ProductVariant {
 
   @@index([productId])
   @@map("product_variants")
+}
+
+/// Why a stock level changed (StockMovement.reason).
+enum StockMovementReason {
+  SALE
+  RESTOCK
+  ADJUSTMENT
+  RETURN
+  CANCEL_RESTORE
+  CORRECTION
+}
+
+/// One row per change to a stock level (a size, or a product sold without
+/// sizes) — the stock ledger. Written by lib/stock-ledger.ts on every sale,
+/// admin adjustment and size edit. Plain ids (no relations) so the history
+/// outlives a deleted size; the names are a snapshot for the same reason.
+model StockMovement {
+  id             String              @id @default(cuid())
+  productId      String
+  /// Null when the product is sold without sizes.
+  variantId      String?
+  productName    String
+  variantName    String?
+  /// Units added (+) or taken (-).
+  delta          Int
+  /// The stock level straight after this change.
+  resultingLevel Int
+  reason         StockMovementReason
+  note           String?
+  actorId        String?
+  actorEmail     String?
+  orderId        String?
+  createdAt      DateTime            @default(now())
+
+  @@index([productId, createdAt])
+  @@index([variantId])
+  @@index([orderId])
+  @@index([reason, createdAt])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+/// "Email me when it's back": one shopper waiting on one sold-out size.
+/// lib/notify/jobs.ts runStockNotifications emails each pending row once
+/// when its size is back in stock, then stamps notifiedAt. Signing up again
+/// later re-arms the same row (new requestedAt).
+model RestockSignup {
+  id          String    @id @default(cuid())
+  productId   String
+  variantId   String?
+  /// variantId, or productId for a product sold without sizes — one row per
+  /// email per size.
+  targetId    String
+  email       String
+  userId      String?
+  /// Secret for the one-click cancel link in the email.
+  token       String    @unique
+  requestedAt DateTime  @default(now())
+  notifiedAt  DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([email, targetId])
+  @@index([productId, notifiedAt])
+  @@index([userId])
+  @@map("restock_signups")
 }
 
 // ─── Cart ────────────────────────────────────────────────────────────────────

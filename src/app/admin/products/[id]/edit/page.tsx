@@ -10,6 +10,7 @@ import { RestoreDraftBar, SaveStatus, UnsavedBadge, adminRequest, requestReauth,
 import { ProductImagesEditor } from '@/components/admin/product-images-editor'
 import { parseMoneyToCents } from '@/lib/money'
 import { PriceHistory } from '@/components/admin/price-history'
+import { StockPanel } from '@/components/admin/stock-panel'
 import { CategorySelect } from '@/components/admin/category-select'
 
 type Status = 'DRAFT' | 'ACTIVE' | 'ARCHIVED'
@@ -21,6 +22,8 @@ interface Form {
   comparePrice: string
   sku: string
   inventory: string
+  /** '' = the store-wide low-stock level. */
+  lowStockThreshold: string
   status: Status
   featured: boolean
   tags: string
@@ -30,14 +33,14 @@ interface Form {
 const empty: Form = {
   name: '', shortDesc: '', description: '',
   comparePrice: '',
-  sku: '', inventory: '0',
+  sku: '', inventory: '0', lowStockThreshold: '',
   status: 'ACTIVE', featured: false, tags: '', categoryId: '',
 }
 
 /** The server row → the form's text fields. */
 type ProductRow = {
   name: string | null; shortDesc: string | null; description: string | null; price: number; comparePrice: number | null
-  sku: string | null; inventory: number | null; status: Status; featured: boolean | null; tags: string[] | null; categoryId: string | null
+  sku: string | null; inventory: number | null; lowStockThreshold?: number | null; status: Status; featured: boolean | null; tags: string[] | null; categoryId: string | null
 }
 const formOf = (p: ProductRow): Form => ({
   name: p.name ?? '',
@@ -46,6 +49,7 @@ const formOf = (p: ProductRow): Form => ({
   comparePrice: p.comparePrice != null ? (p.comparePrice / 100).toFixed(2) : '',
   sku: p.sku ?? '',
   inventory: String(p.inventory ?? 0),
+  lowStockThreshold: p.lowStockThreshold != null ? String(p.lowStockThreshold) : '',
   status: p.status ?? 'ACTIVE',
   featured: p.featured ?? false,
   tags: (p.tags ?? []).join(', '),
@@ -56,6 +60,11 @@ const formOf = (p: ProductRow): Form => ({
 function valuesOf(f: Form, sized: boolean): Record<string, unknown> | string {
   const inventory = f.inventory.trim() === '' ? 0 : Number(f.inventory)
   if (!sized && (!Number.isInteger(inventory) || inventory < 0)) return 'Stock Count must be a whole number, 0 or more'
+  const lowRaw = f.lowStockThreshold.trim()
+  const lowStockThreshold = lowRaw === '' ? null : Number(lowRaw)
+  if (lowStockThreshold !== null && (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || lowStockThreshold > 1000)) {
+    return 'Low-stock alert level must be a whole number from 0 to 1000, or blank for the store default'
+  }
   const compare = f.comparePrice.trim() ? parseMoneyToCents(f.comparePrice) : null
   if (f.comparePrice.trim() && compare === null) return 'Compare At must be an amount, e.g. 69.99'
   return {
@@ -66,6 +75,7 @@ function valuesOf(f: Form, sized: boolean): Record<string, unknown> | string {
     sku: f.sku.trim() || null,
     categoryId: f.categoryId || null,
     ...(sized ? {} : { inventory }),
+    lowStockThreshold,
     featured: f.featured,
     status: f.status,
     tags: f.tags ? f.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
@@ -92,6 +102,7 @@ export default function EditProductPage() {
   const [stale, setStale] = useState(false)
   const [success, setSuccess] = useState('')
   const [historyKey, setHistoryKey] = useState(0)
+  const [stockKey, setStockKey] = useState(0)
   const saveSizes = useRef<null | (() => Promise<string | null>)>(null)
   const registerSaveAll = useCallback((fn: () => Promise<string | null>) => { saveSizes.current = fn }, [])
 
@@ -118,6 +129,18 @@ export default function EditProductPage() {
   const onSizesSaved = useCallback(() => {
     reload(false).catch(() => {})
     setHistoryKey((k) => k + 1)
+  }, [reload])
+
+  // Adjust stock changed a level: refresh the sizes' stock and the product
+  // total without touching any other unsaved edits on the page.
+  const onStockAdjusted = useCallback(() => {
+    setStockKey((k) => k + 1)
+    reload(false)
+      .then((p) => {
+        setForm((f) => ({ ...f, inventory: String(p.inventory ?? 0) }))
+        setFormBase((b) => (b ? { ...b, inventory: p.inventory } : b))
+      })
+      .catch(() => {})
   }, [reload])
 
   const set = (field: keyof Form) => (
@@ -305,6 +328,16 @@ export default function EditProductPage() {
             ) : (
               <Input label="Stock Count" type="number" min="0" value={form.inventory} onChange={set('inventory')} />
             )}
+            <Input
+              label="Low-stock alert level"
+              type="number"
+              min="0"
+              max="1000"
+              value={form.lowStockThreshold}
+              onChange={set('lowStockThreshold')}
+              placeholder="Store default"
+              hint="Alert when a size falls to this many units or fewer. Blank = the store-wide level (Settings → Storefront)."
+            />
           </div>
         </div>
 
@@ -354,8 +387,10 @@ export default function EditProductPage() {
             Each size (dose or pack) has its own price and stock — that is exactly what the store shows and checkout charges.
             Save changes saves every edited size too.
           </p>
-          <ProductVariantsEditor productId={id as string} onCountChange={setVariantCount} onSaved={onSizesSaved} registerSaveAll={registerSaveAll} onDirtyChange={setSizesDirty} />
+          <ProductVariantsEditor productId={id as string} onCountChange={setVariantCount} onSaved={onSizesSaved} registerSaveAll={registerSaveAll} onDirtyChange={setSizesDirty} stockRefreshKey={stockKey} />
         </div>
+
+        <StockPanel productId={id as string} refreshKey={historyKey} onAdjusted={onStockAdjusted} />
 
         <PriceHistory productId={id as string} refreshKey={historyKey} onReverted={() => { onSizesSaved(); window.location.reload() }} />
 
