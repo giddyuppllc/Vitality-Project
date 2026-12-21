@@ -26,6 +26,9 @@ import FitExercises from '@/app/admin/vip/fitness/exercises/page'
 import FitPrograms from '@/app/admin/vip/fitness/programs/page'
 import FitProgram from '@/app/admin/vip/fitness/programs/[id]/page'
 import NotificationsAdmin from '@/app/admin/vip/notifications/page'
+import EventRoster from '@/app/admin/vip/events/[id]/page'
+import MemberRecord from '@/app/admin/vip/members/[id]/page'
+import ReferralsPage from '@/app/admin/vip/rewards/referrals/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -64,6 +67,9 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/fitness/programs', () => FitPrograms()],
   ['/admin/vip/fitness/programs/[id]', () => FitProgram({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/notifications', () => NotificationsAdmin()],
+  ['/admin/vip/events/[id]', () => EventRoster({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/members/[id]', () => MemberRecord({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/rewards/referrals', () => ReferralsPage({ searchParams: Promise.resolve({}) })],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {
