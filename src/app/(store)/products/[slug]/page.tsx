@@ -19,6 +19,9 @@ import { getProductCoas, getProductDetail } from '@/lib/catalog'
 import { ReviewAction } from '@/components/store/review-action'
 import { SelectedSizeProvider } from '@/components/store/selected-size'
 import { ProductGallery } from '@/components/store/product-gallery'
+import { getBoughtTogether } from '@/lib/bought-together'
+import { BoughtTogether, type BundleItem } from '@/components/store/bought-together'
+import { RecentlyViewed, RecordRecentlyViewed } from '@/components/store/recently-viewed'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
 
@@ -60,10 +63,20 @@ export default async function ProductPage({ params }: Props) {
 
   // Independent reads run together, from the shared catalogue cache. (Live
   // TTFB for a product page was ~5.3 s: some 40 database round trips.)
-  const [related, coas] = await Promise.all([
+  const [related, coas, together] = await Promise.all([
     getRelatedProducts(product.id, 4),
     getProductCoas(product.slug, product.name),
+    getBoughtTogether(product.id, 3),
   ])
+  // Public fields only go to the client component.
+  const bundleItem = (p: { id: string; name: string; slug: string; price: number; images: { url: string }[]; variants: { id: string; name: string; price: number }[] }): BundleItem => ({
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    price: p.price,
+    image: p.images[0]?.url ?? null,
+    variants: p.variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+  })
 
   const productJsonLd = {
     '@context': 'https://schema.org',
@@ -228,6 +241,11 @@ export default async function ProductPage({ params }: Props) {
       {/* Third-party lab reports (CoA) — only renders when this product has one */}
       <ProductCoaSection coas={coas} />
 
+      {/* Bought together (real paid orders), else a labelled related pick */}
+      {together.products.length > 0 && (
+        <BoughtTogether current={bundleItem(product)} others={together.products.map(bundleItem)} source={together.source} />
+      )}
+
       {/* Pair-with anti-inflammatory recommendation (BPC-157 + TB-500) */}
       <PairWithAntiInflammatory
         currentSlug={product.slug}
@@ -337,6 +355,10 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </div>
       )}
+
+      {/* This device's recently viewed products (ids in localStorage) */}
+      <RecordRecentlyViewed productId={product.id} />
+      <RecentlyViewed excludeIds={[product.id]} />
     </div>
   )
 }

@@ -445,6 +445,13 @@ export async function getRelatedTiles(productId: string, limit = 4): Promise<Til
   return [...same, ...extra].map((p) => tile(s, p))
 }
 
+/** Tiles for ACTIVE products among `ids`, in the order given (unknown / inactive ids dropped). */
+export async function getTilesByIds(ids: string[]): Promise<TileProduct[]> {
+  const s = await snapshot()
+  const byId = new Map(s.products.map((p) => [p.id, p]))
+  return ids.map((id) => byId.get(id)).filter((p): p is ProductRow => !!p).map((p) => tile(s, p))
+}
+
 /** ACTIVE products among `slugs`, for the "Pairs With This Compound" panel. */
 export async function getPairProducts(slugs: string[]) {
   const s = await snapshot()
