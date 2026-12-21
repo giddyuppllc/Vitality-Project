@@ -26,6 +26,8 @@ export const LIMITS = {
   appeal: { limit: 5, windowMs: 60 * 60_000 },
   account: { limit: 10, windowMs: 60 * 60_000 },
   moderation: { limit: 300, windowMs: 10 * 60_000 },
+  invite: { limit: 10, windowMs: 60 * 60_000 },
+  poll: { limit: 60, windowMs: 60_000 },
 } as const
 
 export const MAX_POST_CHARS = 5000

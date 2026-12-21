@@ -10,6 +10,8 @@ import { formatPrice } from '@/lib/utils'
 import { EmptyState, TierBadge } from '@/components/vip/ui'
 import { MemberCard } from '@/components/vip/rewards/member-card'
 import { CopyLink } from '@/components/vip/rewards/copy-link'
+import { InviteForm } from '@/components/vip/rewards/invite-form'
+import { inviteSummary } from '@/lib/vip/invites'
 import { CountUp } from '@/components/vip/motion/count-up'
 import { accentStyle } from '@/lib/vip/motion'
 
@@ -25,7 +27,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 
  */
 export default async function RewardsPage() {
   const viewer = await requireVipPage('member')
-  const [hub, r] = await Promise.all([getPointsHub(viewer), getRewardsSummary(viewer)])
+  const [hub, r, invites] = await Promise.all([getPointsHub(viewer), getRewardsSummary(viewer), inviteSummary(viewer.userId)])
   const R = VIP_COPY.rewards
   const icons = [CalendarClock, ShoppingBag, Timer]
   const howArgs = [r.monthlyGrantCents, 0, r.expiryMonths]
@@ -99,6 +101,7 @@ export default async function RewardsPage() {
         <div className="mt-3">
           <CopyLink value={hub.referralLink} label="Your invite link" />
         </div>
+        {invites.available && !viewer.suspended && <InviteForm sent30={invites.sent30} />}
       </section>
 
       <section aria-labelledby="badges" style={accentStyle('gold')}>
