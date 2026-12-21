@@ -3,6 +3,9 @@ import Anthropic from '@anthropic-ai/sdk'
 import { displayPrice, highestPrice } from '@/lib/display-price'
 import { prisma } from '@/lib/prisma'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { logChatMessage, openChatSession } from '@/lib/chat-log'
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -90,20 +93,12 @@ export async function POST(req: NextRequest) {
 
     const fullSystem = `${SYSTEM_PROMPT}${productContext}`
 
-    // Save user message to DB
-    if (sessionId) {
-      await prisma.chatSession.upsert({
-        where: { sessionId },
-        create: { sessionId },
-        update: { updatedAt: new Date() },
-      })
-      const lastMsg = messages[messages.length - 1]
-      if (lastMsg?.role === 'user') {
-        await prisma.chatMessage.create({
-          data: { sessionId, role: 'user', content: String(lastMsg.content) },
-        })
-      }
-    }
+    // Transcript (lib/chat-log): signed-in shoppers are linked so the
+    // owner's viewer (/admin/chats) can open the customer.
+    const userId = (await getServerSession(authOptions).catch(() => null))?.user?.id ?? null
+    const chatSessionId = await openChatSession(sessionId, userId)
+    const lastMsg = messages[messages.length - 1]
+    if (lastMsg?.role === 'user') await logChatMessage(chatSessionId, 'user', lastMsg.content)
 
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
@@ -118,11 +113,7 @@ export async function POST(req: NextRequest) {
     const assistantContent = response.content[0].type === 'text' ? response.content[0].text : ''
 
     // Save assistant reply
-    if (sessionId && assistantContent) {
-      await prisma.chatMessage.create({
-        data: { sessionId, role: 'assistant', content: assistantContent },
-      })
-    }
+    if (assistantContent) await logChatMessage(chatSessionId, 'assistant', assistantContent)
 
     return NextResponse.json({ message: assistantContent })
   } catch (error) {

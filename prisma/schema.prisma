@@ -668,9 +668,12 @@ model AffiliateClick {
   referrer    String?
   sessionId   String
   converted   Boolean   @default(false)
+  /// Page the link landed on (path + query), for the owner's click log.
+  landingPath String?
   affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
   createdAt   DateTime  @default(now())
 
+  @@index([affiliateId, createdAt])
   @@map("affiliate_clicks")
 }
 
@@ -716,6 +719,7 @@ model ChatSession {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
+  @@index([updatedAt])
   @@map("chat_sessions")
 }
 
@@ -1046,6 +1050,7 @@ model NewsletterSubscriber {
   tags         String[]
   createdAt    DateTime @default(now())
 
+  @@index([createdAt])
   @@map("newsletter_subscribers")
 }
 
@@ -1076,6 +1081,7 @@ model CartAbandonment {
   recoveredAt DateTime?
   createdAt   DateTime  @default(now())
 
+  @@index([createdAt])
   @@map("cart_abandonments")
 }
 

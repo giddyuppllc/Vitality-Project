@@ -9,7 +9,7 @@ import {
   Settings, Tag, Truck, Link2, LogOut, Building2, Sparkles, Factory,
   MessageSquare, Star, FileSearch, Filter, Send, CheckSquare, Tags as TagsIcon, Newspaper,
   UserSquare, TrendingUp, FileText, Bell, Activity, Crown, ChevronDown,
-  Menu, X, Calculator, Store, BadgePercent, HeartPulse,
+  Menu, X, Calculator, Store, BadgePercent, HeartPulse, Mail, ShoppingCart, Bot,
 } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
 import { signOut } from 'next-auth/react'
@@ -49,6 +49,8 @@ const MORE: NavItem[] = [
   { href: '/admin/organizations', label: 'Organizations', icon: Building2 },
   { href: '/admin/wholesale', label: 'Wholesale', icon: Store },
   { href: '/admin/campaigns', label: 'Campaigns', icon: Send },
+  { href: '/admin/newsletter', label: 'Newsletter', icon: Mail },
+  { href: '/admin/abandoned-carts', label: 'Abandoned carts', icon: ShoppingCart },
   { href: '/admin/segments', label: 'Segments', icon: Filter },
   { href: '/admin/affiliates', label: 'Affiliates', icon: Link2 },
   { href: '/admin/discounts', label: 'Discounts', icon: Tag },
@@ -58,6 +60,7 @@ const MORE: NavItem[] = [
   { href: '/admin/reviews', label: 'Reviews', icon: Star },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
+  { href: '/admin/chats', label: 'AI chat transcripts', icon: Bot },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },
   { href: '/admin/audit', label: 'Audit Log', icon: FileSearch },
   { href: '/admin/cron-status', label: 'Cron Status', icon: Activity },

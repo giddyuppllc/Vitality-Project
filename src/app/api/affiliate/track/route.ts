@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { getSiteConfig } from '@/lib/site-settings'
+import { landingPathOf } from '@/lib/affiliate-tracking'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest) {
       userAgent,
       referrer,
       sessionId,
+      landingPath: landingPathOf(redirect),
     },
   })
 
