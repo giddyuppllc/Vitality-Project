@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { membershipRenewalOverdue, membershipSuspended } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
-import { getTierBenefits } from '@/lib/tier-benefits'
+import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
+import { tierPlanName } from '@/lib/membership-tiers'
 import { trackCronRun } from '@/lib/cron-tracker'
 import { assessMembership, GRACE_DAYS } from '@/lib/membershipLapse'
 
@@ -27,12 +28,6 @@ import { assessMembership, GRACE_DAYS } from '@/lib/membershipLapse'
  * Schedule: daily. Auth: Bearer <CRON_SECRET> or ?secret=<CRON_SECRET>.
  * Dry run: add &dryRun=1 to see the decisions without sending or writing.
  */
-
-const TIER_LABELS: Record<string, string> = {
-  CLUB: 'Vitality Club',
-  PLUS: 'Vitality Plus',
-  PREMIUM: 'Vitality Premium Stacks',
-}
 
 function authorize(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
@@ -59,6 +54,7 @@ export async function GET(req: NextRequest) {
 }
 
 async function doRun(dryRun: boolean) {
+  const tierNames = await getTierLabels()
   const now = new Date()
 
   const candidates = await prisma.membership.findMany({
@@ -118,7 +114,7 @@ async function doRun(dryRun: boolean) {
       continue
     }
 
-    const planLabel = TIER_LABELS[m.tier] ?? 'Membership'
+    const planLabel = tierPlanName(m.tier, tierNames)
     if (amountCents <= 0) {
       amountCents = (await getTierBenefits())[m.tier]?.monthlyPriceCents ?? 0
     }

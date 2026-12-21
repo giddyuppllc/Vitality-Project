@@ -12,6 +12,11 @@ export const TIER_BENEFITS = {
     freeBacAndSyringes: false,
     freeShipping: false,
     label: 'Guest',
+    /** Short form used in running copy while the name is the default. */
+    shortLabel: 'Guest',
+    /** Invoice / email plan name while the name is the default. */
+    planName: 'Guest',
+    tagline: '',
   },
   CLUB: {
     monthlyPriceCents: 2500,
@@ -20,6 +25,11 @@ export const TIER_BENEFITS = {
     freeBacAndSyringes: false,
     freeShipping: false,
     label: 'The Club',
+    /** Short form used in running copy while the name is the default. */
+    shortLabel: 'Club',
+    /** Invoice / email plan name while the name is the default. */
+    planName: 'Vitality Club',
+    tagline: 'Your seat in the room.',
   },
   PLUS: {
     monthlyPriceCents: 15000,
@@ -28,6 +38,11 @@ export const TIER_BENEFITS = {
     freeBacAndSyringes: true,
     freeShipping: true,
     label: 'Plus',
+    /** Short form used in running copy while the name is the default. */
+    shortLabel: 'Plus',
+    /** Invoice / email plan name while the name is the default. */
+    planName: 'Vitality Plus',
+    tagline: 'The complete foundation.',
   },
   PREMIUM: {
     monthlyPriceCents: 25000,
@@ -36,6 +51,11 @@ export const TIER_BENEFITS = {
     freeBacAndSyringes: true,
     freeShipping: true,
     label: 'Premium Stacks',
+    /** Short form used in running copy while the name is the default. */
+    shortLabel: 'Premium',
+    /** Invoice / email plan name while the name is the default. */
+    planName: 'Vitality Premium Stacks',
+    tagline: 'The full program, coached.',
   },
 } as const
 
@@ -66,7 +86,10 @@ export type TierKey = keyof typeof TIER_BENEFITS
  */
 export interface TierBenefit {
   tier: TierKey
+  /** Display name (admin-editable; TIER_BENEFITS label is the default). */
   label: string
+  /** One-line description under the name on the tier cards (admin-editable). */
+  tagline: string
   monthlyPriceCents: number
   permanentDiscountPct: number
   freePeptideCreditsPerPeriod: number
@@ -92,4 +115,70 @@ export function membershipClaims(tiers: TierBenefitsMap): { maxDiscountPct: numb
     maxDiscountPct: Math.max(0, ...open.map((t) => t.permanentDiscountPct)),
     freeShippingTiers: open.filter((t) => t.freeShipping).map((t) => t.label).join(' and '),
   }
+}
+
+/**
+ * Display names by tier key. The keys (CLUB/PLUS/PREMIUM) never change; the
+ * names are edited at /admin/membership. Server code reads the live names
+ * with getTierLabels() (lib/tier-benefits.ts); client components read them
+ * with useTierLabels() (components/tier-labels.tsx), fed by the root layout.
+ */
+export type TierLabels = Record<TierKey, string>
+
+export const DEFAULT_TIER_LABELS: TierLabels = {
+  NONE: TIER_BENEFITS.NONE.label,
+  CLUB: TIER_BENEFITS.CLUB.label,
+  PLUS: TIER_BENEFITS.PLUS.label,
+  PREMIUM: TIER_BENEFITS.PREMIUM.label,
+}
+
+/** A tier's name for any string key; unknown keys fall back to `fallback`. */
+export function tierLabelOf(labels: TierLabels, tier: string | null | undefined, fallback = 'Membership'): string {
+  return tier && tier in labels ? labels[tier as TierKey] : fallback
+}
+
+/** "A, B and C" — for copy that lists the tiers by name. */
+export function joinNames(names: string[], conj = 'and'): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} ${conj} ${names[names.length - 1]}`
+}
+
+export const TIER_LABEL_MAX = 40
+export const TIER_TAGLINE_MAX = 120
+
+/**
+ * Validate the paid tiers' display names: 1–40 characters after trimming and
+ * unique across tiers (case-insensitive). Returns an error message or null.
+ */
+export function tierLabelProblem(labels: Record<PaidTier, string>): string | null {
+  const seen = new Map<string, PaidTier>()
+  for (const t of PAID_TIERS) {
+    const v = (labels[t] ?? '').trim()
+    if (v.length < 1) return 'Each tier needs a name.'
+    if (v.length > TIER_LABEL_MAX) return `Tier names are at most ${TIER_LABEL_MAX} characters.`
+    const k = v.toLowerCase()
+    const other = seen.get(k)
+    if (other) return `“${v}” is already the name of another tier. Each tier needs its own name.`
+    seen.set(k, t)
+  }
+  return null
+}
+
+/**
+ * Running-copy form of a tier's name ("Club 5%, Plus 10%"). While the admin
+ * has not renamed the tier it is the built-in short form, so the default
+ * copy reads exactly as before; once renamed it is the new name.
+ */
+export function tierShortName(tier: TierKey, label: string): string {
+  return label === TIER_BENEFITS[tier].label ? TIER_BENEFITS[tier].shortLabel : label
+}
+
+/**
+ * Plan name on invoices and membership emails ("Vitality Club"). The built-in
+ * plan name while the tier keeps its default name; the new name once renamed.
+ */
+export function tierPlanName(tier: string | null | undefined, labels: TierLabels): string {
+  if (!tier || !(tier in labels)) return 'Membership'
+  const t = tier as TierKey
+  return labels[t] === TIER_BENEFITS[t].label ? TIER_BENEFITS[t].planName : labels[t]
 }

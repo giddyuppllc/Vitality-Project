@@ -8,6 +8,9 @@ import { VitalityVeins } from '@/components/vitality-veins'
 import { ServiceWorkerRegistration } from '@/components/service-worker-registration'
 import { ExitIntentModal } from '@/components/store/exit-intent-modal'
 import { SITE_HEADER } from '@/lib/vip/host'
+import { TierLabelsProvider } from '@/components/tier-labels'
+import { getTierLabels } from '@/lib/tier-benefits'
+import { DEFAULT_TIER_LABELS } from '@/lib/membership-tiers'
 
 // Marketing pixels — env-gated. Set the IDs in production to enable; dev
 // stays clean. Public-prefixed because they need to land in the bundle.
@@ -69,10 +72,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // none of the store's pixels, JSON-LD, newsletter modal, background canvas
   // or service worker are rendered, serialised or loaded. Every other host
   // renders exactly the markup below, unchanged.
-  if ((await headers()).get(SITE_HEADER) === 'vip') {
+  const site = (await headers()).get(SITE_HEADER)
+  // Live tier names (admin-editable) for client components; the defaults if
+  // the database can't be read, so a rename never takes a page down. The few
+  // force-static pages (auth, affiliate, offline) are prerendered at build
+  // time, where there is no database: they get the defaults (they name no
+  // tier).
+  const tierLabels =
+    process.env.NEXT_PHASE === 'phase-production-build'
+      ? DEFAULT_TIER_LABELS
+      : await getTierLabels().catch(() => DEFAULT_TIER_LABELS)
+  if (site === 'vip') {
     return (
       <html lang="en" className="dark">
-        <body className={`${inter.variable} vip-theme font-sans antialiased`}>{children}</body>
+        <body className={`${inter.variable} vip-theme font-sans antialiased`}>
+          <TierLabelsProvider labels={tierLabels}>{children}</TierLabelsProvider>
+        </body>
       </html>
     )
   }
@@ -143,11 +158,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
         />
-        <Providers>
-          <VitalityVeins />
-          {children}
-          <ExitIntentModal />
-        </Providers>
+        <TierLabelsProvider labels={tierLabels}>
+          <Providers>
+            <VitalityVeins />
+            {children}
+            <ExitIntentModal />
+          </Providers>
+        </TierLabelsProvider>
         <ServiceWorkerRegistration />
       </body>
     </html>

@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { formatDate, formatPrice } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { getTierBenefits } from '@/lib/tier-benefits'
+import { PAID_TIERS, joinNames } from '@/lib/membership-tiers'
 import { vipDomainLive } from '@/lib/vip/live'
 import {
   Sparkles,
@@ -20,12 +21,6 @@ import {
 import { CancelMembershipButton } from './cancel-button'
 
 export const dynamic = 'force-dynamic'
-
-const TIER_LABELS = {
-  CLUB: 'The Club',
-  PLUS: 'Plus',
-  PREMIUM: 'Premium Stacks',
-} as const
 
 export default async function AccountMembershipPage() {
   const session = await getServerSession(authOptions)
@@ -53,7 +48,10 @@ export default async function AccountMembershipPage() {
     },
   })
 
+  const tiers = await getTierBenefits()
   if (!membership || membership.tier === 'NONE') {
+    // Which open tiers include free BAC water — from the live tier settings.
+    const bacTiers = joinNames(PAID_TIERS.filter((t) => tiers[t].active && tiers[t].freeBacAndSyringes).map((t) => tiers[t].label), 'or')
     return (
       <div>
         <h1 className="text-2xl font-bold mb-6">Membership</h1>
@@ -61,8 +59,8 @@ export default async function AccountMembershipPage() {
           <Sparkles className="w-12 h-12 mx-auto text-white/15 mb-4" />
           <h2 className="text-xl font-bold mb-2">No active membership</h2>
           <p className="text-white/40 mb-6 max-w-md mx-auto">
-            Join The Vitality Project to unlock permanent discounts, free
-            BAC water on Plus / Premium, and free peptides each cycle.
+            Join The Vitality Project to unlock permanent discounts{bacTiers ? `, free BAC water on ${bacTiers}` : ''}, and
+            free peptides each cycle.
           </p>
           <Link
             href="/membership"
@@ -85,8 +83,8 @@ export default async function AccountMembershipPage() {
   }
 
   const tierKey = membership.tier as 'CLUB' | 'PLUS' | 'PREMIUM'
-  const benefits = (await getTierBenefits())[tierKey]
-  const planLabel = TIER_LABELS[tierKey] ?? membership.tier
+  const benefits = tiers[tierKey]
+  const planLabel = benefits?.label ?? membership.tier
 
   const statusTone =
     membership.status === 'ACTIVE'

@@ -5,6 +5,8 @@ import { AFFILIATE_DISCLOSURE, SUPPLIES_COPY, groupSupplies, listActiveSupplies 
 import { EmptyState, PageHeader } from '@/components/vip/ui'
 import { SupplyCard } from '@/components/vip/supplies/supply-card'
 import { HYGIENE_HUB } from '@/lib/research-hygiene'
+import { getTierBenefits } from '@/lib/tier-benefits'
+import { PAID_TIERS, joinNames, tierShortName } from '@/lib/membership-tiers'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Supplies' }
@@ -16,14 +18,16 @@ export const metadata = { title: 'Supplies' }
  * a community-suspended member still sees it.
  */
 export default async function SuppliesPage() {
-  const [, items] = await Promise.all([requireVipPage('member'), listActiveSupplies()])
+  const [, items, tiers] = await Promise.all([requireVipPage('member'), listActiveSupplies(), getTierBenefits()])
+  // Which tiers include free BAC water + syringes — from the live tier settings.
+  const freebieTiers = PAID_TIERS.filter((t) => tiers[t].freeBacAndSyringes).map((t) => tierShortName(t, tiers[t].label))
   const groups = groupSupplies(items)
   const C = SUPPLIES_COPY
 
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={C.title} intro={C.intro} />
-      <p className="-mt-2 mb-5 text-sm text-[#ead7a8]" data-testid="member-freebies">{C.memberFreebies}</p>
+      {freebieTiers.length > 0 && <p className="-mt-2 mb-5 text-sm text-[#ead7a8]" data-testid="member-freebies">{C.memberFreebies(joinNames(freebieTiers))}</p>}
 
       <aside className="vip-surface mb-6 flex gap-3.5 border-amber-300/20 p-5" aria-labelledby="supplies-notice" data-testid="ruo-notice">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" aria-hidden="true" />

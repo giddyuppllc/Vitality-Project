@@ -1,5 +1,6 @@
 'use client'
 
+import { TierAccessOptions } from '@/components/tier-labels'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -199,9 +200,7 @@ export function RewardItemForm({
         <label className={label}>
           Minimum level
           <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as 'CLUB' | 'PLUS' | 'PREMIUM')}>
-            <option value="CLUB">The Club and up</option>
-            <option value="PLUS">Plus and up</option>
-            <option value="PREMIUM">Premium Stacks only</option>
+            <TierAccessOptions />
           </select>
         </label>
       </div>

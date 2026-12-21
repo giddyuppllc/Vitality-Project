@@ -4,7 +4,8 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { membershipActivated, membershipInvoice } from '@/lib/email-templates'
-import { getTierBenefits } from '@/lib/tier-benefits'
+import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
+import { tierLabelOf } from '@/lib/membership-tiers'
 import { getZelleIdentity } from '@/lib/zelle'
 
 // ONE-OFF. Welcomes current ACTIVE members ("thank you + how it works") and
@@ -12,16 +13,12 @@ import { getZelleIdentity } from '@/lib/zelle'
 // Zelle address and couldn't pay — with the CORRECT Zelle. Guarded by an admin
 // session OR the existing CRON_SECRET (no secret stored in source). Remove this
 // route after running it once.
-const TIER_LABELS: Record<string, string> = {
-  CLUB: 'The Club',
-  PLUS: 'Plus',
-  PREMIUM: 'Premium Stacks',
-}
 const EXCLUDE = new Set(['flowtest@example.com'])
 
 export const dynamic = 'force-dynamic'
 
 async function run(req: NextRequest) {
+  const tierNames = await getTierLabels()
   const session = await getServerSession(authOptions)
   const secret = new URL(req.url).searchParams.get('secret')
   const authed =
@@ -46,7 +43,7 @@ async function run(req: NextRequest) {
     const b = tiers[tierKey] ?? tiers.NONE
     const tpl = membershipActivated({
       name: m.user?.name ?? 'there',
-      plan: TIER_LABELS[m.tier] ?? 'Membership',
+      plan: tierLabelOf(tierNames, m.tier),
       discountPct: b.permanentDiscountPct,
       peptideCredits: b.freePeptideCreditsPerPeriod,
       includesSupplies: b.freeBacAndSyringes,
@@ -86,13 +83,14 @@ async function run(req: NextRequest) {
         amountCents = ord.total
       }
     }
-    const planLabel = TIER_LABELS[m.tier] ?? 'Membership'
+    const planLabel = tierLabelOf(tierNames, m.tier)
     const html = membershipInvoice({
       name: m.user?.name ?? null,
       planLabel,
       amountCents,
       invoiceNumber,
       zelle,
+      tierNames,
     })
     const amount = `$${(amountCents / 100).toFixed(2)}`
     try {

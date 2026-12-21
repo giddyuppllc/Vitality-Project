@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
-import { getTierBenefits } from '@/lib/tier-benefits'
+import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
+import { tierPlanName } from '@/lib/membership-tiers'
 import { generateOrderNumber } from '@/lib/utils'
 import { trackCronRun } from '@/lib/cron-tracker'
 
@@ -17,12 +18,6 @@ import { trackCronRun } from '@/lib/cron-tracker'
 // UNPAID).
 //
 // Schedule: daily. Auth: Bearer <CRON_SECRET> or ?secret=<CRON_SECRET>.
-
-const TIER_LABELS = {
-  CLUB: 'Vitality Club',
-  PLUS: 'Vitality Plus',
-  PREMIUM: 'Vitality Premium Stacks',
-} as const
 
 const MEMBERSHIP_PRODUCT_SLUG = 'vitality-membership'
 
@@ -52,13 +47,14 @@ export async function GET(req: NextRequest) {
 }
 
 async function doRun() {
+  const tierNames = await getTierLabels()
   const dueWindow = new Date(Date.now() + 3 * 86400e3) // within 3 days
   const memberships = await prisma.membership.findMany({
     where: {
       status: 'ACTIVE',
       renewsAt: { lte: dueWindow },
       // Free tier has nothing to renew. Without this it is picked up like any
-      // other ACTIVE row, falls through TIER_LABELS to the generic
+      // other ACTIVE row, falls through tierPlanName to the generic
       // 'Membership' label, and produces a $0.00 invoice telling a free member
       // to Zelle nothing — or fails the run looking for a variant that does
       // not exist. Either way it should never have been in the result set.
@@ -127,7 +123,7 @@ async function doRun() {
     }
 
     const tierKey = m.tier as 'CLUB' | 'PLUS' | 'PREMIUM'
-    const planLabel = TIER_LABELS[tierKey] ?? 'Membership'
+    const planLabel = tierPlanName(tierKey, tierNames)
     const amountCents =
       m.monthlyPriceCents > 0
         ? m.monthlyPriceCents
@@ -198,6 +194,7 @@ async function doRun() {
         amountCents,
         invoiceNumber: orderNumber,
         zelle,
+        tierNames,
       })
       const amountStr = `$${(amountCents / 100).toFixed(2)}`
       const text = `Hi ${m.user.name?.split(' ')[0] ?? 'there'},

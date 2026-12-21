@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
+import { useTierLabels } from '@/components/tier-labels'
 import {
   ChevronLeft,
   ChevronRight,
@@ -144,6 +145,7 @@ const HIDDEN_PREFIXES = [
 ]
 
 export function Paywall() {
+  const tierNames = useTierLabels()
   const { data: session, status } = useSession()
   const pathname = usePathname()
   const [active, setActive] = useState(0)
@@ -440,7 +442,11 @@ export function Paywall() {
 
   if (!visible) return null
 
-  const slide = SLIDES[active]
+  // Tier slides carry the tier's live (admin-editable) name.
+  const tierSlide = { club: 'CLUB', plus: 'PLUS', premium: 'PREMIUM' } as const
+  const baseSlide = SLIDES[active]
+  const slideTier = tierSlide[baseSlide.id as keyof typeof tierSlide]
+  const slide = slideTier ? { ...baseSlide, headline: tierNames[slideTier] } : baseSlide
 
   return (
     <div

@@ -12,6 +12,7 @@
  * discount %) are passed in at render time — never hard-coded in copy.
  */
 import type { MembershipTier } from '@prisma/client'
+import { joinNames, type TierLabels } from '@/lib/membership-tiers'
 
 export type PaidTier = 'CLUB' | 'PLUS' | 'PREMIUM'
 
@@ -40,7 +41,7 @@ export const VIP_COPY = {
       },
       events: {
         title: 'Live sessions',
-        body: 'A monthly live Q&A with Kevin, a kickoff for every new member and a Premium Stacks roundtable. Bring your questions and leave with a plan.',
+        body: 'A monthly live Q&A with Kevin, a kickoff for every new member and a monthly roundtable for the top level. Bring your questions and leave with a plan.',
       },
       rewards: {
         title: 'Monthly rewards',
@@ -63,17 +64,13 @@ export const VIP_COPY = {
     footerTagline: 'The Vitality Project Clubhouse — a private community for members.',
   },
 
-  tiers: {
-    CLUB: { name: 'The Club', tagline: 'Your seat in the room.' },
-    PLUS: { name: 'Plus', tagline: 'The complete foundation.' },
-    PREMIUM: { name: 'Premium Stacks', tagline: 'The full program, coached.' },
-  } satisfies Record<PaidTier, { name: string; tagline: string }>,
-
+  // Tier names and taglines are admin-editable (/admin/membership): read
+  // them with getTierLabels() / getTierBenefits(), never from copy.
   joinSteps: [
-    { title: 'Pick your level', body: 'Choose The Club, Plus or Premium Stacks. You can change levels anytime.' },
-    { title: 'Confirm at vitalityproject.global', body: 'Membership lives on your Vitality account. Sign in or create one — your level is already selected.' },
-    { title: 'Send one Zelle payment', body: 'The amount and memo appear on screen and in your inbox. Membership activates as soon as the payment is confirmed, usually the same day.' },
-    { title: 'Walk in', body: 'Your welcome email brings you straight here. Sign in with the same email and password.' },
+    { title: 'Pick your level', body: (n: TierLabels) => `Choose ${joinNames([n.CLUB, n.PLUS, n.PREMIUM], 'or')}. You can change levels anytime.` },
+    { title: 'Confirm at vitalityproject.global', body: () => 'Membership lives on your Vitality account. Sign in or create one — your level is already selected.' },
+    { title: 'Send one Zelle payment', body: () => 'The amount and memo appear on screen and in your inbox. Membership activates as soon as the payment is confirmed, usually the same day.' },
+    { title: 'Walk in', body: () => 'Your welcome email brings you straight here. Sign in with the same email and password.' },
   ],
 
   signin: {
@@ -217,13 +214,14 @@ export const VIP_COPY = {
 export function tierBullets(
   tier: PaidTier,
   a: { monthlyCreditCents: number; discountPct: number; freeShipping: boolean },
+  names: TierLabels,
 ): string[] {
   const credit = a.monthlyCreditCents > 0 ? `${usd(a.monthlyCreditCents)} store credit on the 1st of every month` : null
   const store = `${a.discountPct}% member pricing${a.freeShipping ? ' and free shipping' : ''} at vitalityproject.global`
   const lists: Record<PaidTier, Array<string | null>> = {
     CLUB: ['The full Clubhouse community and member directory', 'Clubhouse Orientation course', 'Monthly live Q&A with Kevin', credit, store],
-    PLUS: ['Everything in The Club', 'Foundations: Sleep, Training, Fuel course', credit, store],
-    PREMIUM: ['Everything in Plus', 'The 12-Week Performance Reset', 'Premium Stacks Roundtable every month', credit, store],
+    PLUS: [`Everything in ${names.CLUB}`, 'Foundations: Sleep, Training, Fuel course', credit, store],
+    PREMIUM: [`Everything in ${names.PLUS}`, 'The 12-Week Performance Reset', `${names.PREMIUM} Roundtable every month`, credit, store],
   }
   return lists[tier].filter((x): x is string => !!x)
 }
@@ -250,6 +248,7 @@ export function faq(a: { expiryMonths: number; credits: Record<PaidTier, number>
   ]
 }
 
-export function tierName(tier: MembershipTier): string {
-  return tier === 'NONE' ? 'Guest' : VIP_COPY.tiers[tier].name
+/** A tier's live display name (pass getTierLabels()). */
+export function tierName(tier: MembershipTier, names: TierLabels): string {
+  return names[tier]
 }

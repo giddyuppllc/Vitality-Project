@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
 import { membershipSignupReminder } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
-import { getTierBenefits } from '@/lib/tier-benefits'
+import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
+import { tierPlanName } from '@/lib/membership-tiers'
 import { trackCronRun } from '@/lib/cron-tracker'
 
 // Cron — nudges users who signed up for a membership but haven't sent the
@@ -15,12 +16,6 @@ import { trackCronRun } from '@/lib/cron-tracker'
 // last 24h.
 //
 // Auth: Bearer <CRON_SECRET> or ?secret=<CRON_SECRET>.
-
-const TIER_LABELS = {
-  CLUB: 'Vitality Club',
-  PLUS: 'Vitality Plus',
-  PREMIUM: 'Vitality Premium Stacks',
-} as const
 
 function authorize(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
@@ -66,6 +61,7 @@ const REMINDER_DAYS = [2, 5, 10] as const
 const AUTOCLOSE_AFTER_DAYS = 14
 
 async function doRun() {
+  const tierNames = await getTierLabels()
   const now = Date.now()
   const twoDaysAgo = new Date(now - 2 * 86400e3)
   const oneDayAgo = new Date(now - 1 * 86400e3)
@@ -154,8 +150,7 @@ async function doRun() {
       continue
     }
 
-    const planLabel =
-      TIER_LABELS[m.tier as keyof typeof TIER_LABELS] ?? 'Membership'
+    const planLabel = tierPlanName(m.tier, tierNames)
     const amountCents =
       m.monthlyPriceCents > 0
         ? m.monthlyPriceCents

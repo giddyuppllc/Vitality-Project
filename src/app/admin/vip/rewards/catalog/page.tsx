@@ -1,6 +1,6 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { KIND_LABEL } from '@/lib/vip/catalog'
 import { formatPrice } from '@/lib/utils'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic'
 const API = '/api/admin/vip/rewards/catalog'
 
 export default async function AdminRewardsCatalogPage() {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const [items, products, courses, counts] = await Promise.all([
     prisma.vipRewardItem.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], include: { options: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] } } }),
@@ -43,7 +44,7 @@ export default async function AdminRewardsCatalogPage() {
                   {i.creditCents ? ` → ${formatPrice(i.creditCents)} credit` : ''}
                   {i.productId ? ` · ${productName.get(i.productId) ?? 'product'}` : ''}
                   {i.courseId ? ` · ${courseName.get(i.courseId) ?? 'course'}` : ''}
-                  {' '}· {TIER_BENEFITS[i.minTier].label}+
+                  {' '}· {tierNames[i.minTier]}+
                   {i.options.length
                     ? ` · sizes ${i.options.map((o) => `${o.label}:${o.stock ?? '∞'}`).join(' ')}`
                     : i.stock !== null

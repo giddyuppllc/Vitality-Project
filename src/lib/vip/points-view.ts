@@ -1,6 +1,6 @@
 import type { LoyaltyTxType, MembershipTier } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { pointsToCents } from './points'
 import {
   EARNING_RULES,
@@ -113,7 +113,7 @@ export async function getPointsHub(viewer: { userId: string; tier: MembershipTie
     points,
     valueCents: pointsToCents(points),
     tier: viewer.tier,
-    tierLabel: TIER_BENEFITS[viewer.tier].label,
+    tierLabel: (await getTierLabels())[viewer.tier],
     multiplier: multiplierPct ? formatMultiplier(multiplierPct) : null,
     purchaseRate: formatBps(purchaseRateBps(viewer.tier === 'NONE' ? 'CLUB' : viewer.tier, rules)),
     memberNumber: formatMemberNumber(card.memberNumber),

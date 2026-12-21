@@ -6,7 +6,9 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { formatPrice, formatDate } from '@/lib/utils'
-import { TIER_BENEFITS, planIdToTier } from '@/lib/membership'
+import { planIdToTier } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
+import { tierLabelOf } from '@/lib/membership-tiers'
 import { Badge } from '@/components/ui/badge'
 import { CustomerHeader } from '@/components/admin/customer-profile/customer-header'
 import {
@@ -45,6 +47,8 @@ export default async function AdminCustomerProfilePage({
   params,
   searchParams,
 }: Props) {
+  const tierNames = await getTierLabels()
+  const membershipTierLabel = (t: string) => tierLabelOf(tierNames, t, t)
   const session = await getServerSession(authOptions)
   if (!session || session.user.role !== 'ADMIN') {
     redirect('/auth/login')
@@ -705,7 +709,7 @@ export default async function AdminCustomerProfilePage({
           <AccountAdjustPanel
             userId={id}
             currentTier={user.membership && user.membership.tier !== 'NONE' ? `${membershipTierLabel(user.membership.tier)} · ${user.membership.status.toLowerCase()}` : null}
-            tiers={PAID_TIERS.map((t) => ({ tier: t, label: TIER_BENEFITS[t].label }))}
+            tiers={PAID_TIERS.map((t) => ({ tier: t, label: tierNames[t] }))}
           />
           <CustomerTagsPanel
             userId={id}
@@ -816,12 +820,6 @@ function SummaryTile({
       </div>
       <div className="text-lg font-bold">{value}</div>
     </div>
-  )
-}
-
-function membershipTierLabel(tier: string): string {
-  return (
-    (TIER_BENEFITS as Record<string, { label: string }>)[tier]?.label ?? tier
   )
 }
 

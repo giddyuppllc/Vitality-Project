@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
+import { tierLabelOf } from '@/lib/membership-tiers'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import type { Prisma, MembershipTier } from '@prisma/client'
@@ -26,10 +27,6 @@ const STATUS_GROUPS: Record<Exclude<StatusFilter, 'all'>, string[]> = {
 
 function parseStatus(raw?: string): StatusFilter {
   return raw === 'active' || raw === 'pending' || raw === 'cancelled' ? raw : 'all'
-}
-
-function tierLabel(tier: MembershipTier): string {
-  return TIER_BENEFITS[tier]?.label ?? tier
 }
 
 function tierVariant(tier: MembershipTier): 'default' | 'info' | 'success' {
@@ -62,6 +59,8 @@ interface Props {
 }
 
 export default async function AdminMembersPage({ searchParams }: Props) {
+  const tierNames = await getTierLabels()
+  const tierLabel = (t: string) => tierLabelOf(tierNames, t, t)
   const sp = await searchParams
   const status = parseStatus(sp?.status)
 

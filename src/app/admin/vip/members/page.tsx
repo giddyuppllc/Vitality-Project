@@ -1,7 +1,7 @@
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
 
 export const dynamic = 'force-dynamic'
@@ -14,6 +14,7 @@ const M = '/api/admin/vip/moderation'
  * community (feed, comments, directory); classroom/events/rewards remain.
  */
 export default async function AdminVipMembersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const tierNames = await getTierLabels()
   await requireAdminPage()
   const { q } = await searchParams
   const term = q?.trim()
@@ -79,7 +80,7 @@ export default async function AdminVipMembersPage({ searchParams }: { searchPara
                     <p className="text-xs text-white/40">{u.email}</p>
                   </td>
                   <td className="px-4 py-3 text-white/70">
-                    {u.membership ? `${TIER_BENEFITS[u.membership.tier].label} · ${u.membership.status}` : '—'}
+                    {u.membership ? `${tierNames[u.membership.tier]} · ${u.membership.status}` : '—'}
                   </td>
                   <td className="px-4 py-3 text-xs text-white/50">
                     {u._count.vipPosts} posts · {u._count.vipComments} comments

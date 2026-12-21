@@ -39,6 +39,7 @@ export default async function VipLanding() {
   if (viewer?.isMember) redirect('/dashboard')
 
   const TIER_BENEFITS = await getTierBenefits()
+  const names = { NONE: TIER_BENEFITS.NONE.label, CLUB: TIER_BENEFITS.CLUB.label, PLUS: TIER_BENEFITS.PLUS.label, PREMIUM: TIER_BENEFITS.PREMIUM.label }
   const [credits, settings, rules, courses, tracks, upcoming] = await Promise.all([
     getTierRewardSettings(),
     getVipSettings(),
@@ -342,15 +343,15 @@ export default async function VipLanding() {
                 >
                   <div className="flex items-center gap-2">
                     {premium && <Sparkles className="vip-gold h-4 w-4" aria-hidden="true" />}
-                    <h3 className={cn('text-lg font-bold', premium && 'vip-gold-soft')}>{VIP_COPY.tiers[t].name}</h3>
+                    <h3 className={cn('text-lg font-bold', premium && 'vip-gold-soft')}>{b.label}</h3>
                   </div>
-                  <p className="mt-0.5 text-sm text-white/65">{VIP_COPY.tiers[t].tagline}</p>
+                  <p className="mt-0.5 text-sm text-white/65">{b.tagline}</p>
                   <p className="mt-4 text-4xl font-extrabold tracking-tight">
                     {formatPrice(b.monthlyPriceCents)}
                     <span className="text-sm font-medium text-white/60"> / month</span>
                   </p>
                   <ul className="mt-5 flex-1 space-y-2.5 text-sm">
-                    {tierBullets(t, { monthlyCreditCents: credits[t], discountPct: b.permanentDiscountPct, freeShipping: b.freeShipping }).map((x) => (
+                    {tierBullets(t, { monthlyCreditCents: credits[t], discountPct: b.permanentDiscountPct, freeShipping: b.freeShipping }, names).map((x) => (
                       <li key={x} className="flex gap-2.5 text-white/80">
                         <Check className={cn('mt-0.5 h-4 w-4 shrink-0', premium ? 'vip-gold' : 'text-brand-300')} aria-hidden="true" />
                         {x}
@@ -365,7 +366,7 @@ export default async function VipLanding() {
                       premium ? 'vip-bg-gold hover:opacity-90' : popular ? 'bg-brand-500 text-white hover:bg-brand-600' : 'border border-white/15 hover:bg-white/[0.06]',
                     )}
                   >
-                    Join {VIP_COPY.tiers[t].name} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    Join {b.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </div>
               )
@@ -383,7 +384,7 @@ export default async function VipLanding() {
                   </th>
                   {PAID_TIERS.map((t) => (
                     <th key={t} scope="col" className={cn('px-2 py-3 text-center text-[13px] font-bold sm:px-4', t === 'PREMIUM' && 'text-[#ead7a8]')}>
-                      {VIP_COPY.tiers[t].name}
+                      {TIER_BENEFITS[t].label}
                     </th>
                   ))}
                 </tr>
@@ -427,7 +428,7 @@ export default async function VipLanding() {
               <li key={s.title} className="vip-surface vip-card group p-5" style={accentStyle(i % 2 ? 'blue' : 'gold')}>
                 <span className="vip-gold inline-block text-sm font-bold transition-transform duration-500 [transition-timing-function:var(--vip-ease-spring)] group-hover:scale-125 motion-reduce:transition-none">0{i + 1}</span>
                 <p className="mt-2 font-semibold">{s.title}</p>
-                <p className="mt-1.5 text-sm leading-relaxed text-white/70">{s.body}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/70">{s.body(names)}</p>
               </li>
             ))}
           </ol>

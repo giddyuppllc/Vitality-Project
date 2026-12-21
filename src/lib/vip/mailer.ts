@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
-import { TIER_BENEFITS } from '@/lib/membership'
+import { getTierLabels } from '@/lib/tier-benefits'
 import { getVipSettings } from './settings'
 import { tierAllows } from './access'
 import {
@@ -74,7 +74,7 @@ export async function sendClubhouseWelcome(userId: string): Promise<'sent' | 'al
   if (count !== 1) return 'already'
   const ok = await sendVipEmail(
     user.email,
-    clubhouseWelcomeEmail({ userId, name: user.name, tierLabel: tier === 'NONE' ? 'Vitality' : TIER_BENEFITS[tier].label }),
+    clubhouseWelcomeEmail({ userId, name: user.name, tierLabel: tier === 'NONE' ? 'Vitality' : (await getTierLabels())[tier] }),
   ).catch(() => false)
   if (!ok) {
     // Release the claim so a later trigger can retry.

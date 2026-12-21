@@ -12,7 +12,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { commissionEarned, membershipActivated, membershipCycleCredits, membershipTierChanged, zellePaymentConfirmed } from '@/lib/email-templates'
-import { getTierBenefits } from '@/lib/tier-benefits'
+import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
 import { routeOrderToFacilities } from '@/lib/fulfillment'
 import { awardPointsForOrder } from '@/lib/loyalty'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
@@ -22,14 +22,10 @@ import { sendClubhouseWelcome } from '@/lib/vip/mailer'
 import { awardReferralOnFirstPayment } from '@/lib/vip/referrals'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { logAudit } from '@/lib/audit'
+import { tierPlanName } from '@/lib/membership-tiers'
 
 export const MEMBERSHIP_NOTE_PREFIX = 'MEMBERSHIP:'
 const LOW_STOCK_THRESHOLD = 5
-const TIER_LABELS: Record<string, string> = {
-  CLUB: 'Vitality Club',
-  PLUS: 'Vitality Plus',
-  PREMIUM: 'Vitality Premium Stacks',
-}
 
 // If this order is a membership invoice (notes starts with "MEMBERSHIP:<id>:<tier>"),
 // flip the Membership to ACTIVE, stamp paymentConfirmedAt, push renewsAt 30d
@@ -100,7 +96,8 @@ async function activateMembershipFromOrder(order: {
     )
   }
 
-  const planLabel = TIER_LABELS[tier] ?? 'Membership'
+  const tierNames = await getTierLabels()
+  const planLabel = tierPlanName(tier, tierNames)
   const name = order.user?.name ?? 'there'
   // A paying member moved to a different plan (an upgrade/downgrade invoice).
   const tierChanged = !isFirstActivation && !!tierKey && tierKey !== membership.tier
@@ -145,7 +142,7 @@ async function activateMembershipFromOrder(order: {
       content: () =>
         membershipTierChanged({
           name,
-          fromPlan: TIER_LABELS[membership.tier] ?? 'your previous plan',
+          fromPlan: membership.tier !== 'NONE' ? tierPlanName(membership.tier, tierNames) : 'your previous plan',
           toPlan: planLabel,
           peptideCredits: benefits.freePeptideCreditsPerPeriod,
         }),

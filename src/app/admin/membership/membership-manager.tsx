@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CalendarClock, Gift, Layers, Plus, Save, Trash2, Users, X } from 'lucide-react'
-import { PAID_TIERS, type PaidTier, type TIER_BENEFITS, type TierBenefit, type TierBenefitsMap } from '@/lib/membership-tiers'
+import { PAID_TIERS, TIER_LABEL_MAX, TIER_TAGLINE_MAX, type PaidTier, type TIER_BENEFITS, type TierBenefit, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { isoToLocalInput, localInputToIso } from '@/lib/datetime-local'
 
 type Tab = 'tiers' | 'promos' | 'bulk'
@@ -132,6 +132,8 @@ export function MembershipManager(props: {
 /* ───────────────────────── Tiers ───────────────────────── */
 
 interface TierDraft {
+  label: string
+  tagline: string
   monthlyPrice: string
   discountPct: string
   monthlyCredit: string
@@ -143,6 +145,8 @@ interface TierDraft {
   active: boolean
 }
 const draftOf = (t: TierBenefit): TierDraft => ({
+  label: t.label,
+  tagline: t.tagline,
   monthlyPrice: dollarsIn(t.monthlyPriceCents),
   discountPct: String(t.permanentDiscountPct),
   monthlyCredit: dollarsIn(t.monthlyCreditCents),
@@ -179,8 +183,12 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
   const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(live))
 
   const save = async () => {
+    const label = d.label.trim()
+    if (label.length < 1 || label.length > TIER_LABEL_MAX) return setMsg({ kind: 'err', text: `The tier name must be 1–${TIER_LABEL_MAX} characters.` })
     const body = {
       tier,
+      label,
+      tagline: d.tagline.trim() || null,
       monthlyPriceCents: centsOf(d.monthlyPrice),
       permanentDiscountPct: intOf(d.discountPct),
       freePeptideCreditsPerPeriod: intOf(d.peptideCredits),
@@ -219,6 +227,14 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
           <p className="text-xs text-white/45">{members} active member{members === 1 ? '' : 's'}</p>
         </div>
         <span className={`text-[11px] px-2 py-1 rounded-full ${d.active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/10 text-white/50'}`}>{d.active ? 'Open to signups' : 'Closed'}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3">
+        <Field label="Name customers see" hint={`default “${def.label}” · used on the store, the Clubhouse and in emails`}>
+          <input className={inputCls} value={d.label} onChange={(e) => set('label', e.target.value)} maxLength={TIER_LABEL_MAX} aria-label={`${live.label} display name`} data-testid={`tier-label-${tier}`} />
+        </Field>
+        <Field label="Tagline" hint={`default “${def.tagline}”`}>
+          <input className={inputCls} value={d.tagline} onChange={(e) => set('tagline', e.target.value)} maxLength={TIER_TAGLINE_MAX} aria-label={`${live.label} tagline`} />
+        </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Monthly price ($)" hint={`default ${money(def.monthlyPriceCents)}`}>

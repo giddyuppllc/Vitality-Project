@@ -4,9 +4,11 @@ import { cached, invalidateTags } from '@/lib/data-cache'
 import {
   PAID_TIERS,
   TIER_BENEFITS,
+  tierLabelProblem,
   type PaidTier,
   type TierBenefit,
   type TierBenefitsMap,
+  type TierLabels,
 } from '@/lib/membership-tiers'
 import { getEarningRules, setEarningRules, tierMultiplierPct } from '@/lib/vip/earning'
 
@@ -38,6 +40,15 @@ export async function getTierBenefit(tier: MembershipTier): Promise<TierBenefit>
   return (await getTierBenefits())[tier]
 }
 
+/**
+ * The live tier display names (admin-editable, TIER_BENEFITS labels by
+ * default), from the same cached data as getTierBenefits().
+ */
+export async function getTierLabels(): Promise<TierLabels> {
+  const t = await getTierBenefits()
+  return { NONE: t.NONE.label, CLUB: t.CLUB.label, PLUS: t.PLUS.label, PREMIUM: t.PREMIUM.label }
+}
+
 export function invalidateTierBenefits(): void {
   invalidateTags(TIER_BENEFITS_TAG)
 }
@@ -58,7 +69,8 @@ async function loadTierBenefits(): Promise<TierBenefitsMap> {
     const o = tier === 'NONE' ? undefined : byTier.get(tier)
     out[tier] = {
       tier,
-      label: d.label,
+      label: o?.label ?? d.label,
+      tagline: o?.tagline ?? d.tagline,
       monthlyPriceCents: o?.monthlyPriceCents ?? d.monthlyPriceCents,
       permanentDiscountPct: o?.permanentDiscountPct ?? d.permanentDiscountPct,
       freePeptideCreditsPerPeriod: o?.freePeptideCreditsPerPeriod ?? d.freePeptideCreditsPerPeriod,
@@ -74,6 +86,10 @@ async function loadTierBenefits(): Promise<TierBenefitsMap> {
 }
 
 export interface TierBenefitInput {
+  /** Display name; undefined = keep the current one. */
+  label?: string
+  /** Tagline; undefined = keep the current one, null/'' = none. */
+  tagline?: string | null
   monthlyPriceCents: number
   permanentDiscountPct: number
   freePeptideCreditsPerPeriod: number
@@ -91,14 +107,25 @@ const MULT_KEY: Record<PaidTier, 'vip.points.multClub' | 'vip.points.multPlus' |
   PREMIUM: 'vip.points.multPremium',
 }
 
+/** A tier name that is empty, too long or already used by another tier. */
+export class TierLabelError extends Error {}
+
 /**
  * Save one tier. A value equal to the TIER_BENEFITS default is stored as null
- * (= follow the default), so "reset" is just saving the defaults.
+ * (= follow the default), so "reset" is just saving the defaults. The display
+ * name must be 1–40 characters and unique across tiers (TierLabelError).
  */
 export async function saveTierBenefits(tier: PaidTier, input: TierBenefitInput, adminId: string | null): Promise<TierBenefit> {
   const d = TIER_BENEFITS[tier]
   const keep = <T,>(v: T, def: T) => (v === def ? null : v)
+  const live = await loadTierBenefits()
+  const label = (input.label ?? live[tier].label).trim()
+  const tagline = (input.tagline === undefined ? live[tier].tagline : input.tagline ?? '').trim()
+  const problem = tierLabelProblem({ CLUB: live.CLUB.label, PLUS: live.PLUS.label, PREMIUM: live.PREMIUM.label, [tier]: label })
+  if (problem) throw new TierLabelError(problem)
   const data = {
+    label: keep(label, d.label as string),
+    tagline: keep(tagline, d.tagline as string),
     monthlyPriceCents: keep(input.monthlyPriceCents, d.monthlyPriceCents),
     permanentDiscountPct: keep(input.permanentDiscountPct, d.permanentDiscountPct),
     freePeptideCreditsPerPeriod: keep(input.freePeptideCreditsPerPeriod, d.freePeptideCreditsPerPeriod),

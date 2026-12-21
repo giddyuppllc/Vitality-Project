@@ -13,11 +13,13 @@ import { TrainingPurchase } from '@/components/vip/training-purchase'
 import { VIP_COPY, tierName } from '@/lib/vip/copy'
 import { artForCourse } from '@/lib/vip/art'
 import { ArtTop } from '@/components/vip/art-image'
+import { getTierLabels } from '@/lib/tier-benefits'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Course' }
 
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
+  const tierNames = await getTierLabels()
   const viewer = await requireVipPage('member')
   const { slug } = await params
   const data = await getCourse(slug, viewer.userId, viewer.accessTier, { isAdmin: viewer.isAdmin })
@@ -104,7 +106,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       {!allowed && !data.purchaseOnly && (
         <div className="vip-surface mt-4 flex flex-wrap items-center gap-3 p-4 text-sm">
           <Lock className="h-4 w-4 text-white/60" aria-hidden="true" />
-          <span className="flex-1 text-white/75">{VIP_COPY.classroom.lockedLesson(tierName(course.minTier)).replace('This lesson', 'This course')}</span>
+          <span className="flex-1 text-white/75">{VIP_COPY.classroom.lockedLesson(tierName(course.minTier, tierNames)).replace('This lesson', 'This course')}</span>
           <a href={GLOBAL_LINKS.manageMembership()} className="vip-focus rounded font-semibold text-brand-300 hover:text-brand-200">
             {VIP_COPY.classroom.upgrade} →
           </a>
