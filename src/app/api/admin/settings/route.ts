@@ -22,6 +22,8 @@ const EDITABLE_KEYS = new Set([
   'lowStockThreshold',
   'returnsEnabled',
   'returnWindowDays',
+  'referralRewardReferrer',
+  'referralRewardFriend',
   'freeShippingThreshold',
   'maintenanceMode',
   'fulfillmentAutoNotify',
@@ -71,6 +73,9 @@ function invalid(key: string, value: string): string | null {
     return 'Return window: enter whole days from 1 to 365'
   }
   if (key === 'returnsEnabled' && value !== 'true') return 'returnsEnabled: must be on or off'
+  if ((key === 'referralRewardReferrer' || key === 'referralRewardFriend') && !(/^\d+(\.\d{1,2})?$/.test(value) && +value <= 1000)) {
+    return 'Referral reward: enter dollars from 0 to 1000'
+  }
   if (key === 'ownerSmsNumber' && !/^\+?[0-9 ().-]{7,20}$/.test(value)) return 'Alert phone: enter a phone number'
   if ((key === 'maintenanceMode' || key === 'fulfillmentAutoNotify') && value !== 'true') {
     return `${key}: must be on or off`
@@ -171,6 +176,8 @@ export async function GET() {
     defaultCommissionRate: String(+(d.defaultCommissionRate * 100).toFixed(2)),
     lowStockThreshold: String(d.lowStockThreshold),
     returnWindowDays: String(d.returnWindowDays),
+    referralRewardReferrer: '0',
+    referralRewardFriend: '0',
   }
   return NextResponse.json({ ...result, __defaults: defaults })
 }

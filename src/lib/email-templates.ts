@@ -2746,3 +2746,30 @@ ${url}
 `
   return { subject: args.subject, html: wrap(body, { preheader: args.intro.slice(0, 120) }), text }
 }
+
+/** Gift code issued by the store owner (admin ticks "email it"). */
+export function giftCodeIssued(args: { amountCents: number; code: string; expiresAt: Date | null; note?: string | null }) {
+  const amount = formatMoney(args.amountCents)
+  const expiry = args.expiresAt ? args.expiresAt.toUTCString().slice(0, 16) : null
+  const redeemUrl = `${APP_URL}/account/credits#gift-code`
+  const body = `
+    ${h1(`You have a ${escapeHtml(amount)} gift code`)}
+    ${p(`The Vitality Project sent you a gift code worth <strong style="color:#ffffff;">${escapeHtml(amount)}</strong> in store credit.`)}
+    ${args.note ? p(escapeHtml(args.note)) : ''}
+    ${box(`<p style="margin:0;font-size:20px;letter-spacing:2px;font-family:monospace;color:#ffffff;text-align:center;">${escapeHtml(args.code)}</p>`)}
+    ${p(`Sign in (or create an account with this email address), open <strong style="color:#ffffff;">Account → Credits &amp; Rewards</strong> and enter the code. The credit is applied at checkout.${expiry ? ` Redeem it by ${escapeHtml(expiry)}.` : ''}`)}
+    ${button('Redeem my code', redeemUrl)}
+    ${supportLine()}
+  `
+  const text = `You have a ${amount} gift code
+
+The Vitality Project sent you a gift code worth ${amount} in store credit.
+${args.note ? `\n${args.note}\n` : ''}
+Code: ${args.code}
+
+Sign in, open Account → Credits & Rewards and enter the code: ${redeemUrl}${expiry ? `\nRedeem it by ${expiry}.` : ''}
+
+— The Vitality Project
+`
+  return { subject: `Your ${amount} gift code from The Vitality Project`, html: wrap(body, { preheader: `${amount} in store credit for you.` }), text }
+}

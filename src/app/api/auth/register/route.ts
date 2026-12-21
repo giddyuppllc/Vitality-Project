@@ -8,6 +8,7 @@ import { notifyEmail } from '@/lib/notify'
 import { welcomeEmail, emailVerification } from '@/lib/email-templates'
 import { TRAINER_ATTRIBUTION_COOKIE, attributeUserToTrainer } from '@/lib/trainer'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { REFERRAL_COOKIE, recordCustomerReferral } from '@/lib/customer-referral'
 
 // Username: 3–24 chars, alphanumeric + underscore + dash + dot, must
 // start with a letter or digit. Case-insensitive uniqueness enforced
@@ -75,6 +76,18 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       console.error('Trainer attribution on signup failed:', err)
       // Never block account creation on attribution
+    }
+
+    // Refer a friend: the /invite/<code> cookie, if any (never blocks signup).
+    try {
+      const cookieStore = await cookies()
+      const friendCode = cookieStore.get(REFERRAL_COOKIE)?.value
+      if (friendCode) {
+        await recordCustomerReferral(user.id, friendCode)
+        cookieStore.delete(REFERRAL_COOKIE)
+      }
+    } catch (err) {
+      console.error('Referral attribution on signup failed:', err)
     }
 
     // Fire-and-forget — never block the signup flow on email delivery

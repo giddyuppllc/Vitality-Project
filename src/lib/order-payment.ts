@@ -20,6 +20,7 @@ import { takeStockForPaidOrder } from '@/lib/stock-sale'
 import { outstandingOrderCredit } from '@/lib/order-credit'
 import { sendClubhouseWelcome } from '@/lib/vip/mailer'
 import { awardReferralOnFirstPayment } from '@/lib/vip/referrals'
+import { awardCustomerReferral } from '@/lib/customer-referral'
 import { grantTrainingFromOrder, isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { logAudit } from '@/lib/audit'
 import { getSiteConfig } from '@/lib/site-settings'
@@ -320,6 +321,15 @@ export async function confirmOrderPayment(
         })
       } catch (err) {
         console.error('[mark-paid] loyalty award failed:', err)
+      }
+    }
+    // Refer a friend: both sides get store credit on the friend's first paid
+    // store order (exactly once; off while the reward settings are 0).
+    if (order.userId && !isWholesale) {
+      try {
+        await awardCustomerReferral(order.id)
+      } catch (err) {
+        console.error('[mark-paid] referral reward failed:', err)
       }
     }
 

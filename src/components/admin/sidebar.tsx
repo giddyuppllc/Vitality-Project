@@ -12,6 +12,7 @@ import {
   Menu, X, Calculator, Store, BadgePercent, HeartPulse, Mail, ShoppingCart, Bot,
   ShieldCheck, Undo2, HelpCircle,
 } from 'lucide-react'
+import { Gift, UserPlus } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
 import { Boxes } from 'lucide-react'
 import { signOut } from 'next-auth/react'
@@ -59,6 +60,8 @@ const MORE: NavItem[] = [
   { href: '/admin/affiliates', label: 'Affiliates', icon: Link2 },
   { href: '/admin/discounts', label: 'Discounts', icon: Tag },
   { href: '/admin/credits', label: 'Credits & Loyalty', icon: Sparkles },
+  { href: '/admin/gift-codes', label: 'Gift codes', icon: Gift },
+  { href: '/admin/referrals', label: 'Referrals', icon: UserPlus },
   { href: '/admin/tags', label: 'Tags', icon: TagsIcon },
   { href: '/admin/tasks', label: 'Tasks', icon: CheckSquare },
   { href: '/admin/reviews', label: 'Reviews', icon: Star },

@@ -43,6 +43,9 @@ export const SITE_CONFIG_KEYS = [
   // Returns (off by default: the published policy is all sales final)
   'returnsEnabled',
   'returnWindowDays',
+  // Refer a friend (store credit, dollars; 0/blank = programme off)
+  'referralRewardReferrer',
+  'referralRewardFriend',
   // Alerts & contacts
   'adminEmail',
   'ownerSmsNumber',
@@ -85,6 +88,8 @@ export interface SiteConfig {
   returnsEnabled: boolean
   /** Days after an order is placed that a return can be requested (1–365). */
   returnWindowDays: number
+  /** Refer-a-friend store credit in cents; enabled when either side is > 0. */
+  referral: { referrerCents: number; friendCents: number; enabled: boolean }
   /** Owner alert email; null = not configured (bell alerts still work). */
   adminEmail: string | null
   /** Owner SMS alert number; null = SMS alerts off. */
@@ -113,6 +118,14 @@ function parseThreshold(v: string | undefined | null): number | null {
   if (!t || !/^\d+$/.test(t)) return null
   const n = Number.parseInt(t, 10)
   return n <= 1000 ? n : null
+}
+
+/** Dollars 0–1000 (two decimals) → cents; anything else = 0 (off). */
+export function parseRewardDollars(v: string | undefined | null): number {
+  const t = v?.trim()
+  if (!t || !/^\d+(\.\d{1,2})?$/.test(t)) return 0
+  const n = Math.round(Number(t) * 100)
+  return n <= 100_000 ? n : 0
 }
 
 /** Admin enters a percent ("12.5"); stored as entered; returned as a fraction. */
@@ -145,6 +158,11 @@ export function resolveSiteConfig(rows: SiteConfigRows): SiteConfig {
     lowStockThreshold: parseThreshold(rows.lowStockThreshold) ?? DEFAULT_LOW_STOCK_THRESHOLD,
     returnsEnabled: r('returnsEnabled') === 'true',
     returnWindowDays: parseDays(rows.returnWindowDays) ?? DEFAULT_RETURN_WINDOW_DAYS,
+    referral: (() => {
+      const referrerCents = parseRewardDollars(rows.referralRewardReferrer)
+      const friendCents = parseRewardDollars(rows.referralRewardFriend)
+      return { referrerCents, friendCents, enabled: referrerCents > 0 || friendCents > 0 }
+    })(),
     adminEmail: r('adminEmail') ?? nonEmpty(env('ADMIN_EMAIL')),
     ownerSmsNumber: r('ownerSmsNumber') ?? nonEmpty(env('OWNER_SMS_NUMBER')),
     // `??` on the env var on purpose: same as before this was a setting.

@@ -111,3 +111,25 @@ export async function processRefund(args: {
     refundId: `stub_refund_${Date.now().toString(36)}`,
   }
 }
+
+type CreditTx = Pick<typeof prisma, 'storeCredit' | 'storeCreditTxn'>
+
+/**
+ * grantStoreCredit inside a caller's transaction (gift codes, referrals), so
+ * the balance moves together with whatever claimed the credit.
+ */
+export async function grantStoreCreditTx(
+  tx: CreditTx,
+  args: { userId: string; amount: number; type: CreditTxType; description: string; orderId?: string },
+): Promise<number> {
+  if (args.amount <= 0) return 0
+  const credit = await tx.storeCredit.upsert({
+    where: { userId: args.userId },
+    update: { balance: { increment: args.amount } },
+    create: { userId: args.userId, balance: args.amount },
+  })
+  await tx.storeCreditTxn.create({
+    data: { creditId: credit.id, type: args.type, amount: args.amount, description: args.description, orderId: args.orderId },
+  })
+  return credit.balance
+}

@@ -3,20 +3,44 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import { prisma } from './prisma'
 import { logAudit } from './audit'
 import bcrypt from 'bcryptjs'
+import { verifySecondFactor } from './two-factor'
+import { adoptToken, clientIpFrom, createAccountSession, sessionAlive } from './account-sessions'
 
 const cookieDomain = process.env.NEXTAUTH_COOKIE_DOMAIN
 const isSecure = (process.env.NEXTAUTH_URL || '').startsWith('https://')
 const sessionCookieName = `${isSecure ? '__Secure-' : ''}next-auth.session-token`
 
+/** Errors the credentials provider throws; the login forms read them. */
+export const TWO_FACTOR_REQUIRED = 'TWO_FACTOR_REQUIRED'
+export const TWO_FACTOR_INVALID = 'TWO_FACTOR_INVALID'
+export const TWO_FACTOR_LOCKED = 'TWO_FACTOR_LOCKED'
+const SESSION_REVOKED = 'SESSION_REVOKED'
+
+export interface LoginUser {
+  id: string
+  email: string
+  name: string | null
+  role: string
+}
+
+export type LoginResult =
+  | { ok: true; user: LoginUser }
+  | { ok: false; reason: 'invalid' | typeof TWO_FACTOR_REQUIRED | typeof TWO_FACTOR_INVALID | typeof TWO_FACTOR_LOCKED }
+
 /**
- * Email-or-username + password check shared by next-auth's credentials
- * provider (vitalityproject.global) and the clubhouse sign-in
- * (/api/vip/auth/login on vitalityproject.vip) — one User table, one rule.
+ * Email-or-username + password (+ two-step code when the account has it on),
+ * shared by next-auth's credentials provider (vitalityproject.global) and the
+ * clubhouse sign-in (/api/vip/auth/login on vitalityproject.vip) — one User
+ * table, one rule.
+ *
+ * The second factor is only looked at after the password matched, in the same
+ * request, so it cannot be reached (or skipped) without the password. Wrong
+ * codes lock the account's code check for 15 minutes (lib/two-factor.ts).
  */
-export async function authorizeCredentials(
-  credentials: Record<'email' | 'password', string> | undefined,
-) {
-  if (!credentials?.email || !credentials?.password) return null
+export async function verifyLogin(
+  credentials: { email?: string; password?: string; code?: string } | undefined,
+): Promise<LoginResult> {
+  if (!credentials?.email || !credentials?.password) return { ok: false, reason: 'invalid' }
 
   const identifier = credentials.email.trim().toLowerCase()
 
@@ -32,7 +56,7 @@ export async function authorizeCredentials(
       action: 'auth.login.failure',
       metadata: { reason: 'not_found_or_oauth_only' },
     })
-    return null
+    return { ok: false, reason: 'invalid' }
   }
 
   const valid = await bcrypt.compare(credentials.password, user.passwordHash)
@@ -43,20 +67,42 @@ export async function authorizeCredentials(
       action: 'auth.login.failure',
       metadata: { reason: 'bad_password' },
     })
-    return null
+    return { ok: false, reason: 'invalid' }
+  }
+
+  if (user.twoFAEnabled) {
+    const code = credentials.code?.trim()
+    if (!code) return { ok: false, reason: TWO_FACTOR_REQUIRED }
+    const r = await verifySecondFactor(user.id, code, 'login')
+    if (r === 'locked') return { ok: false, reason: TWO_FACTOR_LOCKED }
+    if (r !== 'ok') return { ok: false, reason: TWO_FACTOR_INVALID }
   }
 
   await logAudit({
     userId: user.id,
     userEmail: user.email,
     action: 'auth.login.success',
+    metadata: user.twoFAEnabled ? { twoFactor: true } : undefined,
   })
 
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
+  return { ok: true, user: { id: user.id, email: user.email, name: user.name, role: user.role } }
+}
+
+/** Password-only check (null for any failure, including "two-step code needed"). */
+export async function authorizeCredentials(
+  credentials: Record<'email' | 'password', string> | undefined,
+): Promise<LoginUser | null> {
+  const r = await verifyLogin(credentials)
+  return r.ok ? r.user : null
+}
+
+/** Request headers when running inside a request (null in scripts/tests). */
+async function requestHeaders(): Promise<Headers | null> {
+  try {
+    const { headers } = await import('next/headers')
+    return (await headers()) as unknown as Headers
+  } catch {
+    return null
   }
 }
 
@@ -97,10 +143,39 @@ export const authOptions: NextAuthOptions = {
         // username. The login page label was updated accordingly.
         email: { label: 'Email or username', type: 'text' },
         password: { label: 'Password', type: 'password' },
+        // Two-step code (6 digits) or a recovery code; only when the account has it on.
+        code: { label: 'Code', type: 'text' },
       },
-      authorize: (credentials) => authorizeCredentials(credentials),
+      async authorize(credentials, req) {
+        const r = await verifyLogin(credentials)
+        if (!r.ok) {
+          // next-auth hands the message back to signIn() as `error`.
+          if (r.reason !== 'invalid') throw new Error(r.reason)
+          return null
+        }
+        const h = req?.headers as Record<string, string | undefined> | undefined
+        const get = (n: string) => (h ? (h[n] ?? null) : null)
+        const sid = await createAccountSession({
+          userId: r.user.id,
+          userAgent: get('user-agent'),
+          ip: clientIpFrom({ get }),
+        })
+        return { ...r.user, sid }
+      },
     }),
   ],
+  logger: {
+    error(code, metadata) {
+      // A revoked session ends with this on purpose — not an error worth logging.
+      const msg = (metadata as { message?: string } | undefined)?.message
+      if (code === 'JWT_SESSION_ERROR' && msg === SESSION_REVOKED) return
+      console.error(`[next-auth][error][${code}]`, metadata)
+    },
+    warn(code) {
+      console.warn(`[next-auth][warn][${code}]`)
+    },
+    debug() {},
+  },
   callbacks: {
     async jwt({ token, user, trigger }) {
       // Initial sign-in — pull base claims off the user object
@@ -108,6 +183,31 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id
         token.role = (user as any).role
         token.roleCheckedAt = Date.now()
+        token.sid = (user as any).sid ?? null
+      }
+
+      // Session tracking (lib/account-sessions.ts): a revoked session dies
+      // here — throwing makes next-auth clear the cookie and return no session.
+      if (!user && token.id) {
+        const uid = token.id as string
+        if (token.sid) {
+          if (!(await sessionAlive(token.sid as string, uid))) throw new Error(SESSION_REVOKED)
+        } else if (typeof token.jti === 'string') {
+          const h = await requestHeaders()
+          const sid = await adoptToken({
+            userId: uid,
+            jti: token.jti,
+            iatSec: typeof token.iat === 'number' ? token.iat : null,
+            userAgent: h?.get('user-agent') ?? null,
+            ip: clientIpFrom(h),
+          })
+          if (!sid) throw new Error(SESSION_REVOKED)
+          token.sid = sid
+        }
+      }
+
+      if (user) {
+        // claims set above
       } else if (
         token.id &&
         Date.now() - Number(token.roleCheckedAt ?? 0) > ROLE_RECHECK_MS
@@ -172,6 +272,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id as string
         session.user.role = token.role as string
+        session.user.sid = (token.sid as string | null | undefined) ?? null
         // Mirror org context to the session so client + server components
         // can read it without extra queries
         ;(session.user as any).organizationId = (token as any).organizationId ?? null
