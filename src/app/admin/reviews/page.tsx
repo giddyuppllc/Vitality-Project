@@ -2,6 +2,8 @@ import { prisma } from '@/lib/prisma'
 import { formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { ReviewModerationRow } from '@/components/admin/review-moderation-row'
+import { reviewPhotoUrl } from '@/lib/review-photos'
+import { BadgeCheck } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,6 +30,20 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
     },
     take: 200,
   })
+
+  // Photos (visible here before approval — this is where they are checked)
+  // and whether the reviewer really bought the product (a paid order with it).
+  const ids = reviews.map((r) => r.id)
+  const [photos, buys] = await Promise.all([
+    prisma.reviewPhoto.findMany({ where: { reviewId: { in: ids } }, orderBy: { createdAt: 'asc' }, select: { id: true, reviewId: true } }),
+    prisma.orderItem.findMany({
+      where: { productId: { in: [...new Set(reviews.map((r) => r.productId))] }, order: { userId: { in: [...new Set(reviews.map((r) => r.userId))] }, paymentStatus: { in: ['PAID', 'PARTIALLY_REFUNDED'] } } },
+      select: { productId: true, order: { select: { userId: true } } },
+    }),
+  ])
+  const photosOf = new Map<string, string[]>()
+  for (const p of photos) if (p.reviewId) photosOf.set(p.reviewId, [...(photosOf.get(p.reviewId) ?? []), p.id])
+  const bought = new Set(buys.map((b) => `${b.order.userId}:${b.productId}`))
 
   return (
     <div>
@@ -77,6 +93,9 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
                 <td className="px-5 py-4 text-sm">
                   <p>{r.user.name ?? 'Anonymous'}</p>
                   <p className="text-xs text-white/40">{r.user.email}</p>
+                  {bought.has(`${r.userId}:${r.productId}`) ? (
+                    <p className="inline-flex items-center gap-1 text-[11px] text-emerald-300/90 mt-1"><BadgeCheck className="w-3 h-3" /> Verified buyer</p>
+                  ) : null}
                 </td>
                 <td className="px-5 py-4 text-amber-400">
                   {'★'.repeat(r.rating)}
@@ -91,6 +110,16 @@ export default async function AdminReviewsPage({ searchParams }: Props) {
                       {r.body}
                     </p>
                   )}
+                  {photosOf.get(r.id)?.length ? (
+                    <div className="flex gap-2 mt-2">
+                      {photosOf.get(r.id)!.map((pid) => (
+                        <a key={pid} href={reviewPhotoUrl(pid)} target="_blank" rel="noopener" className="block w-14 h-14 rounded-lg overflow-hidden border border-white/10 hover:border-brand-400">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={reviewPhotoUrl(pid)} alt={`Photo with the review by ${r.user.name ?? 'a customer'}`} className="w-full h-full object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
                 </td>
                 <td className="px-5 py-4">
                   <Badge variant={r.approved ? 'success' : 'warning'}>
