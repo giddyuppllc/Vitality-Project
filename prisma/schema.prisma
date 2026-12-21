@@ -293,6 +293,49 @@ model Session {
   @@map("sessions")
 }
 
+/// One signed-in browser/device. The id travels in the JWT (token.sid) and is
+/// checked by the jwt callback (lib/account-sessions.ts): a revoked row ends
+/// that session. Plain userId, no relation (keeps User free of back-relations).
+model AccountSession {
+  id            String    @id
+  userId        String
+  userAgent     String?
+  ip            String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  revokedAt     DateTime?
+  revokedReason String?
+
+  @@index([userId, createdAt])
+  @@map("account_sessions")
+}
+
+/// Two-step sign-in state beside User.twoFASecret / twoFAEnabled (lib/two-factor.ts).
+model UserTwoFactor {
+  userId          String    @id
+  /// Secret being set up (encrypted), until the first code confirms it.
+  pendingSecret   String?
+  pendingAt       DateTime?
+  /// Last 30-second step accepted — a code can never be used twice.
+  lastUsedStep    Int       @default(0)
+  enabledAt       DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  @@map("user_two_factor")
+}
+
+/// One-time recovery codes, SHA-256 hashed at rest.
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("two_factor_recovery_codes")
+}
+
 model VerificationToken {
   identifier String
   token      String   @unique
@@ -972,6 +1015,57 @@ model StoreCreditTxn {
   @@map("store_credit_txns")
 }
 
+/// Admin-issued gift code; redeeming it adds store credit (lib/gift-codes.ts).
+/// Admin-issued only — there is no checkout that sells these.
+model GiftCode {
+  id               String    @id @default(cuid())
+  code             String    @unique
+  amountCents      Int
+  recipientEmail   String?
+  note             String?
+  expiresAt        DateTime?
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  redeemedAt       DateTime?
+  redeemedByUserId String?
+  voidedAt         DateTime?
+  voidedById       String?
+
+  @@index([createdAt])
+  @@index([redeemedByUserId])
+  @@map("gift_codes")
+}
+
+/// A customer's personal refer-a-friend code (separate from affiliates and
+/// from the clubhouse VipReferral). lib/customer-referral.ts.
+model CustomerReferralCode {
+  userId    String   @id
+  code      String   @unique
+  createdAt DateTime @default(now())
+
+  @@map("customer_referral_codes")
+}
+
+/// A friend who signed up through a customer's link. Rewarded once, on the
+/// friend's first paid store order. status: PENDING | REWARDED | BLOCKED | NO_REWARD
+model CustomerReferral {
+  id                  String    @id @default(cuid())
+  referrerUserId      String
+  referredUserId      String    @unique
+  code                String
+  status              String    @default("PENDING")
+  reason              String?
+  orderId             String?
+  referrerRewardCents Int       @default(0)
+  friendRewardCents   Int       @default(0)
+  rewardedAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  @@index([referrerUserId, createdAt])
+  @@index([createdAt])
+  @@map("customer_referrals")
+}
+
 enum CreditTxType {
   REFUND
   REFERRAL_BONUS
@@ -982,6 +1076,7 @@ enum CreditTxType {
   EXPIRE
   MEMBER_REWARD // monthly VIP clubhouse tier reward (api/cron/vip-member-rewards)
   CHECKOUT_RESTORE // credit returned when a Zelle order that spent it is cancelled / expires / is refunded (lib/order-credit.ts)
+  GIFT_CODE // admin-issued gift code redeemed (lib/gift-codes.ts)
 }
 
 // ─── Product Reviews (ENABLED via existing Review model) ────────────────────

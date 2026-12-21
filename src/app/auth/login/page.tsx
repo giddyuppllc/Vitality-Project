@@ -28,6 +28,9 @@ function LoginInner() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // Two-step sign-in: after the password matched on an account with it on.
+  const [needCode, setNeedCode] = useState(false)
+  const [code, setCode] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -37,11 +40,24 @@ function LoginInner() {
     const res = await signIn('credentials', {
       email,
       password,
+      ...(needCode ? { code } : {}),
       redirect: false,
     })
 
     if (res?.error) {
-      setError('Invalid email/username or password')
+      if (res.error === 'TWO_FACTOR_REQUIRED') {
+        setNeedCode(true)
+      } else if (res.error === 'TWO_FACTOR_INVALID') {
+        setNeedCode(true)
+        setError('That code did not match. Try the newest code from your app, or a recovery code.')
+      } else if (res.error === 'TWO_FACTOR_LOCKED') {
+        setNeedCode(true)
+        setError('Too many wrong codes. Wait 15 minutes and try again.')
+      } else {
+        setNeedCode(false)
+        setCode('')
+        setError('Invalid email/username or password')
+      }
       setLoading(false)
     } else {
       // An explicit ?next= wins; otherwise ask the server where this user
@@ -92,7 +108,8 @@ function LoginInner() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com or your username"
               autoComplete="username"
-              error={error}
+              error={needCode ? undefined : error}
+              disabled={needCode}
             />
             <Input
               label="Password"
@@ -102,14 +119,46 @@ function LoginInner() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               autoComplete="current-password"
+              disabled={needCode}
             />
+            {needCode && (
+              <div className="rounded-xl border border-brand-500/20 bg-brand-500/5 p-4 space-y-3">
+                <p className="text-sm text-white/70">
+                  Two-step sign-in is on for this account. Enter the 6-digit code from your authenticator app,
+                  or one of your recovery codes.
+                </p>
+                <Input
+                  label="Authentication code"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="123456"
+                  autoComplete="one-time-code"
+                  error={error}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNeedCode(false)
+                    setCode('')
+                    setError('')
+                  }}
+                  className="text-xs text-white/50 hover:text-white"
+                >
+                  Use a different account
+                </button>
+              </div>
+            )}
             <div className="-mt-2 text-right">
               <Link href="/auth/reset-password" className="text-xs text-brand-400 hover:text-brand-300">
                 Forgot password?
               </Link>
             </div>
             <Button type="submit" loading={loading} className="w-full" size="lg">
-              Sign In
+              {needCode ? 'Verify and sign in' : 'Sign In'}
             </Button>
           </form>
 
