@@ -3,6 +3,7 @@ import { publicUrl } from '@/lib/public-url'
 import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { getSiteConfig } from '@/lib/site-settings'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,7 +56,8 @@ export async function GET(req: NextRequest) {
 
   // Set affiliate cookie (30 days, server-side)
   const cookieStore = cookies()
-  const days = parseInt(process.env.AFFILIATE_COOKIE_DAYS ?? '30')
+  // Admin → Settings → Affiliate Program, then AFFILIATE_COOKIE_DAYS, then 30.
+  const days = (await getSiteConfig()).affiliateCookieDays
   const response = NextResponse.redirect(publicUrl(req, redirect))
   response.cookies.set('aff_code', code.toUpperCase(), {
     maxAge: days * 24 * 60 * 60,
