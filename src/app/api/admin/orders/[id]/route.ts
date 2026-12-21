@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { staffSession } from '@/lib/admin/session'
+import { SHIPPING_STATUSES } from '@/lib/admin/permissions'
 import { prisma } from '@/lib/prisma'
 import {
   orderShipped,
@@ -39,12 +39,27 @@ export const dynamic = 'force-dynamic'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'ADMIN') {
+  // ADMIN: every field. Fulfilment staff: tracking + Processing / Shipped /
+  // Delivered only (lib/admin/permissions.ts) — never payment, cancel,
+  // refund or the internal notes.
+  const staff = await staffSession('orders.ship')
+  if (!staff) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  const session = { user: { id: staff.id, email: staff.email } }
   try {
     const data = updateSchema.parse(await req.json())
+    if (
+      staff.role !== 'ADMIN' &&
+      (data.paymentStatus !== undefined ||
+        data.notes !== undefined ||
+        (data.status !== undefined && !(SHIPPING_STATUSES as readonly string[]).includes(data.status)))
+    ) {
+      return NextResponse.json(
+        { error: 'Fulfilment staff can set tracking and Processing / Shipped / Delivered only.' },
+        { status: 403 },
+      )
+    }
 
     // Snapshot the order BEFORE update so we can detect status transitions
     const prev = await prisma.order.findUnique({
@@ -335,8 +350,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'ADMIN') {
+  if (!(await staffSession('orders.view'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const order = await prisma.order.findUnique({

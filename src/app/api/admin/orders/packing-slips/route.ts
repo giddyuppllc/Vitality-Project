@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { adminSession } from '@/lib/admin/session'
+import { staffSession } from '@/lib/admin/session'
 import { prisma } from '@/lib/prisma'
 import { getSiteConfig } from '@/lib/site-settings'
 import { logAudit } from '@/lib/audit'
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 /** GET ?ids=a,b[&print=1] — printable packing slips, in the order given. */
 export async function GET(req: NextRequest) {
-  const admin = await adminSession()
+  const admin = await staffSession('orders.slips')
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const sp = req.nextUrl.searchParams
   const ids = parseIds(sp.get('ids'), 200)

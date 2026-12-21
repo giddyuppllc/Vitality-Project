@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { adminSession } from '@/lib/admin/session'
+import { staffSession } from '@/lib/admin/session'
 import { prisma } from '@/lib/prisma'
 import { toCsv, csvResponse } from '@/lib/csv'
-import { orderWhere, parseIds, parseOrderFilters } from '@/lib/admin/order-filters'
+import { orderOrderBy, orderWhere, parseIds, parseOrderFilters } from '@/lib/admin/order-filters'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,12 +20,13 @@ const ORDER_CSV_HEADERS = [
  * for the rows selected there. No parameters = every order (as before).
  */
 export async function GET(req: NextRequest) {
-  if (!(await adminSession())) {
+  if (!(await staffSession('orders.export'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const sp = req.nextUrl.searchParams
   const ids = parseIds(sp.get('ids'), 1000)
-  const where = ids.length ? { id: { in: ids } } : orderWhere(parseOrderFilters(sp))
+  const filters = parseOrderFilters(sp)
+  const where = ids.length ? { id: { in: ids } } : orderWhere(filters)
 
   const orders = await prisma.order.findMany({
     where,
@@ -34,7 +35,8 @@ export async function GET(req: NextRequest) {
       items: { select: { name: true, quantity: true } },
       shippingAddress: { select: { name: true, city: true, state: true, zip: true, country: true } },
     },
-    orderBy: { createdAt: 'desc' },
+    // Same column sort as the list (?sort=&dir=), newest first by default.
+    orderBy: orderOrderBy(filters),
   })
 
   const rows = orders.map((o) => ({

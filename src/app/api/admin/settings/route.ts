@@ -20,6 +20,8 @@ const EDITABLE_KEYS = new Set([
   'affiliateCookieDays',
   'defaultCommissionRate',
   'lowStockThreshold',
+  'returnsEnabled',
+  'returnWindowDays',
   'freeShippingThreshold',
   'maintenanceMode',
   'fulfillmentAutoNotify',
@@ -65,6 +67,10 @@ function invalid(key: string, value: string): string | null {
   if (key === 'lowStockThreshold' && !(/^\d+$/.test(value) && +value <= 1000)) {
     return 'Low-stock level: enter whole units from 0 to 1000'
   }
+  if (key === 'returnWindowDays' && !(/^\d+$/.test(value) && +value >= 1 && +value <= 365)) {
+    return 'Return window: enter whole days from 1 to 365'
+  }
+  if (key === 'returnsEnabled' && value !== 'true') return 'returnsEnabled: must be on or off'
   if (key === 'ownerSmsNumber' && !/^\+?[0-9 ().-]{7,20}$/.test(value)) return 'Alert phone: enter a phone number'
   if ((key === 'maintenanceMode' || key === 'fulfillmentAutoNotify') && value !== 'true') {
     return `${key}: must be on or off`
@@ -164,6 +170,7 @@ export async function GET() {
     affiliateCookieDays: String(d.affiliateCookieDays),
     defaultCommissionRate: String(+(d.defaultCommissionRate * 100).toFixed(2)),
     lowStockThreshold: String(d.lowStockThreshold),
+    returnWindowDays: String(d.returnWindowDays),
   }
   return NextResponse.json({ ...result, __defaults: defaults })
 }

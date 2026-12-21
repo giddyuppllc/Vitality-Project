@@ -5,17 +5,19 @@ import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import { AdminSidebar } from '@/components/admin/sidebar'
 import { AdminReauth } from '@/components/admin/save-guard'
+import { isStaffRole } from '@/lib/admin/permissions'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions)
 
-  if (!session || session.user.role !== 'ADMIN') {
+  // ADMIN, or FULFILMENT staff (the proxy keeps them to orders + fulfilments).
+  if (!session || !isStaffRole(session.user.role)) {
     redirect('/auth/login')
   }
 
   return (
     <div className="lg:flex min-h-screen" style={{ background: '#0f0f12', color: '#fff' }}>
-      <AdminSidebar />
+      <AdminSidebar role={session.user.role} />
       {/* min-w-0 lets the content column shrink below its intrinsic width so
           wide tables scroll within their own container instead of pushing the
           whole page wider than the viewport on phones/tablets. */}

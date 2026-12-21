@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { staffSession } from '@/lib/admin/session'
 import { prisma } from '@/lib/prisma'
 import {
   shipFulfillment,
@@ -24,10 +23,12 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'ADMIN') {
+  // ADMIN, or fulfilment staff (ship / status / tracking — never cancel).
+  const staff = await staffSession('fulfillments.manage')
+  if (!staff) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  const session = { user: { id: staff.id, email: staff.email } }
 
   let data: z.infer<typeof patchSchema>
   try {
@@ -37,6 +38,9 @@ export async function PATCH(
       return NextResponse.json({ error: error.issues[0].message }, { status: 400 })
     }
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+  }
+  if (staff.role !== 'ADMIN' && data.status === 'CANCELLED') {
+    return NextResponse.json({ error: 'Only the store owner can cancel a fulfilment.' }, { status: 403 })
   }
   if (!(await prisma.fulfillment.findUnique({ where: { id }, select: { id: true } }))) {
     return NextResponse.json({ error: 'Fulfillment not found' }, { status: 404 })

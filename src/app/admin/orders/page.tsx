@@ -1,18 +1,21 @@
 import Link from 'next/link'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { formatPrice, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Eye, Download } from 'lucide-react'
+import { Eye, Download, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 import { MarkPaidButton } from '@/components/admin/mark-paid-button'
 import { OrderBulkBar } from '@/components/admin/order-bulk-bar'
 import {
-  ORDER_STATUSES, PAYMENT_STATUSES, isFiltered, orderFilterParams, orderWhere, parseOrderFilters,
+  ORDER_STATUSES, PAYMENT_STATUSES, isFiltered, nextSort, orderFilterParams, orderOrderBy, orderWhere, parseOrderFilters,
+  type OrderSort,
 } from '@/lib/admin/order-filters'
 
 const PAGE_SIZE = 50
 
 type Props = {
-  searchParams: Promise<{ q?: string; status?: string; payment?: string; page?: string; channel?: string; from?: string; to?: string }>
+  searchParams: Promise<{ q?: string; status?: string; payment?: string; page?: string; channel?: string; from?: string; to?: string; sort?: string; dir?: string }>
 }
 
 // The list used to be the newest 100 orders with no search, filter or paging
@@ -20,6 +23,8 @@ type Props = {
 // Filters live in lib/admin/order-filters so the CSV export matches the list.
 export default async function AdminOrdersPage({ searchParams }: Props) {
   const sp = await searchParams
+  // Fulfilment staff see the same list without the payment action.
+  const isOwner = (await getServerSession(authOptions))?.user?.role === 'ADMIN'
   const f = parseOrderFilters(sp)
   const { q, status, payment, channel } = f
   const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1)
@@ -33,7 +38,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         items: { take: 1 },
         user: { select: { name: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: orderOrderBy(f),
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
     }),
@@ -46,6 +51,27 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
     return `/admin/orders${qs ? `?${qs}` : ''}`
   }
   const filtered = isFiltered(f)
+  // Column headers link to a sort; filters ride along, the page resets to 1.
+  const sortHref = (col: OrderSort) => {
+    const usp = new URLSearchParams({ ...orderFilterParams(f), ...nextSort(f, col) })
+    return `/admin/orders?${usp.toString()}`
+  }
+  const SortTh = ({ col, label }: { col: OrderSort; label: string }) => {
+    const on = f.sort === col
+    const Icon = !on ? ArrowUpDown : f.dir === 'asc' ? ArrowUp : ArrowDown
+    return (
+      <th
+        className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider"
+        aria-sort={on ? (f.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <Link href={sortHref(col)} className={`inline-flex items-center gap-1 hover:text-white transition-colors ${on ? 'text-white/80' : ''}`}>
+          {label}
+          <Icon className={`w-3 h-3 ${on ? 'text-brand-400' : 'opacity-40'}`} aria-hidden />
+          <span className="sr-only">{on ? `sorted ${f.dir === 'asc' ? 'ascending' : 'descending'}, click to reverse` : 'click to sort'}</span>
+        </Link>
+      </th>
+    )
+  }
   const exportQs = new URLSearchParams(orderFilterParams(f)).toString()
 
   const statusVariant = (s: string) =>
@@ -123,6 +149,12 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           To
           <input type="date" name="to" defaultValue={f.to} aria-label="Placed on or before" className="bg-dark-700 border border-white/10 rounded-lg text-sm px-2 py-1 text-white" />
         </label>
+        {f.sort !== 'date' || f.dir === 'asc' ? (
+          <>
+            <input type="hidden" name="sort" value={f.sort} />
+            <input type="hidden" name="dir" value={f.dir} />
+          </>
+        ) : null}
         <button type="submit" className="text-xs uppercase tracking-wider text-brand-300 hover:text-brand-200 px-2 py-1">
           Search
         </button>
@@ -143,11 +175,11 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                 <input type="checkbox" data-order-select-all aria-label="Select all orders on this page" className="accent-brand-500 w-4 h-4" />
               </th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Order</th>
-              <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Customer</th>
-              <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Total</th>
-              <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Status</th>
+              <SortTh col="customer" label="Customer" />
+              <SortTh col="total" label="Total" />
+              <SortTh col="status" label="Status" />
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Payment</th>
-              <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Date</th>
+              <SortTh col="date" label="Date" />
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider"></th>
             </tr>
           </thead>
@@ -185,7 +217,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                 <td className="px-5 py-4 text-sm text-white/40">{formatDate(order.createdAt)}</td>
                 <td className="px-5 py-4">
                   <div className="flex items-center justify-end gap-2">
-                    {(order.paymentMethod === 'zelle' || order.paymentMethod === 'paylink') && order.paymentStatus === 'UNPAID' && (
+                    {isOwner && (order.paymentMethod === 'zelle' || order.paymentMethod === 'paylink') && order.paymentStatus === 'UNPAID' && (
                       <MarkPaidButton orderId={order.id} />
                     )}
                     <Link href={`/admin/orders/${order.id}`} className="p-1.5 text-white/30 hover:text-white transition-colors">
@@ -208,12 +240,12 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         <div className="flex items-center justify-between mt-4 text-sm">
           {page > 1 ? (
             <Link href={pageHref(page - 1)} className="px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5">
-              ← Newer
+              ← Previous
             </Link>
           ) : <span />}
           {page < totalPages ? (
             <Link href={pageHref(page + 1)} className="px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5">
-              Older →
+              Next →
             </Link>
           ) : <span />}
         </div>

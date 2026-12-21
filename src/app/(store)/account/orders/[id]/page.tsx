@@ -9,6 +9,9 @@ import { ArrowLeft, Package, MapPin, CreditCard, Truck } from 'lucide-react'
 import { reorderLines } from '@/lib/reorder'
 import { isTrainingInvoice } from '@/lib/vip/training-invoice'
 import { ReorderButton } from '@/components/store/reorder-button'
+import { ReturnRequestForm } from '@/components/store/return-request-form'
+import { getSiteConfig } from '@/lib/site-settings'
+import { RETURN_REASONS, RETURN_STATUS_LABEL, returnBlocker } from '@/lib/returns'
 
 const statusVariant: Record<string, 'default' | 'success' | 'warning' | 'danger' | 'info'> = {
   PENDING: 'warning',
@@ -52,6 +55,20 @@ export default async function OrderDetailPage({ params }: Props) {
   // Membership / training invoices aren't products — nothing to buy again.
   const isInvoice = !!order.notes?.startsWith('MEMBERSHIP:') || isTrainingInvoice(order.notes)
   const reorder = isInvoice ? null : await reorderLines(order.items)
+
+  // Returns: offered only while the owner has them switched on (the published
+  // policy is all sales final), within the window, on paid orders.
+  const [cfg, returns] = await Promise.all([
+    getSiteConfig(),
+    prisma.returnRequest.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'desc' }, include: { items: true } }),
+  ])
+  const openReturns = returns.filter((r) => ['REQUESTED', 'APPROVED', 'RECEIVED'].includes(r.status)).length
+  const canReturn = returnBlocker(order, cfg, openReturns) === null
+  const alreadyReturned = new Map<string, number>()
+  for (const r of returns) if (r.status !== 'REJECTED') for (const it of r.items) alreadyReturned.set(it.orderItemId, (alreadyReturned.get(it.orderItemId) ?? 0) + it.quantity)
+  const returnLines = order.items
+    .map((i) => ({ id: i.id, name: i.name, max: Math.max(0, i.quantity - (alreadyReturned.get(i.id) ?? 0)) }))
+    .filter((l) => l.max > 0)
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -202,6 +219,27 @@ export default async function OrderDetailPage({ params }: Props) {
                 })}
               </div>
             </div>
+          )}
+
+          {returns.length > 0 && (
+            <div className="glass rounded-2xl p-6">
+              <h2 className="font-semibold mb-3">Returns</h2>
+              <ul className="space-y-3 text-sm">
+                {returns.map((r) => (
+                  <li key={r.id} className="border-b border-white/5 last:border-0 pb-3 last:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{formatDate(r.createdAt)} · {RETURN_REASONS[r.reason]}</span>
+                      <Badge variant={r.status === 'REJECTED' ? 'danger' : r.status === 'REFUNDED' ? 'success' : 'info'}>{RETURN_STATUS_LABEL[r.status]}</Badge>
+                    </div>
+                    {r.adminNote && r.status !== 'REQUESTED' ? <p className="text-white/55 mt-1 whitespace-pre-wrap">{r.adminNote}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {canReturn && returnLines.length > 0 && (
+            <ReturnRequestForm orderId={order.id} lines={returnLines} windowDays={cfg.returnWindowDays} />
           )}
 
           {/* Shipping Address */}

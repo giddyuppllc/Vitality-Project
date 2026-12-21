@@ -6,6 +6,7 @@ import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
 import { zodMessage } from '@/lib/zod-message'
 import { revalidateCatalog } from '@/lib/catalog-cache'
+import { deleteReviewPhotos } from '@/lib/review-photos'
 
 const patchSchema = z.object({
   approved: z.boolean().optional(),
@@ -60,6 +61,7 @@ export async function DELETE(
   const { id } = await params
   try {
     await prisma.review.delete({ where: { id } })
+    await deleteReviewPhotos(id)
     await logAudit({
       userId: session.user.id,
       userEmail: session.user.email,

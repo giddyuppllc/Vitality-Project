@@ -17,6 +17,7 @@
  *   <SaveStatus/>     spinner → "✓ Saved" or the specific error. Never silent.
  */
 
+import { isStaffRole } from '@/lib/admin/permissions'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { signIn, useSession } from 'next-auth/react'
 import { AlertTriangle, Check, Loader2, LogIn, RotateCcw, X } from 'lucide-react'
@@ -235,7 +236,8 @@ export function AdminReauth() {
   const checkAdmin = useCallback(async () => {
     const r = await fetch('/api/auth/session', { cache: 'no-store' }).catch(() => null)
     const s = r && r.ok ? await r.json().catch(() => null) : null
-    const ok = s?.user?.role === 'ADMIN'
+    // Staff (FULFILMENT) re-sign in here too — lib/admin/permissions.ts.
+    const ok = isStaffRole(s?.user?.role)
     if (ok) {
       setSignedIn(true)
       setError('')

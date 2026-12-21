@@ -29,6 +29,8 @@ export const DEFAULT_AFFILIATE_COOKIE_DAYS = 30
 export const DEFAULT_COMMISSION_RATE = 0.1
 /** Stock at or below this counts as low (alerts, dashboard). */
 export const DEFAULT_LOW_STOCK_THRESHOLD = 5
+/** Days after an order was placed during which a return can be requested (when returns are on). */
+export const DEFAULT_RETURN_WINDOW_DAYS = 30
 
 /** site_settings keys read here (all written by /api/admin/settings). */
 export const SITE_CONFIG_KEYS = [
@@ -38,6 +40,9 @@ export const SITE_CONFIG_KEYS = [
   'affiliateCookieDays',
   'defaultCommissionRate',
   'lowStockThreshold',
+  // Returns (off by default: the published policy is all sales final)
+  'returnsEnabled',
+  'returnWindowDays',
   // Alerts & contacts
   'adminEmail',
   'ownerSmsNumber',
@@ -76,6 +81,10 @@ export interface SiteConfig {
   defaultCommissionRate: number
   /** Units at or below which a size is "low stock" (0–1000). */
   lowStockThreshold: number
+  /** Customers may request a return (RMA). OFF unless the owner turns it on. */
+  returnsEnabled: boolean
+  /** Days after an order is placed that a return can be requested (1–365). */
+  returnWindowDays: number
   /** Owner alert email; null = not configured (bell alerts still work). */
   adminEmail: string | null
   /** Owner SMS alert number; null = SMS alerts off. */
@@ -134,6 +143,8 @@ export function resolveSiteConfig(rows: SiteConfigRows): SiteConfig {
       parseDays(rows.affiliateCookieDays) ?? parseDays(env('AFFILIATE_COOKIE_DAYS')) ?? DEFAULT_AFFILIATE_COOKIE_DAYS,
     defaultCommissionRate: parsePercent(rows.defaultCommissionRate) ?? DEFAULT_COMMISSION_RATE,
     lowStockThreshold: parseThreshold(rows.lowStockThreshold) ?? DEFAULT_LOW_STOCK_THRESHOLD,
+    returnsEnabled: r('returnsEnabled') === 'true',
+    returnWindowDays: parseDays(rows.returnWindowDays) ?? DEFAULT_RETURN_WINDOW_DAYS,
     adminEmail: r('adminEmail') ?? nonEmpty(env('ADMIN_EMAIL')),
     ownerSmsNumber: r('ownerSmsNumber') ?? nonEmpty(env('OWNER_SMS_NUMBER')),
     // `??` on the env var on purpose: same as before this was a setting.
