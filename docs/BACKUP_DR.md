@@ -189,3 +189,27 @@ Run through this in order after any restore action:
 - [ ] Place a test order at `/products/retatrutide` (5mg, $42) — confirm Zelle email lands
 - [ ] Mark the test order paid — confirm the "ready to ship" admin email lands at `ADMIN_EMAIL`
 - [ ] Click `/r/MICHEV759` (or any active affiliate code) and confirm the redirect sets `aff_code` cookie
+
+---
+
+## Cloudflare edge cache (since 2026-12-21)
+
+Both zones (vitalityproject.global, vitalityproject.vip; Edward's Cloudflare
+account, Free plan) have one Cache Rule in the `http_request_cache_settings`
+phase:
+
+- **When:** GET/HEAD, path not `/api/*`, path not `/admin*`, and no
+  `next-auth.session-token` cookie.
+- **Then:** eligible for cache; edge and browser TTL **respect origin**.
+
+The origin decides what may be cached (`src/lib/edge-cache.ts`): anonymous
+public pages send `Cloudflare-CDN-Cache-Control: public, max-age=60,
+stale-while-revalidate=600, stale-if-error=86400` with `Cache-Tag: vp-html`;
+account, cart, checkout, auth, wholesale, the clubhouse members' area and
+unknown query strings send `no-store`. Admin saves purge tag `vp-html` on both
+zones through `CLOUDFLARE_API_TOKEN` (a token with **Cache Purge only** on
+these two zones), `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_ZONE_ID_VIP` in
+`.env.production`.
+
+To switch edge caching off: delete the rule in Cloudflare (Caching → Cache
+Rules) on each zone; the site keeps working uncached.
