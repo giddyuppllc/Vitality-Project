@@ -9,6 +9,7 @@ import { shopperUnitPrice } from '@/lib/member-price'
 import { useMemberPricing } from '@/components/store/member-pricing'
 import { formatPrice } from '@/lib/utils'
 import { useSelectedSize } from '@/components/store/selected-size'
+import { RestockSignup } from '@/components/store/restock-signup'
 
 interface Variant {
   id: string
@@ -153,6 +154,15 @@ export function AddToCartButton({ product }: Props) {
           {selectedVariant.name !== 'Standard' && <strong className="text-amber-200">{selectedVariant.name}: </strong>}
           {selectedVariant.shipNote}
         </p>
+      )}
+      {/* Sold out: pre-order still works (checkout doesn't gate on stock),
+          or ask for one email when it's back (lib/restock-signup.ts). */}
+      {!unsellable && (selectedVariant ? selectedVariant.inventory <= 0 : product.inventory <= 0) && (
+        <RestockSignup
+          productId={product.id}
+          variantId={selectedVariant?.id ?? null}
+          label={selectedVariant && showSizes ? `${product.name} ${selectedVariant.name}` : product.name}
+        />
       )}
       {selectedVariant?.sku && (
         <p className="text-white/40 text-xs" data-testid="size-sku">SKU: {selectedVariant.sku}</p>

@@ -2513,6 +2513,30 @@ If you didn't expect this, reply to this email.
   return { subject: `Order #${args.orderNumber} has been cancelled`, html: wrap(body, { preheader: `Order #${args.orderNumber} was cancelled.` }), text }
 }
 
+/**
+ * Transactional (requested): the shopper asked "email me when it's back" on a
+ * sold-out size. Sent once per request, with a link to cancel the request.
+ */
+export function restockAlert(args: { productName: string; sizeName: string | null; productUrl: string; cancelUrl: string }) {
+  const label = args.sizeName ? `${args.productName} (${args.sizeName})` : args.productName
+  const body = `
+    ${h1(`${escapeHtml(label)} is back in stock`)}
+    ${p(`You asked us to email you when ${escapeHtml(label)} was available again. It is now.`)}
+    ${button('View product', args.productUrl)}
+    ${p(`Stock on research compounds moves quickly — we can't hold items.`)}
+    <p style="margin:14px 0 0 0;font-size:12px;color:#6b7280;">This is the only email you'll get for this request. Didn't ask for it? <a href="${args.cancelUrl}" style="color:#8193f8;text-decoration:underline;">Remove this request</a>.</p>
+  `
+  const text = `${label} is back in stock
+
+You asked us to email you when ${label} was available again. It is now: ${args.productUrl}
+
+This is the only email you'll get for this request. Didn't ask for it? Remove it: ${args.cancelUrl}
+
+— The Vitality Project
+`
+  return { subject: `${label} is back in stock`, html: wrap(body, { preheader: `You asked to hear when ${label} was back.` }), text }
+}
+
 /** Marketing: a wishlisted product is available again. */
 export function backInStock(args: { name: string; productName: string; productUrl: string }) {
   const body = `

@@ -3,6 +3,7 @@ import { adminAlertEmail, backInStock, lowStockAlert, reviewRequest } from '@/li
 import { notifyAdmin, notifyEmail } from './index'
 import { DEFAULT_LOW_STOCK_THRESHOLD, getSiteConfig, ownerAlertEmail } from '@/lib/site-settings'
 import { lowStockLevel } from '@/lib/stock-ledger'
+import { runRestockAlerts } from '@/lib/restock-signup'
 
 /**
  * Scheduled store notifications, run by /api/cron/store-notifications.
@@ -142,7 +143,8 @@ async function activeProductsWithStock() {
 /**
  * Daily low-stock digest (email, once per day) + sold-out alerts (bell, once
  * per sell-out) + back-in-stock emails to everyone who wishlisted a product
- * that was sold out and is available again.
+ * that was sold out and is available again, + the one-off emails shoppers
+ * asked for on a sold-out size (lib/restock-signup.ts runRestockAlerts).
  *
  * Sell-out state is remembered per product in SiteSetting stock_state_<id>
  * ("OUT:<iso>" / "IN:<iso>"); the OUT timestamp names the sell-out, so each
@@ -236,7 +238,11 @@ export async function runStockNotifications(now = new Date()) {
     digest = r.email
   }
 
-  return { products: products.length, lowSkus: low.length, digest, soldOutAlerts, restocked, backInStockEmails }
+  // "Email me when it's back" requests on sizes that have stock again —
+  // once per request (lib/restock-signup.ts).
+  const restockAlerts = await runRestockAlerts(now)
+
+  return { products: products.length, lowSkus: low.length, digest, soldOutAlerts, restocked, backInStockEmails, restockAlerts: restockAlerts.sent }
 }
 
 /**
