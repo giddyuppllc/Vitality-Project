@@ -1,43 +1,29 @@
 import Link from 'next/link'
-import type { OrderStatus, PaymentStatus, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { formatPrice, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Eye, Download } from 'lucide-react'
 import { MarkPaidButton } from '@/components/admin/mark-paid-button'
+import { OrderBulkBar } from '@/components/admin/order-bulk-bar'
+import {
+  ORDER_STATUSES, PAYMENT_STATUSES, isFiltered, orderFilterParams, orderWhere, parseOrderFilters,
+} from '@/lib/admin/order-filters'
 
 const PAGE_SIZE = 50
-const ORDER_STATUSES: OrderStatus[] = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED']
-const PAYMENT_STATUSES: PaymentStatus[] = ['UNPAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED']
 
 type Props = {
-  searchParams: Promise<{ q?: string; status?: string; payment?: string; page?: string; channel?: string }>
+  searchParams: Promise<{ q?: string; status?: string; payment?: string; page?: string; channel?: string; from?: string; to?: string }>
 }
 
 // The list used to be the newest 100 orders with no search, filter or paging
 // - anything older was unreachable from here and "N total" was really "100".
+// Filters live in lib/admin/order-filters so the CSV export matches the list.
 export default async function AdminOrdersPage({ searchParams }: Props) {
   const sp = await searchParams
-  const q = (sp.q ?? '').trim()
-  const status = ORDER_STATUSES.find((s) => s === sp.status)
-  const payment = PAYMENT_STATUSES.find((s) => s === sp.payment)
-  const channel = sp.channel === 'WHOLESALE' ? ('WHOLESALE' as const) : undefined
+  const f = parseOrderFilters(sp)
+  const { q, status, payment, channel } = f
   const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1)
-
-  const where: Prisma.OrderWhereInput = {
-    ...(status ? { status } : {}),
-    ...(payment ? { paymentStatus: payment } : {}),
-    ...(channel ? { salesChannel: channel } : {}),
-    ...(q
-      ? {
-          OR: [
-            { orderNumber: { contains: q, mode: 'insensitive' } },
-            { email: { contains: q, mode: 'insensitive' } },
-            { user: { name: { contains: q, mode: 'insensitive' } } },
-          ],
-        }
-      : {}),
-  }
+  const where = orderWhere(f)
 
   const [total, orders] = await Promise.all([
     prisma.order.count({ where }),
@@ -54,16 +40,13 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
   ])
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const pageHref = (n: number) => {
-    const usp = new URLSearchParams()
-    if (q) usp.set('q', q)
-    if (status) usp.set('status', status)
-    if (payment) usp.set('payment', payment)
-    if (channel) usp.set('channel', channel)
+    const usp = new URLSearchParams(orderFilterParams(f))
     if (n > 1) usp.set('page', String(n))
     const qs = usp.toString()
     return `/admin/orders${qs ? `?${qs}` : ''}`
   }
-  const filtered = Boolean(q || status || payment || channel)
+  const filtered = isFiltered(f)
+  const exportQs = new URLSearchParams(orderFilterParams(f)).toString()
 
   const statusVariant = (s: string) =>
     s === 'DELIVERED' ? 'success' :
@@ -85,10 +68,10 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           </p>
         </div>
         <a
-          href="/api/admin/orders/export"
+          href={`/api/admin/orders/export${exportQs ? `?${exportQs}` : ''}`}
           className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 border border-white/10 text-sm text-white/70 hover:text-white transition-colors"
         >
-          <Download className="w-4 h-4" /> Export CSV
+          <Download className="w-4 h-4" /> {filtered ? 'Export filtered CSV' : 'Export CSV'}
         </a>
       </div>
 
@@ -132,6 +115,14 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           <option value="">All channels</option>
           <option value="WHOLESALE">Wholesale</option>
         </select>
+        <label className="flex items-center gap-1 text-xs text-white/40">
+          From
+          <input type="date" name="from" defaultValue={f.from} aria-label="Placed on or after" className="bg-dark-700 border border-white/10 rounded-lg text-sm px-2 py-1 text-white" />
+        </label>
+        <label className="flex items-center gap-1 text-xs text-white/40">
+          To
+          <input type="date" name="to" defaultValue={f.to} aria-label="Placed on or before" className="bg-dark-700 border border-white/10 rounded-lg text-sm px-2 py-1 text-white" />
+        </label>
         <button type="submit" className="text-xs uppercase tracking-wider text-brand-300 hover:text-brand-200 px-2 py-1">
           Search
         </button>
@@ -142,10 +133,15 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         )}
       </form>
 
-      <div className="glass rounded-2xl overflow-hidden">
-        <table className="w-full">
+      <OrderBulkBar />
+
+      <div className="glass rounded-2xl overflow-x-auto">
+        <table className="w-full min-w-[880px]">
           <thead>
             <tr className="border-b border-white/5 text-left">
+              <th className="pl-5 py-4 w-8">
+                <input type="checkbox" data-order-select-all aria-label="Select all orders on this page" className="accent-brand-500 w-4 h-4" />
+              </th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Order</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Customer</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Total</th>
@@ -158,8 +154,11 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           <tbody className="divide-y divide-white/5">
             {orders.map((order) => (
               <tr key={order.id} className="hover:bg-white/2 transition-colors">
+                <td className="pl-5 py-4">
+                  <input type="checkbox" data-order-select value={order.id} aria-label={`Select order ${order.orderNumber}`} className="accent-brand-500 w-4 h-4" />
+                </td>
                 <td className="px-5 py-4">
-                  <p className="text-sm font-mono font-medium">{order.orderNumber}</p>
+                  <Link href={`/admin/orders/${order.id}`} className="text-sm font-mono font-medium hover:text-brand-400">{order.orderNumber}</Link>
                 </td>
                 <td className="px-5 py-4">
                   <p className="text-sm font-medium">{order.user?.name ?? 'Guest'}</p>
