@@ -4,17 +4,30 @@ import { formatPrice } from '@/lib/utils'
 import { getVipSettings } from '@/lib/vip/settings'
 import { resolveRange, salesReport } from '@/lib/admin/sales-report'
 import { localDay } from '@/lib/vip/engagement'
-import { ExportLink, StatCard, buttonCls, hrefWith, inputCls, tdCls, thCls } from '@/components/admin/list-kit'
+import { ExportLink, StatCard, buttonCls, hrefWith, inputCls, pct, tdCls, thCls } from '@/components/admin/list-kit'
+import { addMonths, cohortReport } from '@/lib/admin/cohort-report'
+import { refundRows, taxByState } from '@/lib/admin/finance-exports'
 
 export const dynamic = 'force-dynamic'
 
 const DAY = 86_400_000
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+const COHORT_SPANS = [6, 12, 24] as const
+
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; cohorts?: string }> }) {
   const sp = await searchParams
   const tz = (await getVipSettings())['vip.timeZone']
   const range = resolveRange(sp.from, sp.to, tz)
-  const rep = await salesReport(range)
+  const cohortMonths = COHORT_SPANS.find((n) => String(n) === sp.cohorts) ?? 12
+  const [rep, cohorts, taxRows, refunds] = await Promise.all([
+    salesReport(range),
+    cohortReport({ timeZone: tz, months: cohortMonths }),
+    taxByState(range),
+    refundRows(range),
+  ])
+  const taxTotal = taxRows.reduce((s, r) => s + r.tax, 0)
+  const refundTotal = refunds.reduce((s, r) => s + r.amount, 0)
+  const maxOffset = Math.max(0, ...cohorts.cohorts.map((c) => c.cells.length - 1))
   const t = rep.totals
   const maxDay = Math.max(1, ...rep.byDay.map((d) => d.gross))
   const csv = (view: string) => hrefWith('/api/admin/reports/sales', { from: range.from, to: range.to, format: 'csv', view })
@@ -179,6 +192,146 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </table>
         </section>
       </div>
+
+      {/* Accounting exports: same date range as above */}
+      <section className="glass rounded-2xl p-5 mt-6" aria-labelledby="acct-h">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 id="acct-h" className="font-semibold">Refunds &amp; tax</h2>
+            <p className="text-xs text-white/40 mt-0.5">{range.from} to {range.to}, store time zone.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ExportLink href={hrefWith('/api/admin/reports/refunds', { from: range.from, to: range.to })} label="Refunds CSV" />
+            <ExportLink href={hrefWith('/api/admin/reports/tax', { from: range.from, to: range.to })} label="Tax by state CSV" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-white/40">Refunds recorded</p>
+            <p className="text-2xl font-bold tabular-nums mt-1">{formatPrice(refundTotal)}</p>
+            <p className="text-xs text-white/35 mt-1">{refunds.length} refund{refunds.length === 1 ? '' : 's'}</p>
+            <p className="text-xs uppercase tracking-wider text-white/40 mt-4">Tax collected</p>
+            <p className="text-2xl font-bold tabular-nums mt-1">{formatPrice(taxTotal)}</p>
+            <p className="text-xs text-white/35 mt-1">On paid orders placed in the range.</p>
+          </div>
+          <div className="lg:col-span-2 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-white/40 uppercase tracking-wider">
+                  <th className="pb-2">Ship-to state</th>
+                  <th className="pb-2 text-right">Orders</th>
+                  <th className="pb-2 text-right">Taxable subtotal</th>
+                  <th className="pb-2 text-right">Tax</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {taxRows.slice(0, 12).map((r) => (
+                  <tr key={r.state}>
+                    <td className="py-2">{r.state}</td>
+                    <td className="py-2 text-right tabular-nums">{r.orders}</td>
+                    <td className="py-2 text-right tabular-nums">{formatPrice(r.taxable)}</td>
+                    <td className="py-2 text-right tabular-nums font-semibold">{formatPrice(r.tax)}</td>
+                  </tr>
+                ))}
+                {taxRows.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-white/35">No paid orders in this period.</td></tr>}
+              </tbody>
+            </table>
+            {taxRows.length > 12 ? <p className="text-xs text-white/30 mt-2">Top 12 shown; the CSV has every state.</p> : null}
+          </div>
+        </div>
+      </section>
+
+      {/* Repeat purchase / cohorts: by month of first order, not the date range */}
+      <section className="glass rounded-2xl p-5 mt-6" aria-labelledby="cohort-h">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 id="cohort-h" className="font-semibold">Repeat customers &amp; cohorts</h2>
+            <p className="text-xs text-white/40 mt-0.5">
+              Customers grouped by the month of their first paid order ({cohorts.window.from} to {cohorts.window.to}); each column is months since. Membership invoices are left out.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {COHORT_SPANS.map((n) => (
+              <Link
+                key={n}
+                href={hrefWith('/admin/reports', { from: sp.from, to: sp.to, cohorts: n === 12 ? null : n })}
+                className={`px-3 py-1.5 rounded-lg text-sm border ${n === cohortMonths ? 'border-brand-400 bg-brand-500/15 text-white' : 'border-white/10 text-white/60 hover:bg-white/5'}`}
+              >
+                {n} months
+              </Link>
+            ))}
+            <ExportLink href={hrefWith('/api/admin/reports/cohorts', { months: cohortMonths, format: 'csv' })} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <StatCard label="New customers" value={cohorts.customers.toLocaleString()} hint={`first order in the last ${cohortMonths} months`} />
+          <StatCard label="Came back" value={cohorts.repeatCustomers.toLocaleString()} hint="placed a second paid order" tone="good" />
+          <StatCard label="Repeat-purchase rate" value={pct(cohorts.repeatRate)} tone="brand" />
+          <StatCard
+            label="Time to 2nd order"
+            value={cohorts.secondOrder.medianDays === null ? '—' : `${cohorts.secondOrder.medianDays} days`}
+            hint={cohorts.secondOrder.averageDays === null ? 'no repeat orders yet' : `median · average ${cohorts.secondOrder.averageDays} days`}
+          />
+        </div>
+
+        {cohorts.customers === 0 ? (
+          <p className="text-sm text-white/35 py-6 text-center">No first orders in this window yet.</p>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs min-w-[640px]">
+                <caption className="sr-only">Share of each first-order cohort that bought again, by months since first order</caption>
+                <thead>
+                  <tr className="text-left text-white/40 uppercase tracking-wider">
+                    <th className="pb-2 pr-3">First order</th>
+                    <th className="pb-2 pr-3 text-right">Customers</th>
+                    <th className="pb-2 pr-3 text-right">Revenue</th>
+                    {Array.from({ length: maxOffset + 1 }, (_, k) => (
+                      <th key={k} className="pb-2 px-1 text-center font-medium">M{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...cohorts.cohorts].reverse().map((c) => (
+                    <tr key={c.month}>
+                      <td className="py-1 pr-3 font-mono text-white/70">{c.month}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{c.customers}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums text-white/60">{formatPrice(c.revenue)}</td>
+                      {Array.from({ length: maxOffset + 1 }, (_, k) => {
+                        const cell = c.cells[k]
+                        if (!cell) return <td key={k} className="py-1 px-1" />
+                        const share = c.customers ? cell.customers / c.customers : 0
+                        return (
+                          <td key={k} className="py-1 px-1">
+                            <div
+                              className="rounded-md text-center py-1.5 tabular-nums"
+                              style={{ background: c.customers ? `rgba(98,112,242,${0.08 + share * 0.72})` : 'rgba(255,255,255,0.03)' }}
+                              title={`${addMonths(c.month, k)}: ${cell.customers} of ${c.customers} customers bought · ${formatPrice(cell.revenue)}`}
+                            >
+                              {c.customers ? `${Math.round(share * 100)}%` : '—'}
+                            </div>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-5">
+              <p className="text-xs uppercase tracking-wider text-white/40 mb-2">When the second order came</p>
+              <div className="flex flex-wrap gap-2">
+                {cohorts.secondOrder.buckets.map((b) => (
+                  <span key={b.label} className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-sm">
+                    {b.label}: <span className="font-semibold tabular-nums">{b.customers}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
     </div>
   )
 }
