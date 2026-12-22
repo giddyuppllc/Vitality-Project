@@ -2666,6 +2666,66 @@ Reply to this email and our team will help.
   return { subject: 'Your Vitality Project wholesale account is on hold', html: wrap(body, { preheader: 'An update on your wholesale account.' }), text }
 }
 
+/** Wholesale: the account's custom pricing is set (prices themselves are only in the portal). */
+export function wholesalePricingReady(args: { contactName: string; businessName: string; note?: string | null }) {
+  const portalUrl = `${APP_URL}/wholesale/portal`
+  const body = `
+    ${h1('Your wholesale pricing is ready')}
+    ${p(`Hi ${escapeHtml(args.contactName)}, we've set up pricing for <strong style="color:#ffffff;">${escapeHtml(args.businessName)}</strong>. Sign in to the wholesale portal to see your prices and place an order.`)}
+    ${args.note ? box(`<div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px;">A note from our team</div><div style="font-size:14px;color:#e5e7eb;white-space:pre-wrap;">${escapeHtml(args.note)}</div>`) : ''}
+    ${button('Open the wholesale portal', portalUrl)}
+    ${supportLine()}
+  `
+  const text = `Your wholesale pricing is ready
+
+Hi ${args.contactName}, we've set up pricing for ${args.businessName}. Sign in to the wholesale portal to see your prices and place an order.
+${args.note ? `\nA note from our team:\n${args.note}\n` : ''}
+${portalUrl}
+
+— The Vitality Project
+`
+  return { subject: 'Your Vitality Project wholesale pricing is ready', html: wrap(body, { preheader: 'Sign in to see your wholesale prices.' }), text }
+}
+
+/** Wholesale: the team needs documents / details, with a one-time upload link. */
+export function wholesaleInfoRequested(args: {
+  contactName: string
+  businessName: string
+  items: string[]
+  message?: string | null
+  uploadUrl: string
+  expiresAt: Date
+}) {
+  const until = args.expiresAt.toUTCString().slice(0, 16)
+  const list = args.items.length
+    ? `<ul style="margin:0;padding-left:18px;color:#e5e7eb;font-size:14px;line-height:1.7;">${args.items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
+    : ''
+  const body = `
+    ${h1('We need a little more information')}
+    ${p(`Hi ${escapeHtml(args.contactName)}, thank you for your wholesale inquiry for <strong style="color:#ffffff;">${escapeHtml(args.businessName)}</strong>. To finish reviewing it, please send us the following.`)}
+    ${list ? box(list) : ''}
+    ${args.message ? box(`<div style="font-size:14px;color:#e5e7eb;white-space:pre-wrap;">${escapeHtml(args.message)}</div>`) : ''}
+    ${p('Use the secure link below to upload documents (PDF, JPG or PNG) and add a note. The link is just for you and works until ' + escapeHtml(until) + '.')}
+    ${button('Upload documents', args.uploadUrl)}
+    ${supportLine()}
+  `
+  const text = `We need a little more information
+
+Hi ${args.contactName}, thank you for your wholesale inquiry for ${args.businessName}. To finish reviewing it, please send us the following.
+${args.items.map((i) => `- ${i}`).join('\n')}
+${args.message ? `\n${args.message}\n` : ''}
+Upload documents (PDF, JPG or PNG) and add a note here — the link is just for you and works until ${until}:
+${args.uploadUrl}
+
+— The Vitality Project
+`
+  return {
+    subject: 'We need a little more information for your wholesale account',
+    html: wrap(body, { preheader: 'Upload your documents with the secure link.' }),
+    text,
+  }
+}
+
 /** Affiliates: application declined. */
 export function affiliateDeclined(args: { name: string }) {
   const body = `

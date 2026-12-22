@@ -24,8 +24,10 @@ export const dynamic = 'force-dynamic'
 /**
  * Places a wholesale order from /wholesale/portal.
  *
- * Approved, linked accounts only. Every line is re-priced from
- * ProductEconomics.wholesalePrice — any price in the request body is ignored.
+ * Approved, linked accounts only. Every line is re-priced on the server at
+ * THIS account's price — its custom quote where it has one, else the standard
+ * ProductEconomics.wholesalePrice; sizes quoted "not offered" are refused.
+ * Any price in the request body is ignored.
  * Below the minimum (site setting `wholesale.minOrderCents`) is refused.
  * No member discount, peptide credits, store credit, loyalty points,
  * discount codes or affiliate attribution apply to wholesale orders.
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   let priced: Awaited<ReturnType<typeof priceWholesaleLines>>
   try {
-    priced = await priceWholesaleLines(data.items)
+    priced = await priceWholesaleLines(data.items, account.id)
   } catch (err) {
     if (err instanceof WholesaleLineError) return NextResponse.json({ error: err.message }, { status: 400 })
     throw err

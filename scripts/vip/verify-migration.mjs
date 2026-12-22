@@ -29,7 +29,7 @@ import path from 'node:path'
 import { startThrowawayDb, pushSchema, run } from './throwaway-db.mjs'
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..')
-const sqlFiles = ['001_vip_clubhouse.sql', '002_vip_platform.sql', '004_pricing_wholesale.sql', '005_store_notifications.sql', '006_vip_notifications.sql', '007_vip_social.sql', '008_perf_indexes.sql', '009_tier_promos.sql', '010_vip_supplies.sql', '012_catalog_fixes.sql', '013_tier_labels.sql', '014_admin_visibility.sql', '014b_shop.sql', '014c_stock.sql', '014e_ops.sql', '014d_account.sql', '015_vip_social_owner_tools.sql', '016_vip_social_features.sql', '017_system_health.sql'].map((f) => path.join(root, 'prisma', 'migrations-manual', f))
+const sqlFiles = ['001_vip_clubhouse.sql', '002_vip_platform.sql', '004_pricing_wholesale.sql', '005_store_notifications.sql', '006_vip_notifications.sql', '007_vip_social.sql', '008_perf_indexes.sql', '009_tier_promos.sql', '010_vip_supplies.sql', '012_catalog_fixes.sql', '013_tier_labels.sql', '014_admin_visibility.sql', '014b_shop.sql', '014c_stock.sql', '014e_ops.sql', '014d_account.sql', '015_vip_social_owner_tools.sql', '016_vip_social_features.sql', '017_system_health.sql', '018_wholesale_quotes.sql'].map((f) => path.join(root, 'prisma', 'migrations-manual', f))
 const schemaPath = path.join(root, 'prisma', 'schema.prisma')
 const baseRef = process.env.VIP_MIGRATION_BASE_REF || 'origin/master'
 

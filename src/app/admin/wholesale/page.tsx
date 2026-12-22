@@ -10,10 +10,18 @@ import { Badge } from '@/components/ui/badge'
 import { formatCents, getWholesaleMinOrderCents } from '@/lib/wholesale'
 import { WholesaleMinimumForm } from '@/components/admin/wholesale-admin'
 
-const STATUSES: WholesaleStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']
+const STATUSES: WholesaleStatus[] = ['PENDING', 'INFO_REQUESTED', 'APPROVED', 'REJECTED', 'SUSPENDED']
+
+const STATUS_LABEL: Record<WholesaleStatus, string> = {
+  PENDING: 'Pending',
+  INFO_REQUESTED: 'Info requested',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  SUSPENDED: 'Suspended',
+}
 
 const statusVariant = (s: WholesaleStatus) =>
-  s === 'APPROVED' ? 'success' : s === 'PENDING' ? 'warning' : s === 'SUSPENDED' ? 'danger' : 'default'
+  s === 'APPROVED' ? 'success' : s === 'PENDING' || s === 'INFO_REQUESTED' ? 'warning' : s === 'SUSPENDED' ? 'danger' : 'default'
 
 type Props = { searchParams: Promise<{ status?: string; q?: string }> }
 
@@ -61,8 +69,27 @@ export default async function AdminWholesalePage({ searchParams }: Props) {
             <Store className="w-6 h-6 text-brand-400" /> Wholesale
           </h1>
           <p className="text-white/40 mt-1">
-            Inquiries and approved accounts. Wholesale prices are set per product size in the pricing grid.
+            Inquiries and approved accounts. Standard wholesale prices are set per product size in the pricing grid;
+            each account can be quoted its own prices on its page.
           </p>
+          {countOf('PENDING') > 0 && (
+            <p className="mt-3">
+              <Link
+                href={href('PENDING')}
+                className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-sm text-amber-300 hover:bg-amber-500/20"
+              >
+                <span className="inline-flex min-w-5 justify-center rounded-full bg-amber-500/30 px-1.5 text-xs font-semibold">
+                  {countOf('PENDING')}
+                </span>
+                awaiting review
+              </Link>
+              {countOf('INFO_REQUESTED') > 0 && (
+                <span className="ml-3 text-sm text-white/40">
+                  {countOf('INFO_REQUESTED')} waiting on the business for information
+                </span>
+              )}
+            </p>
+          )}
           <p className="text-sm mt-2">
             <Link
               href="/admin/orders?channel=WHOLESALE&payment=UNPAID"
@@ -92,7 +119,14 @@ export default async function AdminWholesalePage({ searchParams }: Props) {
             href={href(s)}
             className={`px-3 py-1.5 rounded-lg text-sm ${status === s ? 'bg-brand-500/15 text-brand-300' : 'text-white/50 hover:text-white hover:bg-white/5'}`}
           >
-            {s.charAt(0) + s.slice(1).toLowerCase()} <span className="text-white/40">{countOf(s)}</span>
+            {STATUS_LABEL[s]}{' '}
+            {s === 'PENDING' && countOf(s) > 0 ? (
+              <span className="ml-0.5 inline-flex min-w-5 justify-center rounded-full bg-amber-500/20 px-1.5 text-xs font-semibold text-amber-300">
+                {countOf(s)}
+              </span>
+            ) : (
+              <span className="text-white/40">{countOf(s)}</span>
+            )}
           </Link>
         ))}
         <form method="get" action="/admin/wholesale" className="ml-auto flex items-center gap-2">
@@ -138,7 +172,7 @@ export default async function AdminWholesalePage({ searchParams }: Props) {
                 </td>
                 <td className="px-5 py-4 text-sm text-white/60">{a.expectedVolume ?? '—'}</td>
                 <td className="px-5 py-4">
-                  <Badge variant={statusVariant(a.status)}>{a.status}</Badge>
+                  <Badge variant={statusVariant(a.status)}>{STATUS_LABEL[a.status]}</Badge>
                 </td>
                 <td className="px-5 py-4 text-sm text-white/40">{formatDate(a.createdAt)}</td>
               </tr>

@@ -23,6 +23,7 @@ export * from '@/lib/wholesale-shared'
 import {
   BUSINESS_TYPES,
   DEFAULT_WHOLESALE_MIN_CENTS,
+  INFO_REQUEST_ITEM_KEYS,
   US_STATES,
   VOLUME_BANDS,
   WHOLESALE_PAYMENT_METHODS,
@@ -66,6 +67,38 @@ export async function getWholesaleAccess(
   return { kind: 'none', email }
 }
 
+// ─── Account quotes ───────────────────────────────────────────────────────
+
+/** One account's quoted override for one product size. */
+export interface QuoteOverride {
+  price: number | null
+  offered: boolean
+}
+
+const sizeKey = (productId: string, variantKey: string) => `${productId}:${variantKey}`
+
+/**
+ * The price an account pays for one size: its quote when it has one, else the
+ * standard wholesale price. null = not offered to this account.
+ */
+export function effectiveWholesalePrice(standard: number | null | undefined, quote: QuoteOverride | undefined): number | null {
+  if (quote) {
+    if (!quote.offered) return null
+    if (quote.price != null && Number.isInteger(quote.price) && quote.price > 0) return quote.price
+  }
+  return standard != null && Number.isInteger(standard) && standard > 0 ? standard : null
+}
+
+/** This account's quote rows, keyed "<productId>:<variantKey>". */
+export async function getAccountQuote(accountId: string | null | undefined): Promise<Map<string, QuoteOverride>> {
+  if (!accountId) return new Map()
+  const rows = await prisma.wholesaleQuotePrice.findMany({
+    where: { accountId },
+    select: { productId: true, variantKey: true, price: true, offered: true },
+  })
+  return new Map(rows.map((r) => [sizeKey(r.productId, r.variantKey), { price: r.price, offered: r.offered }]))
+}
+
 // ─── Catalogue ────────────────────────────────────────────────────────────
 
 export interface WholesaleCatalogueLine {
@@ -77,46 +110,67 @@ export interface WholesaleCatalogueLine {
   unitPrice: number // cents
 }
 
+const catalogueProductSelect = {
+  name: true,
+  status: true,
+  images: { select: { url: true }, orderBy: { position: 'asc' as const }, take: 1 },
+  variants: { select: { id: true, name: true } },
+}
+
 /**
- * Every ACTIVE product / size with a wholesale price. Sizes are matched on
- * ProductEconomics.variantKey (the variant id, or "" for a product sold
- * without sizes); a row for a size that no longer belongs to the product, or
- * a "" row on a product that has sizes, is not orderable and is skipped.
+ * Every ACTIVE product / size this account may order, at ITS price: the
+ * account's quoted price where it has one, else the standard wholesale price;
+ * sizes quoted as "not offered" are left out. Without an account id, the
+ * standard list. Sizes are matched on variantKey (the variant id, or "" for a
+ * product sold without sizes); a key for a size that no longer belongs to the
+ * product, or a "" key on a product that has sizes, is not orderable.
  */
-export async function getWholesaleCatalogue(): Promise<WholesaleCatalogueLine[]> {
-  const rows = await prisma.productEconomics.findMany({
-    where: { wholesalePrice: { gt: 0 }, product: { status: 'ACTIVE' } },
-    select: {
-      productId: true,
-      variantKey: true,
-      wholesalePrice: true,
-      product: {
-        select: {
-          name: true,
-          images: { select: { url: true }, orderBy: { position: 'asc' }, take: 1 },
-          variants: { select: { id: true, name: true } },
-        },
-      },
-    },
-  })
+export async function getWholesaleCatalogue(accountId?: string | null): Promise<WholesaleCatalogueLine[]> {
+  const [standard, quoted] = await Promise.all([
+    prisma.productEconomics.findMany({
+      where: { wholesalePrice: { gt: 0 }, product: { status: 'ACTIVE' } },
+      select: { productId: true, variantKey: true, wholesalePrice: true, product: { select: catalogueProductSelect } },
+    }),
+    accountId
+      ? prisma.wholesaleQuotePrice.findMany({
+          where: { accountId, product: { status: 'ACTIVE' } },
+          select: { productId: true, variantKey: true, price: true, offered: true, product: { select: catalogueProductSelect } },
+        })
+      : Promise.resolve([]),
+  ])
+
+  type Candidate = { productId: string; variantKey: string; standard: number | null; quote?: QuoteOverride; product: (typeof standard)[number]['product'] }
+  const candidates = new Map<string, Candidate>()
+  for (const r of standard) {
+    candidates.set(sizeKey(r.productId, r.variantKey), { productId: r.productId, variantKey: r.variantKey, standard: r.wholesalePrice, product: r.product })
+  }
+  for (const q of quoted) {
+    const k = sizeKey(q.productId, q.variantKey)
+    const c = candidates.get(k)
+    if (c) c.quote = { price: q.price, offered: q.offered }
+    else candidates.set(k, { productId: q.productId, variantKey: q.variantKey, standard: null, quote: { price: q.price, offered: q.offered }, product: q.product })
+  }
+
   const lines: WholesaleCatalogueLine[] = []
-  for (const r of rows) {
-    const p = r.product
+  for (const c of candidates.values()) {
+    const unitPrice = effectiveWholesalePrice(c.standard, c.quote)
+    if (unitPrice == null) continue
+    const p = c.product
     let size: string | null = null
-    if (r.variantKey) {
-      const v = p.variants.find((x) => x.id === r.variantKey)
+    if (c.variantKey) {
+      const v = p.variants.find((x) => x.id === c.variantKey)
       if (!v) continue
       size = v.name
     } else if (p.variants.length > 0) {
       continue
     }
     lines.push({
-      productId: r.productId,
-      variantId: r.variantKey || null,
+      productId: c.productId,
+      variantId: c.variantKey || null,
       name: p.name,
       size,
       image: productImage(p),
-      unitPrice: r.wholesalePrice as number,
+      unitPrice,
     })
   }
   return lines.sort((a, b) => a.name.localeCompare(b.name) || (a.size ?? '').localeCompare(b.size ?? '', undefined, { numeric: true }))
@@ -143,11 +197,14 @@ export interface PricedWholesaleLine {
 
 /**
  * Prices an order from the database only — whatever price the client sent is
- * never read. Duplicate lines are merged. Any line that is not an ACTIVE
- * product / size with a wholesale price is refused (WholesaleLineError).
+ * never read. With an account id, that account's quoted prices apply (and
+ * sizes quoted "not offered" are refused); otherwise the standard wholesale
+ * prices. Duplicate lines are merged. Any line that is not an ACTIVE product /
+ * size with a price for this account is refused (WholesaleLineError).
  */
 export async function priceWholesaleLines(
   input: Array<{ productId: string; variantId?: string | null; quantity: number }>,
+  accountId?: string | null,
 ): Promise<{ lines: PricedWholesaleLine[]; subtotal: number }> {
   const merged = new Map<string, { productId: string; variantId: string | null; quantity: number }>()
   for (const l of input) {
@@ -160,17 +217,20 @@ export async function priceWholesaleLines(
   const wanted = [...merged.values()]
   if (wanted.length === 0) throw new WholesaleLineError('Add at least one item to your order.')
 
-  const products = await prisma.product.findMany({
-    where: { id: { in: [...new Set(wanted.map((w) => w.productId))] } },
-    select: {
-      id: true,
-      name: true,
-      sku: true,
-      status: true,
-      variants: { select: { id: true, name: true, sku: true } },
-      economics: { select: { variantKey: true, wholesalePrice: true } },
-    },
-  })
+  const [products, quote] = await Promise.all([
+    prisma.product.findMany({
+      where: { id: { in: [...new Set(wanted.map((w) => w.productId))] } },
+      select: {
+        id: true,
+        name: true,
+        sku: true,
+        status: true,
+        variants: { select: { id: true, name: true, sku: true } },
+        economics: { select: { variantKey: true, wholesalePrice: true } },
+      },
+    }),
+    getAccountQuote(accountId),
+  ])
 
   const lines: PricedWholesaleLine[] = []
   for (const w of wanted) {
@@ -179,9 +239,10 @@ export async function priceWholesaleLines(
     const variant = w.variantId ? p.variants.find((v) => v.id === w.variantId) : null
     if (w.variantId && !variant) throw new WholesaleLineError(`The selected size of ${p.name} is no longer available.`)
     if (!w.variantId && p.variants.length > 0) throw new WholesaleLineError(`Please choose a size for ${p.name}.`)
-    const econ = p.economics.find((e) => e.variantKey === (w.variantId ?? ''))
-    const price = econ?.wholesalePrice ?? null
-    if (price == null || !Number.isFinite(price) || price <= 0) {
+    const variantKey = w.variantId ?? ''
+    const econ = p.economics.find((e) => e.variantKey === variantKey)
+    const price = effectiveWholesalePrice(econ?.wholesalePrice ?? null, quote.get(sizeKey(p.id, variantKey)))
+    if (price == null) {
       throw new WholesaleLineError(`${p.name}${variant ? ` — ${variant.name}` : ''} is not available wholesale.`)
     }
     if (!Number.isInteger(w.quantity) || w.quantity < 1 || w.quantity > 100_000) {
@@ -199,6 +260,92 @@ export async function priceWholesaleLines(
   }
   return { lines, subtotal: lines.reduce((s, l) => s + l.total, 0) }
 }
+
+// ─── Admin quote editor ───────────────────────────────────────────────────
+
+export interface QuoteEditorRow {
+  productId: string
+  variantKey: string
+  name: string
+  size: string | null
+  retail: number // cents, the store price (reference)
+  standard: number | null // standard wholesale price, cents
+  mode: 'standard' | 'custom' | 'off'
+  price: number | null // custom price, cents
+}
+
+/**
+ * Every ACTIVE product size, with its standard wholesale price and this
+ * account's override, for the admin quote editor. Retail and the standard
+ * wholesale price only — never cost or market figures.
+ */
+export async function getQuoteEditorRows(accountId: string): Promise<QuoteEditorRow[]> {
+  const [products, quote] = await Promise.all([
+    prisma.product.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        variants: { select: { id: true, name: true, price: true } },
+        economics: { select: { variantKey: true, wholesalePrice: true } },
+      },
+    }),
+    getAccountQuote(accountId),
+  ])
+  const rows: QuoteEditorRow[] = []
+  for (const p of products) {
+    const sizes = p.variants.length
+      ? [...p.variants]
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+          .map((v) => ({ key: v.id, size: v.name as string | null, retail: v.price }))
+      : [{ key: '', size: null, retail: p.price }]
+    for (const s of sizes) {
+      const standard = p.economics.find((e) => e.variantKey === s.key)?.wholesalePrice ?? null
+      const q = quote.get(sizeKey(p.id, s.key))
+      rows.push({
+        productId: p.id,
+        variantKey: s.key,
+        name: p.name,
+        size: s.size,
+        retail: s.retail,
+        standard: standard != null && standard > 0 ? standard : null,
+        mode: !q ? 'standard' : !q.offered ? 'off' : 'custom',
+        price: q?.offered ? q.price : null,
+      })
+    }
+  }
+  return rows
+}
+
+export const quotePricingSchema = z.object({
+  /** The quote version the admin edited (pricingUpdatedAt ISO, or null if never saved). */
+  version: z.string().datetime().nullable(),
+  note: z
+    .string()
+    .trim()
+    .max(2000)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null)),
+  /** Only the sizes that differ from standard. */
+  lines: z
+    .array(
+      z.discriminatedUnion('mode', [
+        z.object({
+          mode: z.literal('custom'),
+          productId: z.string().min(1),
+          variantKey: z.string().default(''),
+          price: z.number().int('Prices are whole cents').min(1, 'A quoted price must be above $0').max(10_000_000),
+        }),
+        z.object({ mode: z.literal('off'), productId: z.string().min(1), variantKey: z.string().default('') }),
+      ]),
+    )
+    .max(10_000),
+  /** Email the business that its pricing is ready (approved accounts only). */
+  notify: z.boolean().default(true),
+})
 
 // ─── Validation ───────────────────────────────────────────────────────────
 
@@ -246,3 +393,17 @@ export const wholesaleOrderSchema = z.object({
     zip: z.string().trim().min(3, 'ZIP is required').max(20),
   }),
 })
+
+export const infoRequestSchema = z
+  .object({
+    items: z.array(z.enum(INFO_REQUEST_ITEM_KEYS)).max(INFO_REQUEST_ITEM_KEYS.length).default([]),
+    message: z
+      .string()
+      .trim()
+      .max(4000)
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+  })
+  .refine((v) => v.items.length > 0 || !!v.message, { message: 'Pick at least one item or write a message.' })
+  .refine((v) => !v.items.includes('other') || !!v.message, { message: 'Say what "Other" is in the message.' })

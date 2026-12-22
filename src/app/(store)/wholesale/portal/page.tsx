@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getServerSession } from 'next-auth'
-import { Clock, Lock, ShieldAlert, XCircle } from 'lucide-react'
+import { Clock, FileQuestion, Lock, ShieldAlert, XCircle } from 'lucide-react'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import {
@@ -75,6 +75,14 @@ export default async function WholesalePortalPage() {
             soon as it has been reviewed.
           </p>
         </StatusCard>
+      ) : s === 'INFO_REQUESTED' ? (
+        <StatusCard icon={FileQuestion} title="We need a little more information">
+          <p>
+            We emailed {access.account.email} a secure link to send us a few documents about{' '}
+            {access.account.businessName}. Once we have them, we&apos;ll finish reviewing your inquiry.
+          </p>
+          <p className="text-sm">Can&apos;t find the email? Check your spam folder, or reply to any of our emails.</p>
+        </StatusCard>
       ) : s === 'REJECTED' ? (
         <StatusCard icon={XCircle} title="We can't offer a wholesale account right now">
           <p>Your inquiry wasn&apos;t approved. If your circumstances have changed, you can send an updated inquiry.</p>
@@ -93,7 +101,7 @@ export default async function WholesalePortalPage() {
       )
   } else {
     const [catalogue, minimum, addresses] = await Promise.all([
-      getWholesaleCatalogue(),
+      getWholesaleCatalogue(access.account.id),
       getWholesaleMinOrderCents(),
       prisma.address.findMany({
         where: { userId: session!.user.id },
@@ -108,11 +116,18 @@ export default async function WholesalePortalPage() {
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-brand-300/80 mb-2">Wholesale portal</p>
             <h1 className="text-3xl font-bold">{access.account.businessName}</h1>
+            <p className="text-sm text-white/50 mt-1">Prices shown are your account&apos;s wholesale prices.</p>
           </div>
           <Link href="/wholesale/portal/orders" className={buttonClasses({ variant: 'outline', size: 'sm' })}>
             Your wholesale orders
           </Link>
         </div>
+        {access.account.quoteNote && (
+          <div className="glass rounded-2xl p-5 mb-8">
+            <p className="text-xs uppercase tracking-wider text-white/40 mb-2">A note about your pricing</p>
+            <p className="text-sm text-white/70 whitespace-pre-wrap">{access.account.quoteNote}</p>
+          </div>
+        )}
         <WholesaleOrderForm
           catalogue={catalogue}
           minimumCents={minimum}
