@@ -18,8 +18,8 @@ type Action = (typeof ACTIONS)[number]
 
 /** Which statuses each action may start from, and where it lands. */
 const TRANSITIONS: Record<Action, { from: WholesaleStatus[]; to: WholesaleStatus }> = {
-  approve: { from: ['PENDING', 'REJECTED'], to: 'APPROVED' },
-  reject: { from: ['PENDING'], to: 'REJECTED' },
+  approve: { from: ['PENDING', 'INFO_REQUESTED', 'REJECTED'], to: 'APPROVED' },
+  reject: { from: ['PENDING', 'INFO_REQUESTED'], to: 'REJECTED' },
   suspend: { from: ['APPROVED'], to: 'SUSPENDED' },
   reinstate: { from: ['SUSPENDED'], to: 'APPROVED' },
 }

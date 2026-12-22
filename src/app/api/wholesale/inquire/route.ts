@@ -19,6 +19,7 @@ const accepted = () =>
  * Public "Inquire about wholesale" form (/wholesale).
  *  - new email            → WholesaleAccount PENDING
  *  - PENDING / REJECTED   → details refreshed, status PENDING (re-review)
+ *  - INFO_REQUESTED       → details refreshed, still waiting on their documents
  *  - APPROVED / SUSPENDED → nothing is changed
  */
 export async function POST(req: NextRequest) {
@@ -63,8 +64,8 @@ export async function POST(req: NextRequest) {
       // Conditional on the status we read, so an approval landing in between
       // is never overwritten.
       const { count } = await prisma.wholesaleAccount.updateMany({
-        where: { id: existing.id, status: { in: ['PENDING', 'REJECTED'] } },
-        data: { ...fields, status: 'PENDING' },
+        where: { id: existing.id, status: existing.status },
+        data: { ...fields, status: existing.status === 'INFO_REQUESTED' ? 'INFO_REQUESTED' : 'PENDING' },
       })
       if (count !== 1) return accepted()
       accountId = existing.id

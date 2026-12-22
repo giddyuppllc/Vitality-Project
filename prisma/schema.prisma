@@ -398,6 +398,7 @@ model Product {
   facilities     ProductFacility[]
   wishlistedBy   WishlistItem[]
   economics      ProductEconomics[]
+  wholesaleQuotes WholesaleQuotePrice[]
   /// Low-stock alert level for this product's sizes. Null = the store-wide
   /// level (Settings -> Storefront, SiteConfig.lowStockThreshold).
   lowStockThreshold Int?
@@ -3400,6 +3401,9 @@ model ProductEconomics {
 
 enum WholesaleStatus {
   PENDING
+  /// Admin asked for documents / more detail; the business answers through a
+  /// one-time link, which puts the account back to PENDING.
+  INFO_REQUESTED
   APPROVED
   REJECTED
   SUSPENDED
@@ -3408,28 +3412,97 @@ enum WholesaleStatus {
 /// A business that asked to buy wholesale. Created by the public inquiry
 /// form; an admin approves it. Approval links (or creates) the login.
 model WholesaleAccount {
-  id             String          @id @default(cuid())
-  email          String          @unique
-  userId         String?         @unique
-  businessName   String
-  contactName    String
-  phone          String?
-  website        String?
-  businessType   String?
-  taxId          String?
-  shippingState  String?
-  expectedVolume String?
-  message        String?         @db.Text
-  status         WholesaleStatus @default(PENDING)
-  adminNotes     String?         @db.Text
-  reviewedAt     DateTime?
-  reviewedById   String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id               String                 @id @default(cuid())
+  email            String                 @unique
+  userId           String?                @unique
+  businessName     String
+  contactName      String
+  phone            String?
+  website          String?
+  businessType     String?
+  taxId            String?
+  shippingState    String?
+  expectedVolume   String?
+  message          String?                @db.Text
+  status           WholesaleStatus        @default(PENDING)
+  adminNotes       String?                @db.Text
+  reviewedAt       DateTime?
+  reviewedById     String?
+  /// Shown to the business with its quoted prices (portal + pricing email).
+  quoteNote        String?                @db.Text
+  /// Stamped on every save of this account's quote — also the version an
+  /// admin edit is conditional on, so two admins can't overwrite each other.
+  pricingUpdatedAt DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  user             User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  quotePrices      WholesaleQuotePrice[]
+  infoRequests     WholesaleInfoRequest[]
+  documents        WholesaleDocument[]
 
   @@index([status])
   @@map("wholesale_accounts")
+}
+
+/// A custom quoted price for ONE wholesale account and ONE product size.
+/// No row = the standard ProductEconomics.wholesalePrice applies.
+/// offered=false = this size is not offered to this account at all.
+model WholesaleQuotePrice {
+  id         String           @id @default(cuid())
+  accountId  String
+  productId  String
+  /// Variant id, or "" for a product sold without sizes (as ProductEconomics).
+  variantKey String           @default("")
+  /// Price per unit in cents; null with offered=true is never stored.
+  price      Int?
+  offered    Boolean          @default(true)
+  updatedAt  DateTime         @updatedAt
+  account    WholesaleAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, productId, variantKey])
+  @@index([productId])
+  @@map("wholesale_quote_prices")
+}
+
+/// Admin asked a wholesale applicant for more information. The business
+/// answers through /wholesale/documents/<token>; only the SHA-256 of the
+/// token is stored. Status: OPEN → RESPONDED, or SUPERSEDED by a newer ask.
+model WholesaleInfoRequest {
+  id          String              @id @default(cuid())
+  accountId   String
+  items       String[]
+  message     String?             @db.Text
+  tokenHash   String              @unique
+  expiresAt   DateTime
+  status      String              @default("OPEN")
+  reply       String?             @db.Text
+  respondedAt DateTime?
+  createdById String?
+  createdAt   DateTime            @default(now())
+  account     WholesaleAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  documents   WholesaleDocument[]
+
+  @@index([accountId])
+  @@map("wholesale_info_requests")
+}
+
+/// A document a wholesale applicant uploaded. Stored privately on disk
+/// (private-uploads/wholesale-docs) and served only to admins.
+model WholesaleDocument {
+  id         String                @id @default(cuid())
+  accountId  String
+  requestId  String?
+  storageKey String                @unique
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime              @default(now())
+  account    WholesaleAccount      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  request    WholesaleInfoRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@map("wholesale_documents")
 }
 
 // ─── Store notification log (lib/notify) ────────────────────────────────────

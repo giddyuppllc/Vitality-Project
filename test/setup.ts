@@ -9,6 +9,11 @@ const coaDir = mkdtempSync(path.join(tmpdir(), 'vp-test-coa-'))
 process.env.COA_FILES_DIR = coaDir
 afterAll(() => rmSync(coaDir, { recursive: true, force: true }))
 
+// Wholesale applicant documents: a temp dir, never private-uploads/.
+const wholesaleDocsDir = mkdtempSync(path.join(tmpdir(), 'vp-test-wsdocs-'))
+process.env.WHOLESALE_DOCS_DIR = wholesaleDocsDir
+afterAll(() => rmSync(wholesaleDocsDir, { recursive: true, force: true }))
+
 // Fixed, obviously-fake secrets for the test process only.
 process.env.NEXTAUTH_SECRET = 'test-nextauth-secret-not-real'
 process.env.VIP_SSO_SECRET = 'test-vip-sso-secret-not-real'
