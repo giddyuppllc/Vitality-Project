@@ -88,7 +88,6 @@ export function CardTokenForm({
         autoComplete="cc-number"
         value={number}
         onChange={(e) => setNumber(e.target.value.replace(/[^\d ]/g, '').slice(0, 23))}
-        placeholder="1234 5678 9012 3456"
       />
       <div className="grid grid-cols-3 gap-3">
         <Input
