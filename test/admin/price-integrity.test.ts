@@ -195,7 +195,7 @@ describe('nothing else writes Product.price', () => {
   const ALLOWED: Record<string, string> = {
     'src/lib/product-price.ts': 'the one helper',
     'src/app/api/admin/products/route.ts': 'create: Product.price = the first size, then syncProductPrice',
-    'src/app/api/membership/subscribe/route.ts': 'hidden billing product (never sold in the store), create only',
+    'src/lib/membership-invoice.ts': 'hidden billing product (never sold in the store), create only — moved from membership/subscribe',
     'src/lib/vip/training-invoice.ts': 'hidden billing product (never sold in the store), create only',
   }
   const files = (dir: string): string[] =>

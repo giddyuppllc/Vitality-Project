@@ -7,6 +7,7 @@ import { restoreOrderCredit } from '@/lib/order-credit'
 import { notifyAdmin, notifyEmail } from '@/lib/notify'
 import { orderRefunded } from '@/lib/email-templates'
 import { z } from 'zod'
+import { isQboChargePayment, refundCardCharge } from '@/lib/membership-card'
 
 const refundSchema = z.object({
   amount: z.number().int().min(1), // cents
@@ -137,12 +138,22 @@ export async function POST(
       })
       refundRef = `store_credit:${order.id}`
     } else {
-      // original payment method — stubbed until Chase integration lands
-      const result = await processRefund({
-        paymentId: order.paymentId ?? '',
-        amount,
-        reason,
-      })
+      // Original payment method. A membership paid by card through QuickBooks
+      // Payments (paymentId qbo_<chargeId>) is refunded there, keyed on this
+      // Refund row so a retried request never refunds twice. Anything else is
+      // stubbed until a card processor for store orders lands.
+      const result = isQboChargePayment(order.paymentId)
+        ? await refundCardCharge({
+            orderId: order.id,
+            paymentId: order.paymentId!,
+            amountCents: amount,
+            refundKey: refundRow.id,
+          })
+        : await processRefund({
+            paymentId: order.paymentId ?? '',
+            amount,
+            reason,
+          })
       if (!result.success) {
         // Mark Refund row FAILED so the /admin/orders/[id] timeline shows
         // the attempt + reason. P&L excludes FAILED rows.

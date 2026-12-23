@@ -6,6 +6,7 @@ import { tierLabelOf } from '@/lib/membership-tiers'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import type { Prisma, MembershipTier } from '@prisma/client'
+import { CARD_PROVIDER, cardLabel } from '@/lib/membership-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -108,7 +109,7 @@ export default async function AdminMembersPage({ searchParams }: Props) {
     <div>
       <div className="mb-8">
         <h1 className="text-2xl font-bold">Members</h1>
-        <p className="text-white/40 mt-1">Membership subscriptions, billed monthly via Zelle</p>
+        <p className="text-white/40 mt-1">Membership subscriptions, billed monthly by Zelle or card (<Link href="/admin/billing" className="hover:text-brand-400 underline">Billing</Link>)</p>
       </div>
 
       {/* At-a-glance stats */}
@@ -154,6 +155,7 @@ export default async function AdminMembersPage({ searchParams }: Props) {
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Tier</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Status</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Monthly</th>
+              <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Payment</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Signed up</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider">Activated</th>
               <th className="px-5 py-4 text-xs font-medium text-white/40 uppercase tracking-wider"></th>
@@ -184,6 +186,16 @@ export default async function AdminMembersPage({ searchParams }: Props) {
                     <Badge variant={sb.variant}>{sb.label}</Badge>
                   </td>
                   <td className="px-5 py-4 text-sm text-white/70">{money(m.monthlyPriceCents)}</td>
+                  <td className="px-5 py-4 text-sm text-white/60">
+                    {m.paymentProvider === CARD_PROVIDER && m.cardId ? (
+                      <>
+                        {cardLabel(m)}
+                        {m.cardFailures > 0 && <div className="text-xs text-amber-400">{m.cardFailures} declined</div>}
+                      </>
+                    ) : (
+                      'Zelle'
+                    )}
+                  </td>
                   <td className="px-5 py-4 text-sm text-white/40">{formatDate(m.startedAt)}</td>
                   <td className="px-5 py-4 text-sm text-white/40">
                     {m.paymentConfirmedAt ? formatDate(m.paymentConfirmedAt) : '—'}
@@ -206,7 +218,7 @@ export default async function AdminMembersPage({ searchParams }: Props) {
             })}
             {members.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-12 text-center text-white/30 text-sm">
+                <td colSpan={8} className="px-5 py-12 text-center text-white/30 text-sm">
                   No members in this view yet.
                 </td>
               </tr>

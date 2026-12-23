@@ -7,6 +7,8 @@ import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
 import { tierPlanName } from '@/lib/membership-tiers'
 import { generateOrderNumber } from '@/lib/utils'
 import { trackCronRun } from '@/lib/cron-tracker'
+import { billingLive } from '@/lib/quickbooks/connection'
+import { CARD_PROVIDER } from '@/lib/membership-card'
 
 // Cron — generates the next monthly invoice for any ACTIVE membership whose
 // renewsAt window is within 3 days. Creates a Zelle invoice Order tagged
@@ -92,8 +94,17 @@ async function doRun() {
   }> = []
 
   const zelle = await getZelleIdentity()
+  // Card members are charged on their renewal date by
+  // cron/membership-card-renewals instead of being sent a Zelle invoice — while
+  // QuickBooks is connected. If it is ever disconnected they fall back to Zelle.
+  const cardsLive = await billingLive()
 
   for (const m of memberships) {
+    if (cardsLive && m.paymentProvider === CARD_PROVIDER && m.cardId) {
+      skipped += 1
+      results.push({ membershipId: m.id, email: m.user.email ?? '(no email)', status: 'skipped', error: 'card on file — charged on the renewal date' })
+      continue
+    }
     if (!m.user.email) {
       skipped += 1
       results.push({
