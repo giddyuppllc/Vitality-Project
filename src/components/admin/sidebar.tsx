@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { Gift, UserPlus } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
-import { Boxes } from 'lucide-react'
+import { Boxes, CreditCard } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
 import { visibleAdminLinks } from '@/lib/admin/permissions'
@@ -76,6 +76,7 @@ const MORE: NavItem[] = [
   { href: '/admin/system', label: 'System Health', icon: Server },
   { href: '/admin/cron-status', label: 'Cron Status', icon: Activity },
   { href: '/admin/staff', label: 'Staff & roles', icon: ShieldCheck },
+  { href: '/admin/billing', label: 'Billing (QuickBooks)', icon: CreditCard },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 

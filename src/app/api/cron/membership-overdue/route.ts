@@ -7,6 +7,7 @@ import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
 import { tierPlanName } from '@/lib/membership-tiers'
 import { trackCronRun } from '@/lib/cron-tracker'
 import { assessMembership, GRACE_DAYS } from '@/lib/membershipLapse'
+import { CARD_PROVIDER, cardLabel } from '@/lib/membership-card'
 
 /**
  * Cron — chase, then pause, a membership whose renewal went unpaid.
@@ -142,6 +143,8 @@ async function doRun(dryRun: boolean) {
           daysOverdue: decision.daysOverdue,
           daysLeftInGrace: decision.daysLeftInGrace,
           zelle,
+          // A card member whose renewal charge failed: say so, and point at "update card".
+          cardLabel: m.paymentProvider === CARD_PROVIDER && m.cardId && m.cardFailures > 0 ? cardLabel(m) : null,
         })
         await notifyEmail({
           key: 'membership.overdue',

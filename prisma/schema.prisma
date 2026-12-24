@@ -1786,11 +1786,83 @@ model Membership {
   // pre-activation signup chase, this one paces the renewal chase, and a
   // membership can legitimately have been through both.
   lastOverdueNoticeAt           DateTime?
+  // Card on file through QuickBooks Payments (paymentProvider = 'quickbooks').
+  // Only Intuit's ids and the card's public face are kept — never the number.
+  qboCustomerId                 String?
+  cardId                        String?
+  cardBrand                     String?
+  cardLast4                     String?
+  cardExpMonth                  Int?
+  cardExpYear                   Int?
+  // Failed card attempts on the current invoice; reset on a captured charge.
+  cardFailures                  Int            @default(0)
+  lastCardError                 String?
+  // When the renewal cron may try the card again after a decline.
+  nextCardAttemptAt             DateTime?
+  // Short lease so only one card operation (signup, card update, renewal,
+  // admin retry) runs for a membership at a time.
+  cardLockUntil                 DateTime?
+  cardCharges                   MembershipCharge[]
   user                          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt                     DateTime       @default(now())
   updatedAt                     DateTime       @updatedAt
 
   @@map("memberships")
+}
+
+// One QuickBooks Payments attempt on a membership invoice Order. (orderId,
+// attempt) and requestId are unique: a retried request or two cron runs at
+// once can never charge the same attempt twice, and Intuit's Request-Id makes
+// a replay of an attempt whose answer was lost return the original charge.
+model MembershipCharge {
+  id                 String     @id @default(cuid())
+  membershipId       String
+  membership         Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  orderId            String
+  attempt            Int
+  requestId          String     @unique
+  // signup | renewal | card_update | admin_retry
+  trigger            String
+  amountCents        Int
+  cardId             String
+  // pending (in flight) | captured | declined | unknown (no answer: replay the same Request-Id) | refunded
+  status             String     @default("pending")
+  chargeId           String?
+  message            String?    @db.Text
+  refundedCents      Int        @default(0)
+  // The QuickBooks SalesReceipt this charge was booked as (null until written).
+  salesReceiptId     String?
+  bookError          String?    @db.Text
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@unique([orderId, attempt])
+  @@index([membershipId])
+  @@index([status])
+  @@map("membership_charges")
+}
+
+// The store's own QuickBooks Online connection (one row per provider). Tokens
+// are sealed AES-256-GCM under QBO_ENC_KEY; never stored in the clear.
+model IntegrationToken {
+  id               String    @id @default(cuid())
+  provider         String    @unique
+  realmId          String
+  sealed           String    @db.Text
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime?
+  companyName      String?
+  connectedBy      String?
+  connectedAt      DateTime  @default(now())
+  refreshedAt      DateTime?
+  lastError        String?   @db.Text
+  // The QuickBooks service item membership sales are booked to (found or made once).
+  itemId           String?
+  version          Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("integration_tokens")
 }
 
 enum MembershipTier {

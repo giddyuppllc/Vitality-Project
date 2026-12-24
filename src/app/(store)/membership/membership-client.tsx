@@ -8,6 +8,7 @@ import { Sparkles, Check, Zap, Shield, Package, Star, ArrowRight } from 'lucide-
 import Link from 'next/link'
 import { membershipClaims, PAID_TIERS, tierShortName, type PaidTier, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { formatPrice } from '@/lib/utils'
+import { CardTokenForm } from '@/components/card-token-form'
 
 /**
  * Every figure on this page comes from the LIVE tier values (defaults in
@@ -114,15 +115,15 @@ export function buildTerms(tiers: TierBenefitsMap) {
 
 type Plans = ReturnType<typeof buildPlans>
 
-export function MembershipClient({ tiers }: { tiers: TierBenefitsMap }) {
+export function MembershipClient({ tiers, cardTokenUrl = null }: { tiers: TierBenefitsMap; cardTokenUrl?: string | null }) {
   return (
     <Suspense fallback={<div className="max-w-6xl mx-auto px-4 py-16 text-white/40">Loading…</div>}>
-      <MembershipPageInner tiers={tiers} />
+      <MembershipPageInner tiers={tiers} cardTokenUrl={cardTokenUrl} />
     </Suspense>
   )
 }
 
-function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
+function MembershipPageInner({ tiers, cardTokenUrl }: { tiers: TierBenefitsMap; cardTokenUrl: string | null }) {
   const plans: Plans = buildPlans(tiers)
   const terms = buildTerms(tiers)
   const claims = membershipClaims(tiers)
@@ -147,7 +148,11 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
   const [selectedPlan, setSelectedPlan] = useState(
     initialTier in PLAN_TO_TIER ? initialTier : defaultPlan,
   )
-  const [submitted, setSubmitted] = useState<{ orderNumber: string; total: number } | null>(null)
+  // Card (QuickBooks Payments) is a choice only when the server offered it.
+  const cardOn = !!cardTokenUrl
+  const [method, setMethod] = useState<'card' | 'zelle'>(cardOn && params.get('method') !== 'zelle' ? 'card' : 'zelle')
+  const byCard = cardOn && method === 'card'
+  const [submitted, setSubmitted] = useState<{ orderNumber: string; total: number; paid?: boolean } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -157,7 +162,8 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
 
     // Not signed in — bounce to register, return here after with the tier preserved.
     if (!session?.user) {
-      const next = encodeURIComponent(`/membership?tier=${selectedPlan}&autostart=1${fromVip ? '&from=vip' : ''}${refCode ? `&ref=${refCode}` : ''}`)
+      // Card signups come back to the card form (no autostart: the card is entered after sign-in).
+      const next = encodeURIComponent(`/membership?tier=${selectedPlan}${byCard ? '&method=card' : '&autostart=1'}${fromVip ? '&from=vip' : ''}${refCode ? `&ref=${refCode}` : ''}`)
       router.push(`/auth/register?next=${next}`)
       return
     }
@@ -187,13 +193,59 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
     }
   }
 
+  // Card signup: the token from Intuit, then one call that saves the card and charges it.
+  const joinByCard = async (cardToken: string): Promise<string | null> => {
+    const res = await fetch('/api/membership/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tier: PLAN_TO_TIER[selectedPlan], paymentMethod: 'card', cardToken, ...(refCode ? { ref: refCode } : {}) }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return data.error || 'Could not take the payment'
+    if (fromVip && data.alreadyActive) {
+      window.location.href = '/clubhouse'
+      return null
+    }
+    setSubmitted({ orderNumber: data.orderNumber ?? '—', total: data.total ?? 0, paid: !!data.paid || !!data.alreadyActive })
+    return null
+  }
+
   // Auto-start subscribe after registration round-trip (?autostart=1)
   useEffect(() => {
-    if (params.get('autostart') === '1' && session?.user && !submitted && !loading) {
+    if (params.get('autostart') === '1' && params.get('method') !== 'card' && session?.user && !submitted && !loading) {
       handleJoin()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user, params])
+
+  if (submitted?.paid) {
+    const planLabel = plans.find((p) => p.id === selectedPlan)?.name ?? 'Membership'
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-24 text-center" data-testid="card-paid">
+        <div className="glass rounded-3xl p-12">
+          <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center mx-auto mb-6">
+            <Check className="w-8 h-8 text-emerald-400" />
+          </div>
+          <h1 className="text-3xl font-bold mb-3">You&rsquo;re in.</h1>
+          <p className="text-white/70 mb-4 leading-relaxed">
+            Your <strong className="text-white">{planLabel}</strong> membership is active. We charged{' '}
+            <strong className="text-white">${(submitted.total / 100).toFixed(2)}</strong> to your card and emailed a
+            receipt. It renews monthly on the same card — change the card, switch to Zelle or cancel anytime from your account.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 mt-8">
+            {fromVip ? (
+              <a href="/clubhouse" className={buttonClasses({})}>Enter the Clubhouse <ArrowRight className="w-4 h-4" /></a>
+            ) : (
+              <Link href="/products" className={buttonClasses({})}>Start shopping <ArrowRight className="w-4 h-4" /></Link>
+            )}
+            <Link href="/account/membership" className={buttonClasses({ variant: 'secondary' })}>
+              Your membership
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (submitted) {
     const planLabel = plans.find((p) => p.id === selectedPlan)?.name ?? 'Membership'
@@ -319,10 +371,32 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
       <div className="max-w-lg mx-auto mb-20">
         <div className="glass rounded-3xl p-8">
           <h2 className="text-2xl font-bold text-center mb-2">Join now</h2>
+          {cardOn && (
+            <div className="grid grid-cols-2 gap-2 mb-5" role="radiogroup" aria-label="Payment method" data-testid="pay-method">
+              {(['card', 'zelle'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m}
+                  onClick={() => setMethod(m)}
+                  className={`px-3 py-2.5 rounded-xl text-sm font-medium border transition-colors ${
+                    method === m ? 'border-brand-400/60 bg-brand-500/15 text-white' : 'border-white/10 text-white/50 hover:text-white'
+                  }`}
+                >
+                  {m === 'card' ? 'Card' : 'Zelle'}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="text-center text-white/40 text-sm mb-6">
-            {session?.user
-              ? "You're signed in — pick a plan above and tap join. We'll email Zelle instructions and activate you the moment funds clear."
-              : "Choose a plan above, then create an account (30 seconds) and we'll email Zelle instructions to activate your membership."}
+            {byCard
+              ? session?.user
+                ? 'Your membership starts the moment the card is charged, and renews monthly on the same card.'
+                : 'Choose a plan above, then create an account (30 seconds) and enter your card — active the moment it is charged.'
+              : session?.user
+                ? "You're signed in — pick a plan above and tap join. We'll email Zelle instructions and activate you the moment funds clear."
+                : "Choose a plan above, then create an account (30 seconds) and we'll email Zelle instructions to activate your membership."}
           </p>
 
           {error && (
@@ -331,13 +405,26 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
             </div>
           )}
 
-          <Button onClick={handleJoin} size="lg" loading={loading} className="w-full">
-            <Sparkles className="w-5 h-5" />
-            Join as {plans.find(p => p.id === selectedPlan)?.name} Member
-          </Button>
-          <p className="text-xs text-white/25 text-center mt-4">
-            Pay via Zelle. Membership activates as soon as funds clear.
-          </p>
+          {byCard && session?.user && cardTokenUrl ? (
+            <CardTokenForm
+              tokenUrl={cardTokenUrl}
+              submitLabel={`Pay ${plans.find((p) => p.id === selectedPlan)?.price ?? ''} and join ${plans.find((p) => p.id === selectedPlan)?.name ?? ''}`.trim()}
+              onToken={joinByCard}
+              note="Charged monthly through QuickBooks Payments. Cancel anytime."
+            />
+          ) : (
+            <>
+              <Button onClick={handleJoin} size="lg" loading={loading} className="w-full">
+                <Sparkles className="w-5 h-5" />
+                Join as {plans.find(p => p.id === selectedPlan)?.name} Member
+              </Button>
+              <p className="text-xs text-white/25 text-center mt-4">
+                {byCard
+                  ? 'Card charged monthly. Membership activates the moment it is charged.'
+                  : 'Pay via Zelle. Membership activates as soon as funds clear.'}
+              </p>
+            </>
+          )}
         </div>
       </div>
 
@@ -382,10 +469,18 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
         <h2 className="text-sm font-semibold text-white/70 mb-3">Membership terms &amp; rules</h2>
         <ul className="space-y-2 list-disc pl-4">
           <li>
-            <strong className="text-white/70">Billing.</strong> Memberships are billed monthly via
+            <strong className="text-white/70">Billing.</strong> {cardOn ? (
+              <>Memberships are billed monthly by card or Zelle. Paying by card, your membership
+              activates the moment the card is charged and the same card is charged automatically
+              every 30 days. Paying by Zelle, your membership activates once payment is confirmed
+              (usually same day) and we email an invoice each cycle with the Zelle send-to details
+              and a memo to include with your payment.</>
+            ) : (
+              <>Memberships are billed monthly via
             Zelle. Your membership activates once payment is confirmed (usually same day) and renews
             every 30 days. We email an invoice each cycle with the Zelle send-to details and a memo
-            to include with your payment.
+            to include with your payment.</>
+            )}
           </li>
           <li>
             <strong className="text-white/70">Member discount.</strong> Your tier discount ({terms.discounts}) applies automatically to every order while your membership is

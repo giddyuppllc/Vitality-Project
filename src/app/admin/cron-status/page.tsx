@@ -52,6 +52,14 @@ const JOBS: Array<{
     maxAgeMinutes: 26 * 60,
   },
   {
+    // Charges card members (QuickBooks Payments) on their renewal date.
+    // Does nothing until QuickBooks is connected — docs/quickbooks.md.
+    name: 'Membership card renewals',
+    endpoint: '/api/cron/membership-card-renewals',
+    scheduleHuman: 'Daily 13:45 UTC',
+    maxAgeMinutes: 26 * 60,
+  },
+  {
     // Sends campaigns whose Schedule time has passed. Needs a crontab line on
     // the box: GET /api/cron/scheduled-campaigns?secret=<CRON_SECRET> every 10 min.
     name: 'Scheduled campaigns',

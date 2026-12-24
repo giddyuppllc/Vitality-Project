@@ -103,6 +103,7 @@ export const CRON_JOBS: CronJobDef[] = [
   { name: 'Membership reminders', endpoint: '/api/cron/membership-reminders', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'Membership monthly renewals', endpoint: '/api/cron/membership-monthly', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'Membership overdue', endpoint: '/api/cron/membership-overdue', intervalMinutes: 24 * 60, schedule: 'Daily' },
+  { name: 'Membership card renewals', endpoint: '/api/cron/membership-card-renewals', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'Storefront sanity', endpoint: '/api/cron/storefront-sanity', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'VIP member rewards', endpoint: '/api/cron/vip-member-rewards', intervalMinutes: 24 * 60, schedule: 'Daily' },
   { name: 'VIP points expiry', endpoint: '/api/cron/vip-points-expiry', intervalMinutes: 24 * 60, schedule: 'Daily' },

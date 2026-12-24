@@ -19,6 +19,8 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { CancelMembershipButton } from './cancel-button'
+import { PaymentMethodPanel } from './payment-method'
+import { CARD_PROVIDER, cardLabel, cardOffer, openInvoice } from '@/lib/membership-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -86,6 +88,13 @@ export default async function AccountMembershipPage() {
   const benefits = tiers[tierKey]
   const planLabel = benefits?.label ?? membership.tier
 
+  // Card billing (QuickBooks Payments): shown only while it is connected.
+  const card = membership.status !== 'CANCELLED' ? await cardOffer().catch(() => null) : null
+  const payByCard = !!card && membership.paymentProvider === CARD_PROVIDER && !!membership.cardId
+  const open = card ? await openInvoice(membership) : null
+  const openDue =
+    !!open && (membership.status !== 'ACTIVE' || !membership.renewsAt || membership.renewsAt.getTime() <= Date.now())
+
   const statusTone =
     membership.status === 'ACTIVE'
       ? 'success'
@@ -136,7 +145,7 @@ export default async function AccountMembershipPage() {
             </div>
             <h2 className="text-2xl font-bold">{planLabel}</h2>
             <p className="text-sm text-white/50 mt-0.5">
-              {formatPrice(benefits.monthlyPriceCents)}/month — billed via Zelle
+              {formatPrice(benefits.monthlyPriceCents)}/month — {payByCard ? `charged to your ${cardLabel(membership)}` : 'billed via Zelle'}
             </p>
           </div>
           <Badge variant={statusTone}>{membership.status.replace('_', ' ')}</Badge>
@@ -234,17 +243,38 @@ export default async function AccountMembershipPage() {
             </div>
           )}
 
+        {card && (
+          <PaymentMethodPanel
+            tokenUrl={card.tokenUrl}
+            provider={payByCard ? 'card' : 'zelle'}
+            card={
+              membership.cardId
+                ? {
+                    label: cardLabel(membership),
+                    exp:
+                      membership.cardExpMonth && membership.cardExpYear
+                        ? `${String(membership.cardExpMonth).padStart(2, '0')}/${String(membership.cardExpYear).slice(-2)}`
+                        : null,
+                  }
+                : null
+            }
+            lastError={membership.cardFailures > 0 ? membership.lastCardError : null}
+            dueInvoice={open && openDue ? { orderNumber: open.orderNumber, amount: formatPrice(open.total) } : null}
+          />
+        )}
+
         {/* Pending invoice CTA */}
-        {membership.pendingInvoiceOrderId && membership.status !== 'ACTIVE' && (
+        {membership.pendingInvoiceOrderId && membership.status !== 'ACTIVE' && !payByCard && (
           <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 mb-4 flex items-start gap-3">
             <Clock className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
             <div className="flex-1 text-sm">
               <p className="font-medium text-amber-200">
-                Pending payment — your invoice was emailed.
+                {card ? 'Pending payment.' : 'Pending payment — your invoice was emailed.'}
               </p>
               <p className="text-white/60 mt-1 text-xs">
-                Send the Zelle amount with the memo from the invoice. We'll
-                activate your membership the moment funds clear.
+                {card
+                  ? "Pay by card above and you're active straight away, or pay by Zelle with the memo from the invoice email."
+                  : "Send the Zelle amount with the memo from the invoice. We'll activate your membership the moment funds clear."}
               </p>
             </div>
           </div>

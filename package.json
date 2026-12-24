@@ -15,6 +15,7 @@
     "seed:posts": "npx ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed-posts.ts",
     "verify:cart": "node scripts/verify-cart-count.mjs",
     "verify:lapse": "tsx scripts/verify-membership-lapse.ts",
+    "verify:membership-card": "node scripts/verify-membership-card-live.mjs",
     "test": "vitest run",
     "verify:vip-migration": "node scripts/vip/verify-migration.mjs",
     "vip:dev-db": "node scripts/vip/throwaway-db.mjs --port 54329 --data .vip-dev-db",

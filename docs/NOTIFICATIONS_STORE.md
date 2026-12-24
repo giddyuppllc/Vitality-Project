@@ -108,6 +108,8 @@ Research-Use-Only footer.
 | `membership.overdue` | Renewal invoice unpaid past the due date, during grace (membership-overdue cron). | Member | Email | Your {plan} renewal is overdue | Transactional | `notify.membership.overdue.email` | existing |
 | `membership.paused` | Grace period ends unpaid (membership-overdue cron). | Member | Email | Your {plan} benefits are paused | Transactional | `notify.membership.paused.email` | existing |
 | `membership.cancelled` | Member cancels from their account. | Member | Email | Your {plan} membership is cancelled | Transactional | `notify.membership.cancelled.email` | existing |
+| `membership.card_charged` | The card on file is charged through QuickBooks Payments (signup, renewal or retry). | Member | Email | Receipt: {plan} membership — {amount} | Transactional | `notify.membership.card_charged.email` | new |
+| `membership.card_declined` | A renewal charge on the card on file is declined (once per invoice). | Member | Email | Action needed: your card was declined for {plan} | Transactional | `notify.membership.card_declined.email` | new |
 
 ### Wholesale
 
@@ -163,6 +165,7 @@ Research-Use-Only footer.
 | `admin.membership_new` | A first membership invoice is paid. | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | New member: {name} ({plan}) | Admin alert | `notify.admin.membership_new.inapp` | new |
 | `admin.membership_cancelled` | A member cancels. | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Member cancelled: {name} ({plan}) | Admin alert | `notify.admin.membership_cancelled.inapp` | new |
 | `admin.membership_lapsed` | A membership is paused for non-payment. | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Membership paused: {name} | Admin alert | `notify.admin.membership_lapsed.inapp` | new |
+| `admin.membership_card_failed` | Every automatic card attempt on a renewal failed; the member is in the overdue process. | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Card renewal failed: {name} | Admin alert | `notify.admin.membership_card_failed.inapp` | new |
 | `admin.email_failed` | Any notification above fails at the email provider (retried automatically, up to 3 tries). | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Email failed: {notification} to {recipient} | Admin alert | `notify.admin.email_failed.inapp` | new |
 | `admin.cron_failed` | Any cron job throws (see Cron Status). | Owner (ADMIN_EMAIL / bell) | Admin in-app (bell) | Scheduled job failed: {job} | Admin alert | `notify.admin.cron_failed.inapp` | new |
 | `admin.cron_overdue` | A scheduled job that has run before has not succeeded for twice its interval (checked every 10 minutes; see System health). | Owner (ADMIN_EMAIL / bell) | Email + Admin in-app (bell) | Scheduled job overdue: {job} | Admin alert | `notify.admin.cron_overdue.email` (default off)<br>`notify.admin.cron_overdue.inapp` (default off) | new |

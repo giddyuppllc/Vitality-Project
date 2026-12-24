@@ -1913,8 +1913,16 @@ export function membershipRenewalOverdue(args: {
   daysOverdue: number
   daysLeftInGrace: number
   zelle: ZelleIdentity
+  /** Card members (lib/membership-card.ts): the card that was declined, e.g. "Visa ending 4242". */
+  cardLabel?: string | null
 }) {
-  const { name, planLabel, amountCents, invoiceNumber, daysOverdue, daysLeftInGrace, zelle } = args
+  const { name, planLabel, amountCents, invoiceNumber, daysOverdue, daysLeftInGrace, zelle, cardLabel } = args
+  const cardText = cardLabel
+    ? `\n\nThe charge to your ${cardLabel} did not go through. Update your card at ${process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'}/account/membership and we will charge it straight away, or pay by Zelle below.`
+    : ''
+  const cardHtml = cardLabel
+    ? `<p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">The charge to your ${escapeHtml(cardLabel)} did not go through. <a href="${escapeHtml(process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global')}/account/membership" style="color:#4f46e5;">Update your card</a> and we will charge it straight away, or pay by Zelle below.</p>`
+    : ''
   const greeting = name ? `Hi ${name.split(' ')[0]}` : 'Hi'
   const amount = `$${(amountCents / 100).toFixed(2)}`
   const dayWord = daysLeftInGrace === 1 ? 'day' : 'days'
@@ -1922,7 +1930,7 @@ export function membershipRenewalOverdue(args: {
 
   const text = `${greeting},
 
-Your ${planLabel} renewal is ${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} past due. Your benefits are still on — the discount, free shipping and this cycle's peptide credits all keep working for another ${daysLeftInGrace} ${dayWord}.
+Your ${planLabel} renewal is ${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} past due. Your benefits are still on — the discount, free shipping and this cycle's peptide credits all keep working for another ${daysLeftInGrace} ${dayWord}.${cardText}
 
 To keep them, send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''} with memo ${invoiceNumber}.
 
@@ -1938,6 +1946,7 @@ If the payment is already on its way, ignore this — it can take a day or two t
       Nothing has changed yet — your discount, free shipping and this cycle's peptide credits
       all keep working for another <strong>${daysLeftInGrace} ${dayWord}</strong>.
     </p>
+    ${cardHtml}
     <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
       <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
       ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ''}
@@ -2772,4 +2781,87 @@ Sign in, open Account → Credits & Rewards and enter the code: ${redeemUrl}${ex
 — The Vitality Project
 `
   return { subject: `Your ${amount} gift code from The Vitality Project`, html: wrap(body, { preheader: `${amount} in store credit for you.` }), text }
+}
+
+// ─── Membership card billing (QuickBooks Payments) ──────────────────────────
+// lib/membership-card.ts. A receipt for each captured charge, and one notice
+// per invoice when the card on file is declined.
+
+/** Membership: the card on file was charged (signup, renewal or retry). */
+export function membershipCardCharged(args: {
+  name: string
+  planLabel: string
+  amountCents: number
+  cardLabel: string
+  invoiceNumber: string
+  renewsAt: Date | null
+}) {
+  const renews = args.renewsAt
+    ? args.renewsAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : null
+  const body = `
+    ${h1(`Payment received — ${args.planLabel}`)}
+    ${p(`Hi ${escapeHtml(args.name)}, we charged <strong style="color:#ffffff;">${formatMoney(args.amountCents)}</strong> to your ${escapeHtml(args.cardLabel)} for your ${escapeHtml(args.planLabel)} membership.`)}
+    ${box(`
+      <div style="font-size:13px;color:#d1d5db;line-height:1.8;">
+        Invoice <strong style="color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${escapeHtml(args.invoiceNumber)}</strong><br/>
+        Amount <strong style="color:#ffffff;">${formatMoney(args.amountCents)}</strong><br/>
+        ${renews ? `Next renewal <strong style="color:#ffffff;">${escapeHtml(renews)}</strong>, charged to the same card.` : ''}
+      </div>
+    `)}
+    ${p(`You can change your card, switch to Zelle or cancel anytime from your account.`)}
+    ${button('View membership', `${APP_URL}/account/membership`)}
+    ${supportLine()}
+  `
+  const text = `Payment received — ${args.planLabel}
+
+Hi ${args.name}, we charged ${formatMoney(args.amountCents)} to your ${args.cardLabel} for your ${args.planLabel} membership.
+
+Invoice: ${args.invoiceNumber}
+Amount: ${formatMoney(args.amountCents)}
+${renews ? `Next renewal: ${renews}, charged to the same card.\n` : ''}
+Change your card, switch to Zelle or cancel anytime: ${APP_URL}/account/membership
+
+— The Vitality Project
+`
+  return {
+    subject: `Receipt: ${args.planLabel} membership — ${formatMoney(args.amountCents)}`,
+    html: wrap(body, { preheader: `${formatMoney(args.amountCents)} charged to your ${args.cardLabel}.` }),
+    text,
+  }
+}
+
+/** Membership: the renewal charge on the card on file was declined. */
+export function membershipCardDeclined(args: {
+  name: string
+  planLabel: string
+  amountCents: number
+  cardLabel: string
+  retryOn: Date | null
+}) {
+  const retry = args.retryOn
+    ? args.retryOn.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })
+    : null
+  const body = `
+    ${h1(`Your card was declined`)}
+    ${p(`Hi ${escapeHtml(args.name)}, we tried to charge <strong style="color:#ffffff;">${formatMoney(args.amountCents)}</strong> to your ${escapeHtml(args.cardLabel)} for your ${escapeHtml(args.planLabel)} renewal, and the card was declined.`)}
+    ${p(`Your benefits are still on. Update your card from your account and we'll charge it straight away${retry ? `, or we'll try this card again on ${escapeHtml(retry)}` : ''}. You can also switch to paying by Zelle.`)}
+    ${button('Update card', `${APP_URL}/account/membership`)}
+    ${supportLine()}
+  `
+  const text = `Your card was declined
+
+Hi ${args.name}, we tried to charge ${formatMoney(args.amountCents)} to your ${args.cardLabel} for your ${args.planLabel} renewal, and the card was declined.
+
+Your benefits are still on. Update your card from your account and we'll charge it straight away${retry ? `, or we'll try this card again on ${retry}` : ''}. You can also switch to paying by Zelle.
+
+${APP_URL}/account/membership
+
+— The Vitality Project
+`
+  return {
+    subject: `Action needed: your card was declined for ${args.planLabel}`,
+    html: wrap(body, { preheader: 'Update your card to keep your membership going.' }),
+    text,
+  }
 }
