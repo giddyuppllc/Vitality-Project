@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { FREE_SHIPPING_TIERS, MAX_MEMBER_DISCOUNT_PCT, TIER_BENEFITS, membershipClaims, type TierBenefitsMap } from '@/lib/membership-tiers'
+import { DEFAULT_TIER_PERKS, FREE_SHIPPING_TIERS, MAX_MEMBER_DISCOUNT_PCT, TIER_BENEFITS, membershipClaims, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { buildPlans, buildTerms } from '@/app/(store)/membership/membership-client'
 
 // The membership page promised "up to 25%" and free shipping on every tier
@@ -11,7 +11,7 @@ import { buildPlans, buildTerms } from '@/app/(store)/membership/membership-clie
 const live = (over: Partial<Record<'CLUB' | 'PLUS' | 'PREMIUM', Partial<TierBenefitsMap['CLUB']>>> = {}): TierBenefitsMap => {
   const out = {} as TierBenefitsMap
   for (const t of ['NONE', 'CLUB', 'PLUS', 'PREMIUM'] as const) {
-    out[t] = { ...TIER_BENEFITS[t], tier: t, monthlyCreditCents: 0, pointsMultiplierPct: 100, supplyPerks: null, active: t !== 'NONE', ...(t === 'NONE' ? {} : over[t]) }
+    out[t] = { ...TIER_BENEFITS[t], tier: t, monthlyCreditCents: 0, pointsMultiplierPct: 100, supplyPerks: null, perks: DEFAULT_TIER_PERKS[t], active: t !== 'NONE', ...(t === 'NONE' ? {} : over[t]) }
   }
   return out
 }

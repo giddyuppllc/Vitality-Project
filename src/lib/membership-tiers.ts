@@ -100,8 +100,30 @@ export interface TierBenefit {
   /** Purchase points multiplier, 100 = 1× (site_settings vip.points.mult*). */
   pointsMultiplierPct: number
   supplyPerks: string | null
+  /**
+   * Perks listed on the membership page under the figures that come from the
+   * values above (discount, free peptides, BAC water). Admin-editable;
+   * DEFAULT_TIER_PERKS until changed.
+   */
+  perks: string[]
   /** Open to new signups. Existing members keep their benefits either way. */
   active: boolean
+}
+
+/** The membership page's built-in perks per tier (the store copy as shipped). */
+export const DEFAULT_TIER_PERKS: Record<TierKey, string[]> = {
+  NONE: [],
+  CLUB: ['First access to new product drops', 'Members-only monthly discount drops', 'Members-only newsletter', 'Priority support'],
+  PLUS: ['Free sample list — first picks of new releases', 'Access to newest research compounds', 'Peptide care package each shipment'],
+  PREMIUM: ['We roll the red tape — concierge service', 'Exclusive premium-only stacks', 'Direct line to the team'],
+}
+export const TIER_PERKS_MAX = 12
+export const TIER_PERK_MAX_CHARS = 120
+
+/** Stored perks text (one per line) → list; null/blank = the default list. */
+export function perksFromText(tier: TierKey, text: string | null | undefined): string[] {
+  const lines = (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+  return lines.length ? lines.slice(0, TIER_PERKS_MAX) : DEFAULT_TIER_PERKS[tier]
 }
 export type TierBenefitsMap = Record<TierKey, TierBenefit>
 

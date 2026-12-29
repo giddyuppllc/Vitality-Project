@@ -31,6 +31,7 @@ interface PricedCart {
   bundle: { qualifyingCount: number; discountCents: number; tierLabel: string | null; discountPct: number; nextTier: { remaining: number; pct: number } | null }
   member: { tier: string; discountCents: number; peptideCreditsApplied: number; creditDiscountCents: number }
   promo?: { discountCents: number; labels: string[] }
+  stacks?: { discountCents: number; applied: Array<{ slug: string; name: string; sets: number; discountCents: number }> }
   totalDiscount: number
   total: number
   unavailableCount: number
@@ -236,6 +237,15 @@ export default function CartPage() {
                     <span>{cart.bundle.tierLabel ?? `Bundle ${cart.bundle.discountPct}% off`}</span>
                     <span>−{formatPrice(cart.bundle.discountCents)}</span>
                   </div>
+                )}
+
+                {(cart.stacks?.applied ?? []).map((st) =>
+                  st.discountCents > 0 ? (
+                    <div key={st.slug} className="flex justify-between text-sm text-emerald-300/90" data-testid="stack-line">
+                      <span>{st.name}{st.sets > 1 ? ` × ${st.sets}` : ''}</span>
+                      <span>−{formatPrice(st.discountCents)}</span>
+                    </div>
+                  ) : null,
                 )}
 
                 {cart.member.discountCents > 0 && (

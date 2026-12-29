@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
-import { couponExpiryFromInput, zodMessage } from '@/lib/coupon-admin'
+import { couponExpiryFromInput, couponStartFromInput, zodMessage } from '@/lib/coupon-admin'
 
 const ruleSchema = z
   .object({
@@ -22,6 +22,7 @@ const ruleSchema = z
     autoApply: z.boolean().default(false),
     firstPurchaseOnly: z.boolean().default(false),
     usesPerCustomer: z.number().int().optional().nullable(),
+    membershipTiers: z.array(z.enum(['CLUB', 'PLUS', 'PREMIUM'])).default([]),
   })
   .nullable()
   .optional()
@@ -37,6 +38,7 @@ const patchSchema = z.object({
   value: z.number().int().min(0).optional(),
   minOrder: z.number().int().optional().nullable(),
   maxUses: z.number().int().optional().nullable(),
+  startsAt: z.string().optional().nullable(),
   expiresAt: z.string().optional().nullable(),
   active: z.boolean().optional(),
   rule: ruleSchema,
@@ -77,11 +79,20 @@ export async function PATCH(
 
   try {
     const data = patchSchema.parse(await req.json())
-    const { rule, expiresAt, ...base } = data
+    const { rule, expiresAt, startsAt, ...base } = data
 
     const updateData: Record<string, unknown> = { ...base }
     if (expiresAt !== undefined)
       updateData.expiresAt = couponExpiryFromInput(expiresAt)
+    if (startsAt !== undefined) updateData.startsAt = couponStartFromInput(startsAt)
+    if (startsAt !== undefined || expiresAt !== undefined) {
+      const cur = await prisma.discountCode.findUnique({ where: { id }, select: { startsAt: true, expiresAt: true } })
+      const start = startsAt !== undefined ? (updateData.startsAt as Date | null) : cur?.startsAt ?? null
+      const end = expiresAt !== undefined ? (updateData.expiresAt as Date | null) : cur?.expiresAt ?? null
+      if (start && end && start >= end) {
+        return NextResponse.json({ error: 'The start date must be before the expiry date' }, { status: 400 })
+      }
+    }
 
     // Percentage cap — checked against the stored type when only one of
     // type/value is being changed.
@@ -125,6 +136,7 @@ export async function PATCH(
             autoApply: rule.autoApply ?? false,
             firstPurchaseOnly: rule.firstPurchaseOnly ?? false,
             usesPerCustomer: rule.usesPerCustomer ?? null,
+            membershipTiers: rule.membershipTiers ?? [],
           },
           update: {
             minOrderCents: rule.minOrderCents ?? null,
@@ -138,6 +150,7 @@ export async function PATCH(
             autoApply: rule.autoApply ?? false,
             firstPurchaseOnly: rule.firstPurchaseOnly ?? false,
             usesPerCustomer: rule.usesPerCustomer ?? null,
+            membershipTiers: rule.membershipTiers ?? [],
           },
         })
       }

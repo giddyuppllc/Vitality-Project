@@ -35,10 +35,7 @@ export function buildPlans(tiers: TierBenefitsMap) {
         `${club.permanentDiscountPct}% permanent discount on every order`,
         ...peptides(club.freePeptideCreditsPerPeriod, 'peptide'),
         ...(club.freeBacAndSyringes ? ['BAC water + syringes included'] : []),
-        'First access to new product drops',
-        'Members-only monthly discount drops',
-        'Members-only newsletter',
-        'Priority support',
+        ...club.perks,
       ],
     },
     {
@@ -52,9 +49,7 @@ export function buildPlans(tiers: TierBenefitsMap) {
         `${plus.permanentDiscountPct}% permanent discount`,
         ...peptides(plus.freePeptideCreditsPerPeriod, 'peptide coupon'),
         ...(plus.freeBacAndSyringes ? ['BAC water + syringes included'] : []),
-        'Free sample list — first picks of new releases',
-        'Access to newest research compounds',
-        'Peptide care package each shipment',
+        ...plus.perks,
       ],
     },
     {
@@ -68,9 +63,7 @@ export function buildPlans(tiers: TierBenefitsMap) {
         `${premium.permanentDiscountPct}% permanent discount`,
         ...peptides(premium.freePeptideCreditsPerPeriod, 'peptide'),
         ...(premium.freeBacAndSyringes ? ['BAC water + syringes free with every order'] : []),
-        'We roll the red tape — concierge service',
-        'Exclusive premium-only stacks',
-        'Direct line to the team',
+        ...premium.perks,
       ],
     },
   ]

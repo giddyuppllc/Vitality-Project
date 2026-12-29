@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Save, Trash2 } from 'lucide-react'
 import { parseMoneyToCents } from '@/lib/money'
+import { useTierLabels } from '@/components/tier-labels'
+import { isoToLocalInput, localInputToIso } from '@/lib/datetime-local'
 
 type CouponType = 'PERCENTAGE' | 'FIXED' | 'FREE_SHIPPING' | 'BOGO'
 type Tier = 'NONE' | 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'
@@ -16,6 +18,7 @@ interface Form {
   value: string
   minOrder: string
   maxUses: string
+  startsAt: string
   expiresAt: string
   active: boolean
   // rule
@@ -30,6 +33,7 @@ interface Form {
   autoApply: boolean
   firstPurchaseOnly: boolean
   usesPerCustomer: string
+  membershipTiers: Array<'CLUB' | 'PLUS' | 'PREMIUM'>
 }
 
 const empty: Form = {
@@ -38,6 +42,7 @@ const empty: Form = {
   value: '',
   minOrder: '',
   maxUses: '',
+  startsAt: '',
   expiresAt: '',
   active: true,
   ruleEnabled: false,
@@ -51,6 +56,7 @@ const empty: Form = {
   autoApply: false,
   firstPurchaseOnly: false,
   usesPerCustomer: '',
+  membershipTiers: [],
 }
 
 interface ProductOption {
@@ -74,6 +80,7 @@ export function CouponForm({
   categories: CategoryOption[]
 }) {
   const router = useRouter()
+  const tierLabels = useTierLabels()
   const [form, setForm] = useState<Form>(empty)
   const [loading, setLoading] = useState(mode === 'edit')
   const [saving, setSaving] = useState(false)
@@ -95,6 +102,7 @@ export function CouponForm({
               : '',
           minOrder: c.minOrder != null ? (c.minOrder / 100).toFixed(2) : '',
           maxUses: c.maxUses != null ? String(c.maxUses) : '',
+          startsAt: c.startsAt ? isoToLocalInput(c.startsAt).slice(0, 10) : '',
           expiresAt: c.expiresAt
             ? new Date(c.expiresAt).toISOString().slice(0, 10)
             : '',
@@ -116,6 +124,7 @@ export function CouponForm({
             c.rule?.usesPerCustomer != null
               ? String(c.rule.usesPerCustomer)
               : '',
+          membershipTiers: c.rule?.membershipTiers ?? [],
         })
       })
       .finally(() => setLoading(false))
@@ -143,6 +152,8 @@ export function CouponForm({
           ? (parseMoneyToCents(form.minOrder) ?? 0)
           : null,
         maxUses: form.maxUses ? parseInt(form.maxUses) : null,
+        // Midnight at the start of that day in the admin's own time zone.
+        startsAt: form.startsAt ? localInputToIso(`${form.startsAt}T00:00`) : null,
         expiresAt: form.expiresAt || null,
         active: form.active,
       }
@@ -162,6 +173,7 @@ export function CouponForm({
           usesPerCustomer: form.usesPerCustomer
             ? parseInt(form.usesPerCustomer)
             : null,
+          membershipTiers: form.membershipTiers,
         }
       } else if (mode === 'edit') {
         payload.rule = null
@@ -222,7 +234,7 @@ export function CouponForm({
             onChange={(e) =>
               up('code', e.target.value.toUpperCase().replace(/\s/g, ''))
             }
-            placeholder="SUMMER20"
+            hint="Letters and numbers; customers type it at checkout"
           />
           <div>
             <label className="text-sm font-medium text-white/70 mb-1.5 block">
@@ -259,22 +271,30 @@ export function CouponForm({
             step="0.01"
             value={form.minOrder}
             onChange={(e) => up('minOrder', e.target.value)}
-            placeholder="0.00"
+            hint="Empty = no minimum"
           />
           <Input
             label="Max Uses"
             type="number"
             value={form.maxUses}
             onChange={(e) => up('maxUses', e.target.value)}
-            placeholder="Unlimited"
+            hint="Total across all customers; empty = unlimited"
           />
         </div>
-        <div className="grid grid-cols-2 gap-4 items-end">
+        <div className="grid grid-cols-3 gap-4 items-end">
+          <Input
+            label="Starts"
+            type="date"
+            value={form.startsAt}
+            onChange={(e) => up('startsAt', e.target.value)}
+            hint="Empty = usable now"
+          />
           <Input
             label="Expiry Date"
             type="date"
             value={form.expiresAt}
             onChange={(e) => up('expiresAt', e.target.value)}
+            hint="Works through the end of this day"
           />
           <label className="flex items-center gap-3 cursor-pointer py-2.5">
             <input
@@ -305,12 +325,12 @@ export function CouponForm({
         {form.ruleEnabled && (
           <div className="space-y-4">
             <Input
-              label="Minimum order cents ($)"
+              label="Minimum order ($)"
               type="number"
               step="0.01"
               value={form.minOrderCents}
               onChange={(e) => up('minOrderCents', e.target.value)}
-              placeholder="Optional"
+              hint="Empty = no minimum"
             />
 
             <div>
@@ -335,7 +355,7 @@ export function CouponForm({
                 ))}
               </select>
               <p className="text-xs text-white/30 mt-1">
-                Cmd/Ctrl + click to select multiple. Leave empty for any product.
+                Cmd/Ctrl + click to select multiple. Leave empty for any product. A code limited to products or categories is taken off those items only.
               </p>
             </div>
 
@@ -365,7 +385,7 @@ export function CouponForm({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium text-white/70 mb-1.5 block">
-                  Tier required
+                  Loyalty tier required
                 </label>
                 <select
                   value={form.tierRequired}
@@ -384,8 +404,31 @@ export function CouponForm({
                 type="number"
                 value={form.usesPerCustomer}
                 onChange={(e) => up('usesPerCustomer', e.target.value)}
-                placeholder="Unlimited"
+                hint="Empty = unlimited"
               />
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-white/70 mb-1.5">Membership tiers</p>
+              <div className="flex flex-wrap gap-3">
+                {(['CLUB', 'PLUS', 'PREMIUM'] as const).map((t) => (
+                  <label key={t} className="flex items-center gap-2 cursor-pointer p-2.5 rounded-xl bg-dark-700/50 border border-white/5">
+                    <input
+                      type="checkbox"
+                      checked={form.membershipTiers.includes(t)}
+                      onChange={(e) =>
+                        up(
+                          'membershipTiers',
+                          e.target.checked ? [...form.membershipTiers, t] : form.membershipTiers.filter((x) => x !== t),
+                        )
+                      }
+                      className="w-4 h-4 rounded accent-brand-500"
+                    />
+                    <span className="text-sm text-white/70">{tierLabels[t]}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-white/30 mt-1">Only active members of the ticked tiers can use the code. None ticked = no tier limit.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

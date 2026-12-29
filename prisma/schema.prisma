@@ -398,6 +398,7 @@ model Product {
   facilities     ProductFacility[]
   wishlistedBy   WishlistItem[]
   economics      ProductEconomics[]
+  stackComponents StackComponent[]
   /// Low-stock alert level for this product's sizes. Null = the store-wide
   /// level (Settings -> Storefront, SiteConfig.lowStockThreshold).
   lowStockThreshold Int?
@@ -447,6 +448,7 @@ model ProductVariant {
   product     Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
   economics   ProductEconomics[]
   images      ProductImage[]
+  stackComponents StackComponent[]
 
   @@index([productId])
   @@map("product_variants")
@@ -757,6 +759,8 @@ model DiscountCode {
   maxUses   Int?
   usedCount Int          @default(0)
   active    Boolean      @default(true)
+  /// Not usable before this moment. Null = usable as soon as it is active.
+  startsAt  DateTime?
   expiresAt DateTime?
   rule      CouponRule?
   createdAt DateTime     @default(now())
@@ -1513,6 +1517,8 @@ model CouponRule {
   autoApply         Boolean      @default(false)
   firstPurchaseOnly Boolean      @default(false)
   usesPerCustomer   Int?
+  /// Only ACTIVE members of these membership tiers may use the code. Empty = no tier limit.
+  membershipTiers   MembershipTier[] @default([])
   discountCode      DiscountCode @relation(fields: [discountCodeId], references: [id], onDelete: Cascade)
 
   @@map("coupon_rules")
@@ -1786,6 +1792,12 @@ model Membership {
   // pre-activation signup chase, this one paces the renewal chase, and a
   // membership can legitimately have been through both.
   lastOverdueNoticeAt           DateTime?
+  /// A new monthly rate the admin moved this member to. It is billed from the
+  /// next renewal invoice on (then becomes monthlyPriceCents); the period the
+  /// member has already been invoiced for never changes.
+  nextMonthlyPriceCents         Int?
+  /// When that new rate was set (shown to the member as a notice).
+  nextPriceSetAt                DateTime?
   user                          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt                     DateTime       @default(now())
   updatedAt                     DateTime       @updatedAt
@@ -3478,6 +3490,8 @@ model TierBenefitOverride {
   freeBacAndSyringes          Boolean?
   /// Free-text supply perks shown to admins and on the tier card.
   supplyPerks                 String?
+  /// Perks listed on the membership page, one per line; null = the built-in list.
+  perks                       String?        @db.Text
   /// false = closed to new signups (existing members keep their benefits).
   active                      Boolean        @default(true)
   updatedById                 String?
@@ -3521,6 +3535,8 @@ model Promotion {
   /// Higher runs first. A non-stackable promo stops lower ones of its kind.
   priority            Int               @default(0)
   stackable           Boolean           @default(false)
+  /// Optional storefront banner shown while the promo is live (EVERYONE promos only).
+  bannerText          String?
   /// GRANT: when it was last run (each member is granted once, ever).
   grantedAt           DateTime?
   createdById         String?
@@ -3706,4 +3722,65 @@ model VipLinkPreview {
   fetchedAt   DateTime @default(now())
 
   @@map("vip_link_previews")
+}
+
+// ─── Stacks & bundles (admin: /admin/stacks) ────────────────────────────────
+// A stack is a curated set of products shown at /stacks/<slug>. Adding it to
+// the cart adds each component as its own line; the cart engine
+// (lib/stack-pricing via lib/pricing) recognises complete sets and prices them:
+//   VOLUME   no set price: the units count toward the volume tiers as usual
+//   PERCENT  discountPct off what the shopper pays for each complete set
+//   FIXED    a complete set costs at most setPriceCents (sizes are locked)
+// Units in a PERCENT/FIXED set do not also count toward the volume tiers.
+enum StackPricing {
+  VOLUME
+  PERCENT
+  FIXED
+}
+
+model Stack {
+  id             String           @id @default(cuid())
+  slug           String           @unique
+  name           String
+  shortDesc      String           @default("")
+  description    String           @default("") @db.Text
+  imageUrl       String?
+  /// Tailwind gradient classes for the card and hero.
+  accentClass    String?
+  pricing        StackPricing     @default(VOLUME)
+  /// PERCENT: whole percent (1–90) off each complete set.
+  discountPct    Int?
+  /// FIXED: price of one complete set, in cents.
+  setPriceCents  Int?
+  active         Boolean          @default(true)
+  sortOrder      Int              @default(0)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  components     StackComponent[]
+
+  @@index([active, sortOrder])
+  @@map("stacks")
+}
+
+model StackComponent {
+  id        String          @id @default(cuid())
+  stackId   String
+  productId String
+  /// Size picked by default. With lockSize the set needs exactly this size.
+  variantId String?
+  lockSize  Boolean         @default(false)
+  /// Units of this product in one set.
+  quantity  Int             @default(1)
+  blurb     String?
+  position  Int             @default(0)
+  stack     Stack           @relation(fields: [stackId], references: [id], onDelete: Cascade)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([stackId, productId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("stack_components")
 }

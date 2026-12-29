@@ -223,6 +223,7 @@ export async function POST(req: NextRequest) {
     const membershipDiscount = priced
       ? priced.member.discountCents +
         priced.bundle.discountCents +
+        priced.stacks.discountCents +
         priced.member.creditDiscountCents +
         priced.promo.discountCents
       : 0
@@ -238,6 +239,7 @@ export async function POST(req: NextRequest) {
       subtotal,
       base: subtotal - membershipDiscount,
       items: data.items,
+      lines: priced?.lines.filter((l) => l.available),
     })
     let codeFreeShipping = false
     if (pricedCode) {

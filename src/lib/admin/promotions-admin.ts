@@ -29,6 +29,8 @@ export const promotionSchema = z
     active: z.boolean().default(true),
     priority: z.number().int().min(-100).max(100).default(0),
     stackable: z.boolean().default(false),
+    /** Store-wide banner while live (EVERYONE promos only); empty = no banner. */
+    bannerText: z.string().trim().max(140).nullish(),
     items: z.array(item).max(500).default([]),
   })
   .superRefine((p, ctx) => {
@@ -38,6 +40,8 @@ export const promotionSchema = z
     if (p.kind === 'PERCENT_OFF' && !p.percentOff) bad('Enter the extra % off.')
     if (p.kind === 'BONUS_POINTS' && !p.pointsMultiplierPct) bad('Enter the points multiplier (e.g. 200 = 2×).')
     if (p.kind === 'FIXED_PRICE' && p.items.length === 0) bad('Add at least one product or size with its price.')
+    if (p.bannerText && p.audience !== 'EVERYONE') bad('A store banner is shown to every visitor, so it is only for promotions open to everyone.')
+    if (p.bannerText && p.kind === 'GRANT') bad('A one-time grant has no store banner.')
     if (p.kind === 'GRANT' && !p.grantPoints && !p.grantCreditCents && !p.grantPeptideCredits) bad('Enter points, store credit or peptide credits to grant.')
   })
 export type PromotionInput = z.infer<typeof promotionSchema>
@@ -60,6 +64,7 @@ function data(p: PromotionInput) {
     active: p.active,
     priority: p.priority,
     stackable: p.stackable,
+    bannerText: p.bannerText || null,
   } satisfies Prisma.PromotionUncheckedCreateInput
 }
 

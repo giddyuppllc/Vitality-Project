@@ -62,18 +62,25 @@ export async function priceDiscountCode(
     /** Amount the code is taken off: subtotal after member/bundle discounts. */
     base: number
     items: Array<{ productId: string; quantity: number }>
+    /**
+     * The priced cart lines. When given and the code is limited to products
+     * or categories, the code is taken off only those lines' share of `base`
+     * (a 20% BPC-157 code takes 20% off the BPC-157, not the whole order).
+     * Without them the whole base is used, as before.
+     */
+    lines?: Array<{ productId: string; lineTotal: number }>
   },
 ): Promise<PricedDiscountCode | null> {
   const normalized = normalizeDiscountCode(raw)
   if (!normalized) return null
 
-  const code = await prisma.discountCode.findUnique({ where: { code: normalized } })
+  const code = await prisma.discountCode.findUnique({ where: { code: normalized }, include: { rule: true } })
   if (!code) return null
 
   const productIds = Array.from(new Set(ctx.items.map((i) => i.productId)))
   const products = await prisma.product.findMany({
     where: { id: { in: productIds } },
-    select: { categoryId: true },
+    select: { id: true, categoryId: true },
   })
   const categoryIds = Array.from(
     new Set(products.map((p) => p.categoryId).filter((c): c is string => !!c)),
@@ -87,7 +94,12 @@ export async function priceDiscountCode(
   })
   if (!check.valid) throw new DiscountCodeError(check.error ?? 'This code cannot be used on this order')
 
-  const base = Math.max(0, ctx.base)
+  let base = Math.max(0, ctx.base)
+  const scopeProducts = code.rule?.productIds ?? []
+  const scopeCategories = code.rule?.categoryIds ?? []
+  if (ctx.lines && ctx.lines.length > 0 && (scopeProducts.length > 0 || scopeCategories.length > 0)) {
+    base = scopedBase(base, ctx.lines, new Map(products.map((p) => [p.id, p.categoryId])), scopeProducts, scopeCategories)
+  }
   let amount = 0
   let freeShipping = false
   switch (code.type) {
@@ -110,6 +122,27 @@ export async function priceDiscountCode(
   }
 
   return { id: code.id, code: code.code, maxUses: code.maxUses, amount: Math.min(amount, base), freeShipping }
+}
+
+/**
+ * The part of `base` that belongs to the lines a scoped code covers: a line is
+ * covered when its product is listed or its category is listed. `base` is the
+ * cart after member/bundle/promo discounts, spread over the lines in
+ * proportion to their gross totals. Pure.
+ */
+export function scopedBase(
+  base: number,
+  lines: Array<{ productId: string; lineTotal: number }>,
+  categoryOf: Map<string, string | null>,
+  productIds: string[],
+  categoryIds: string[],
+): number {
+  const gross = lines.reduce((s, l) => s + Math.max(0, l.lineTotal), 0)
+  if (gross <= 0) return 0
+  const covered = lines
+    .filter((l) => productIds.includes(l.productId) || (categoryIds.length > 0 && categoryIds.includes(categoryOf.get(l.productId) ?? '')))
+    .reduce((s, l) => s + Math.max(0, l.lineTotal), 0)
+  return Math.round((Math.max(0, base) * covered) / gross)
 }
 
 /**
@@ -185,6 +218,7 @@ export async function previewDiscountCode(
       subtotal: priced.subtotal,
       base: before,
       items: ctx.items,
+      lines: priced.lines.filter((l) => l.available),
     })
   } catch (err) {
     if (err instanceof DiscountCodeError) return { status: 'invalid', code, reason: err.message }

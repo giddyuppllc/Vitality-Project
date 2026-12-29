@@ -15,6 +15,9 @@
 
 import { prisma } from '@/lib/prisma'
 import { calculateBundleDiscount } from '@/lib/bundle-discount'
+import { getVolumeConfig } from '@/lib/volume-tiers'
+import { getActiveStacks } from '@/lib/stacks'
+import { priceStackSets, type AppliedStack, type StackDeal } from '@/lib/stack-pricing'
 import { getUserMembership, calculateMemberDiscount } from '@/lib/membership'
 import { memberUnitPrice, promoUnitPrice } from '@/lib/member-price'
 import { getPromoPricing } from '@/lib/promotions'
@@ -74,6 +77,11 @@ export interface PricedCart {
     discountCents: number
     tierLabel: string | null
     nextTier: { remaining: number; pct: number } | null
+  }
+  /** Stack & bundle set prices (lib/stack-pricing): complete sets in the cart. */
+  stacks: {
+    discountCents: number
+    applied: AppliedStack[]
   }
   /** Permanent membership discount applied to the full subtotal. */
   member: {
@@ -242,15 +250,6 @@ export async function computeCartTotal(
     : { tier: 'NONE' as MembershipTier }
   const isSubscriber = membership.tier !== 'NONE'
 
-  // Bundle discount uses the category slug; we already loaded that above.
-  const bundleItems = availableLines.map((l) => ({
-    productId: l.productId,
-    categorySlug: productById.get(l.productId)?.category?.slug ?? null,
-    price: l.unitPrice,
-    quantity: l.quantity,
-  }))
-  const bundle = calculateBundleDiscount(bundleItems, { subscriber: isSubscriber })
-
   // ── Membership peptide credits ──────────────────────────────────────
   // Active Plus/Premium members get N free-peptide credits per cycle. Each
   // credit zeroes ONE unit of an eligible peptide; we apply to the priciest
@@ -287,6 +286,12 @@ export async function computeCartTotal(
   let fixedMemberCents = 0
   let percentBase = 0
   let promoDiscountCents = 0
+  const stackLines = availableLines.map((l, idx) => ({
+    productId: l.productId,
+    variantId: l.variantId,
+    paidUnits: Math.max(0, l.quantity - (creditedPerLine.get(idx) ?? 0)),
+    payUnitCents: l.unitPrice,
+  }))
   availableLines.forEach((l, idx) => {
     const paidUnits = l.quantity - (creditedPerLine.get(idx) ?? 0)
     if (paidUnits <= 0) return
@@ -298,7 +303,33 @@ export async function computeCartTotal(
     const memberUnit = memberUnitPrice(l.unitPrice, l.memberPrice, pricingCtx)
     const promoUnit = promoUnitPrice(memberUnit, { productId: l.productId, variantId: l.variantId }, promo)
     promoDiscountCents += (memberUnit - promoUnit) * paidUnits
+    stackLines[idx].payUnitCents = promoUnit
   })
+
+  // Stack & bundle set prices, on what the shopper pays after member pricing
+  // and promos (lib/stack-pricing). Units used by a set leave the volume tiers.
+  const [activeStacks, volumeConfig] = await Promise.all([getActiveStacks(), getVolumeConfig()])
+  const deals: StackDeal[] = activeStacks
+    .filter((s) => s.pricing !== 'VOLUME')
+    .map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      name: s.name,
+      pricing: s.pricing,
+      discountPct: s.discountPct,
+      setPriceCents: s.setPriceCents,
+      components: s.components.map((c) => ({ productId: c.productId, variantId: c.variantId, lockSize: c.lockSize, quantity: c.quantity })),
+    }))
+  const stackSets = priceStackSets(stackLines, deals)
+
+  // Volume tiers use the category slug; we already loaded that above.
+  const bundleItems = availableLines.map((l, idx) => ({
+    productId: l.productId,
+    categorySlug: productById.get(l.productId)?.category?.slug ?? null,
+    price: l.unitPrice,
+    quantity: l.quantity - stackSets.consumed[idx],
+  }))
+  const bundle = calculateBundleDiscount(bundleItems, { subscriber: isSubscriber, config: volumeConfig })
   const memberDiscountCents = fixedMemberCents + calculateMemberDiscount(percentBase, discountPct)
   // The bundle % is computed on every qualifying unit, including units a
   // peptide credit has already made free, so credits + bundle could add up to
@@ -306,9 +337,15 @@ export async function computeCartTotal(
   // $189 off $180). Trim the bundle discount so the cart never discounts past
   // zero; the customer pays exactly what they did (nothing), but the order's
   // discount and the cart's bundle line are no longer larger than the goods.
-  const overshoot = Math.max(0, bundle.discountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents - subtotal)
-  if (overshoot > 0) bundle.discountCents = Math.max(0, bundle.discountCents - overshoot)
-  const totalDiscount = bundle.discountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents
+  let stackDiscountCents = stackSets.discountCents
+  let overshoot = Math.max(0, bundle.discountCents + stackDiscountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents - subtotal)
+  if (overshoot > 0) {
+    const cut = Math.min(bundle.discountCents, overshoot)
+    bundle.discountCents -= cut
+    overshoot -= cut
+  }
+  if (overshoot > 0) stackDiscountCents = Math.max(0, stackDiscountCents - overshoot)
+  const totalDiscount = bundle.discountCents + stackDiscountCents + memberDiscountCents + creditDiscountCents + promoDiscountCents
   const total = Math.max(0, subtotal - totalDiscount)
 
   const unavailableCount = lines.filter((l) => !l.available).length
@@ -323,6 +360,7 @@ export async function computeCartTotal(
       tierLabel: bundle.tierLabel,
       nextTier: bundle.nextTier,
     },
+    stacks: { discountCents: stackDiscountCents, applied: stackSets.applied },
     member: {
       tier: membership.tier,
       discountCents: memberDiscountCents,
@@ -349,6 +387,7 @@ function emptyCart(): PricedCart {
       tierLabel: null,
       nextTier: null,
     },
+    stacks: { discountCents: 0, applied: [] },
     member: {
       tier: 'NONE' as MembershipTier,
       discountCents: 0,

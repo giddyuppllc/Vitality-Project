@@ -1,3 +1,4 @@
+import { renewalAmount } from '@/lib/admin/member-price-change'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
@@ -124,10 +125,12 @@ async function doRun() {
 
     const tierKey = m.tier as 'CLUB' | 'PLUS' | 'PREMIUM'
     const planLabel = tierPlanName(tierKey, tierNames)
-    const amountCents =
-      m.monthlyPriceCents > 0
-        ? m.monthlyPriceCents
-        : (await getTierBenefits())[tierKey]?.monthlyPriceCents ?? 0
+    // A new rate the admin moved this member to is billed from this renewal
+    // on (lib/admin/member-price-change); otherwise their locked rate.
+    const { amountCents, promote } = renewalAmount(
+      m,
+      (await getTierBenefits())[tierKey]?.monthlyPriceCents ?? 0,
+    )
     // Belt and braces: a paid tier misconfigured to $0 would otherwise email
     // an invoice asking for nothing. Nobody should ever receive that.
     if (amountCents <= 0) {
@@ -185,7 +188,7 @@ async function doRun() {
 
       await prisma.membership.update({
         where: { id: m.id },
-        data: { pendingInvoiceOrderId: order.id },
+        data: { pendingInvoiceOrderId: order.id, ...(promote ?? {}) },
       })
 
       const html = membershipInvoice({

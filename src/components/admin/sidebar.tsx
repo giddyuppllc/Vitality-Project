@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { Gift, UserPlus } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
-import { Boxes } from 'lucide-react'
+import { Boxes, Layers, Download } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
 import { visibleAdminLinks } from '@/lib/admin/permissions'
@@ -38,6 +38,7 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/stock', label: 'Stock', icon: Boxes },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
   { href: '/admin/pricing', label: 'Pricing & margins', icon: Calculator },
+  { href: '/admin/stacks', label: 'Stacks & bundles', icon: Layers },
   { href: '/admin/pricing-health', label: 'Pricing health', icon: HeartPulse },
   { href: '/admin/membership', label: 'Membership & promos', icon: BadgePercent },
   { href: '/admin/support', label: 'Support', icon: MessageSquare },
@@ -69,6 +70,7 @@ const MORE: NavItem[] = [
   { href: '/admin/returns', label: 'Returns', icon: Undo2 },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
   { href: '/admin/reports', label: 'Sales reports', icon: BarChart2 },
+  { href: '/admin/exports', label: 'Data exports', icon: Download },
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
   { href: '/admin/chats', label: 'AI chat transcripts', icon: Bot },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },

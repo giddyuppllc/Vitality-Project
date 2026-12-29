@@ -5,6 +5,8 @@ import { purgeEdgeHtml } from '@/lib/cloudflare-purge'
 import {
   PAID_TIERS,
   TIER_BENEFITS,
+  DEFAULT_TIER_PERKS,
+  perksFromText,
   tierLabelProblem,
   type PaidTier,
   type TierBenefit,
@@ -86,6 +88,7 @@ async function loadTierBenefits(): Promise<TierBenefitsMap> {
       monthlyCreditCents: tier === 'NONE' ? 0 : credits[tier],
       pointsMultiplierPct: tier === 'NONE' ? 0 : tierMultiplierPct(tier, rules),
       supplyPerks: o?.supplyPerks ?? null,
+      perks: perksFromText(tier, o?.perks),
       active: tier === 'NONE' ? false : (o?.active ?? true),
     }
   }
@@ -105,6 +108,8 @@ export interface TierBenefitInput {
   monthlyCreditCents: number
   pointsMultiplierPct: number
   supplyPerks: string | null
+  /** Membership-page perks; undefined = keep the current list, the default list = reset. */
+  perks?: string[]
   active: boolean
 }
 
@@ -112,6 +117,13 @@ const MULT_KEY: Record<PaidTier, 'vip.points.multClub' | 'vip.points.multPlus' |
   CLUB: 'vip.points.multClub',
   PLUS: 'vip.points.multPlus',
   PREMIUM: 'vip.points.multPremium',
+}
+
+/** The perks list as stored: one per line, or null when it is the default list. */
+function perksText(tier: PaidTier, perks: string[]): string | null {
+  const clean = perks.map((p) => p.trim()).filter(Boolean)
+  if (clean.length === 0) return null
+  return JSON.stringify(clean) === JSON.stringify(DEFAULT_TIER_PERKS[tier]) ? null : clean.join('\n')
 }
 
 /** A tier name that is empty, too long or already used by another tier. */
@@ -139,6 +151,7 @@ export async function saveTierBenefits(tier: PaidTier, input: TierBenefitInput, 
     freeBacAndSyringes: keep<boolean>(input.freeBacAndSyringes, d.freeBacAndSyringes),
     freeShipping: keep<boolean>(input.freeShipping, d.freeShipping),
     supplyPerks: input.supplyPerks?.trim() || null,
+    ...(input.perks === undefined ? {} : { perks: perksText(tier, input.perks) }),
     active: input.active,
     updatedById: adminId,
   }

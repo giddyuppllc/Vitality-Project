@@ -1,6 +1,7 @@
 import type { MembershipTier, Promotion, PromotionItem } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { cached, invalidateTags } from '@/lib/data-cache'
+import { purgeEdgeHtml } from '@/lib/cloudflare-purge'
 import { NO_PROMO, type PromoPricing } from '@/lib/member-price'
 
 /**
@@ -50,6 +51,17 @@ export function loadLivePromotions(): Promise<PromotionWithItems[]> {
 
 export function invalidatePromotions(): void {
   invalidateTags(PROMOTIONS_TAG)
+  // The store banner (bannerText) is in page HTML.
+  purgeEdgeHtml('promotions')
+}
+
+/**
+ * The store-wide banner: the highest-priority live EVERYONE promotion with
+ * banner text, or null. Same for every visitor.
+ */
+export async function liveBanner(now = new Date()): Promise<{ text: string; endsAt: Date } | null> {
+  const p = (await loadLivePromotions()).find((x) => isLive(x, now) && x.audience === 'EVERYONE' && x.bannerText && x.bannerText.trim())
+  return p ? { text: p.bannerText!.trim(), endsAt: p.endsAt } : null
 }
 
 export function isLive(p: Pick<Promotion, 'active' | 'startsAt' | 'endsAt'>, now = new Date()): boolean {
