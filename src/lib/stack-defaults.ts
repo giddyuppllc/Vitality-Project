@@ -1,5 +1,5 @@
 /**
- * The five stacks that were hard-coded in lib/stacks.ts before stacks moved
+ * The original stacks (Recovery, Longevity) that were hard-coded in lib/stacks.ts before stacks moved
  * into the database (admin: /admin/stacks). Real store content, copied into
  * the `stacks` table ONCE — by prisma/migrations-manual/020_admin_merch.sql or,
  * if that was not run, by ensureStacksBootstrapped() on first use. After that
@@ -38,43 +38,6 @@ export const LEGACY_STACKS: LegacyStackDef[] = [
       { productSlug: "nad-plus", defaultVariantName: "500 mg", blurb: "Coenzyme central to mitochondrial function and DNA repair" },
       { productSlug: "mots-c", blurb: "Mitochondrial-derived peptide — metabolic homeostasis" },
       { productSlug: "epithalon", blurb: "Tetrapeptide bioregulator — telomerase research" },
-    ],
-  },
-  {
-    slug: "gh-pulse",
-    name: "GH Pulse Stack",
-    shortDesc: "Synergistic growth-hormone secretagogue research.",
-    description:
-      "CJC-1295 (no DAC) and Ipamorelin combine to drive a clean, pulsatile GH release without cortisol or prolactin elevation. The two most popular GH research peptides paired at supplier-confirmed strengths.",
-    accentClass: "from-sky-500/20 to-cyan-500/10",
-    components: [
-      { productSlug: "cjc-1295-no-dac", blurb: "Modified GRF(1-29) — short half-life GHRH" },
-      { productSlug: "ipamorelin", blurb: "Pentapeptide GH secretagogue — clean pulse" },
-    ],
-  },
-  {
-    slug: "weight-management",
-    name: "Weight Management Stack",
-    shortDesc: "Next-gen GLP-1 + fatty acid transport support.",
-    description:
-      "Retatrutide is a triple-receptor agonist (GLP-1 / GIP / Glucagon) — the next-generation peptide that has eclipsed Semaglutide and Tirzepatide in early metabolic research. Paired with L-Carnitine to support fatty-acid β-oxidation pathways.",
-    accentClass: "from-amber-500/20 to-orange-500/10",
-    components: [
-      { productSlug: "retatrutide", defaultVariantName: "10 mg", blurb: "Triple agonist GLP-1/GIP/Glucagon — body composition research" },
-      { productSlug: "l-carnitine", blurb: "Fatty acid transport — β-oxidation research" },
-    ],
-  },
-  {
-    slug: "skin-renewal",
-    name: "Skin Renewal Stack",
-    shortDesc: "Injectable + topical copper peptide + EGF serum.",
-    description:
-      "Three-vector approach to skin matrix research — systemic GHK-Cu injectable plus a topical GHK-Cu serum and an EGF serum for surface application. Pick a strength for the injectable.",
-    accentClass: "from-rose-500/20 to-pink-500/10",
-    components: [
-      { productSlug: "ghk-cu", defaultVariantName: "200 mg", blurb: "Copper tripeptide — collagen + skin matrix research" },
-      { productSlug: "ghk-cu-serum", blurb: "Topical GHK-Cu — direct surface application" },
-      { productSlug: "egf-serum", blurb: "Epidermal growth factor topical — skin renewal" },
     ],
   },
 ]

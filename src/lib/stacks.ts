@@ -16,7 +16,7 @@ import { LEGACY_STACKS } from '@/lib/stack-defaults'
  * pricing: VOLUME (volume tiers only), PERCENT (x% off each set) or FIXED
  * (a set costs at most the set price — a bundle).
  *
- * The database is the only source. The five stacks that used to be
+ * The database is the only source. The original stacks that used to be
  * hard-coded here are copied in once (lib/stack-defaults,
  * migrations-manual/020_admin_merch.sql).
  *
@@ -62,7 +62,7 @@ export interface StackDef {
 let bootstrapped: Promise<void> | null = null
 
 /**
- * Copy the original five stacks in, once ever (guarded by a site_settings
+ * Copy the original stacks in, once ever (guarded by a site_settings
  * flag that the SQL migration also sets). A stack the owner deletes later is
  * never brought back. Components whose product is not in the catalogue are
  * skipped.
