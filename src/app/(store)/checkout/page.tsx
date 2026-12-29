@@ -50,6 +50,7 @@ interface PricedCart {
   bundle: { qualifyingCount: number; discountCents: number; tierLabel: string | null; discountPct: number; nextTier: { remaining: number; pct: number } | null }
   member: { tier: string; discountCents: number; peptideCreditsApplied?: number; creditDiscountCents?: number }
   promo?: { discountCents: number; labels: string[] }
+  stacks?: { discountCents: number; applied: Array<{ slug: string; name: string; sets: number; discountCents: number }> }
   totalDiscount: number
   total: number
   unavailableCount: number
@@ -198,6 +199,7 @@ export default function CheckoutPage() {
         peptideCreditCents: cart.member.creditDiscountCents ?? 0,
         promoDiscountCents: cart.promo?.discountCents ?? 0,
         promoLabel: cart.promo?.labels.join(' + ') || 'Promotion',
+        stacksApplied: cart.stacks?.applied ?? [],
         totalDiscountCents: cart.totalDiscount,
         finalTotalCents: cart.total,
       }
@@ -667,6 +669,17 @@ export default function CheckoutPage() {
                   }
                 />
               ) : null}
+
+              {/* Stack / bundle set prices */}
+              {discount?.stacksApplied.map((st) =>
+                st.discountCents > 0 ? (
+                  <Row
+                    key={st.slug}
+                    label={<span className="text-emerald-300/90" data-testid="summary-stack-line">{st.name}{st.sets > 1 ? ` × ${st.sets}` : ''}</span>}
+                    value={<span className="text-emerald-300/90 tabular-nums">−{formatPrice(st.discountCents)}</span>}
+                  />
+                ) : null,
+              )}
 
               {/* Auto-applied member permanent discount */}
               {discount?.memberDiscountCents ? (

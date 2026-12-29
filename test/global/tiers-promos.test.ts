@@ -215,7 +215,7 @@ describe('promotion stacking rule (pure)', () => {
   const base = (over: Partial<Promotion> & { items?: PromotionItem[] }): Promotion & { items: PromotionItem[] } => ({
     id: uniq(), name: 'p', kind: 'PERCENT_OFF', audience: 'EVERYONE', tiers: [] as MembershipTier[], percentOff: 10, pointsMultiplierPct: null,
     grantPoints: null, grantCreditCents: null, grantPeptideCredits: null, startsAt: new Date(Date.now() - DAY), endsAt: new Date(Date.now() + DAY),
-    active: true, priority: 0, stackable: false, grantedAt: null, createdById: null, createdAt: new Date(), updatedAt: new Date(), items: [], ...over,
+    active: true, priority: 0, stackable: false, bannerText: null, grantedAt: null, createdById: null, createdAt: new Date(), updatedAt: new Date(), items: [], ...over,
   })
 
   it('highest priority exclusive applies alone; stackables add until an exclusive', () => {

@@ -136,8 +136,15 @@ export default async function AccountMembershipPage() {
             </div>
             <h2 className="text-2xl font-bold">{planLabel}</h2>
             <p className="text-sm text-white/50 mt-0.5">
-              {formatPrice(benefits.monthlyPriceCents)}/month — billed via Zelle
+              {/* Their own locked rate (set when they joined), not the tier's current price for new signups. */}
+              {formatPrice(membership.monthlyPriceCents > 0 ? membership.monthlyPriceCents : benefits.monthlyPriceCents)}/month — billed via Zelle
             </p>
+            {membership.nextMonthlyPriceCents != null && membership.nextMonthlyPriceCents !== membership.monthlyPriceCents && (
+              <p className="text-sm text-amber-200 mt-2" data-testid="membership-rate-notice">
+                Your monthly rate changes to {formatPrice(membership.nextMonthlyPriceCents)} from your next renewal
+                {membership.renewsAt ? ` on ${formatDate(membership.renewsAt)}` : ''}. Anything already invoiced stays the same.
+              </p>
+            )}
           </div>
           <Badge variant={statusTone}>{membership.status.replace('_', ' ')}</Badge>
         </div>

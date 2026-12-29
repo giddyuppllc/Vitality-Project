@@ -21,10 +21,11 @@ export interface ValidateCouponResult {
  *
  * Checks:
  *   - code exists + active
- *   - not expired
+ *   - started (startsAt) and not expired
  *   - under max uses
  *   - rule: min order, product match, category match, new customers only,
- *     members only, tier required, first-purchase only, uses per customer
+ *     members only, membership tiers, loyalty tier required, first-purchase
+ *     only, uses per customer
  *
  * Returns the calculated discount amount (cents) plus freeShipping flag, or
  * an error message.
@@ -45,6 +46,8 @@ export async function validateCoupon(
   if (!discountCode) return { valid: false, discount: 0, error: 'Invalid code' }
   if (!discountCode.active)
     return { valid: false, discount: 0, error: 'Code is inactive' }
+  if (discountCode.startsAt && discountCode.startsAt > new Date())
+    return { valid: false, discount: 0, error: 'This code is not active yet' }
   if (discountCode.expiresAt && discountCode.expiresAt < new Date())
     return { valid: false, discount: 0, error: 'Code has expired' }
   if (
@@ -163,7 +166,19 @@ export async function validateCoupon(
         return { valid: false, discount: 0, error: 'Members-only code' }
     }
 
-    // Tier requirement
+    // Membership tiers — an ACTIVE membership in one of the listed tiers.
+    if (rule.membershipTiers && rule.membershipTiers.length > 0) {
+      if (!context.userId)
+        return { valid: false, discount: 0, error: 'Sign in — this code is for members' }
+      const membership = await prisma.membership.findUnique({
+        where: { userId: context.userId },
+        select: { status: true, tier: true },
+      })
+      if (!membership || membership.status !== 'ACTIVE' || !rule.membershipTiers.includes(membership.tier))
+        return { valid: false, discount: 0, error: 'This code is not valid for your membership' }
+    }
+
+    // Tier requirement (loyalty tier)
     if (rule.tierRequired) {
       if (!context.userId)
         return { valid: false, discount: 0, error: 'Tier-restricted code' }

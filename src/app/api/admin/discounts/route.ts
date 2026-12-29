@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
-import { couponExpiryFromInput, zodMessage } from '@/lib/coupon-admin'
+import { couponExpiryFromInput, couponStartFromInput, zodMessage } from '@/lib/coupon-admin'
 
 const ruleSchema = z
   .object({
@@ -22,6 +22,7 @@ const ruleSchema = z
     autoApply: z.boolean().default(false),
     firstPurchaseOnly: z.boolean().default(false),
     usesPerCustomer: z.number().int().optional().nullable(),
+    membershipTiers: z.array(z.enum(['CLUB', 'PLUS', 'PREMIUM'])).default([]),
   })
   .optional()
 
@@ -35,6 +36,7 @@ const schema = z.object({
   value: z.number().int().min(0),
   minOrder: z.number().int().optional().nullable(),
   maxUses: z.number().int().optional().nullable(),
+  startsAt: z.string().optional().nullable(),
   expiresAt: z.string().optional().nullable(),
   active: z.boolean().default(true),
   rule: ruleSchema,
@@ -64,7 +66,13 @@ export async function POST(req: NextRequest) {
   }
   try {
     const data = schema.parse(await req.json())
-    const { rule, expiresAt, ...base } = data
+    const { rule, expiresAt, startsAt, ...base } = data
+
+    const start = couponStartFromInput(startsAt)
+    const end = couponExpiryFromInput(expiresAt)
+    if (start && end && start >= end) {
+      return NextResponse.json({ error: 'The start date must be before the expiry date' }, { status: 400 })
+    }
 
     const existing = await prisma.discountCode.findUnique({
       where: { code: base.code },
@@ -79,7 +87,8 @@ export async function POST(req: NextRequest) {
     const created = await prisma.discountCode.create({
       data: {
         ...base,
-        expiresAt: couponExpiryFromInput(expiresAt),
+        expiresAt: end,
+        startsAt: start,
         rule: rule
           ? {
               create: {
@@ -94,6 +103,7 @@ export async function POST(req: NextRequest) {
                 autoApply: rule.autoApply ?? false,
                 firstPurchaseOnly: rule.firstPurchaseOnly ?? false,
                 usesPerCustomer: rule.usesPerCustomer ?? null,
+                membershipTiers: rule.membershipTiers ?? [],
               },
             }
           : undefined,

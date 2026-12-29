@@ -12,6 +12,7 @@ import { notFound } from 'next/navigation'
 import { MemberPricingProvider } from '@/components/store/member-pricing'
 import { getShopNavCategories } from '@/lib/catalog'
 import { StoreMotion } from '@/components/store/store-motion'
+import { PromoBanner } from '@/components/store/promo-banner'
 import './store.css'
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
@@ -46,6 +47,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           }}
         />
         <Navbar categories={shopCategories} />
+        {!isTenantRequest && <PromoBanner />}
       </header>
       <main id="main" className="store-main flex-1">{children}</main>
       <Footer categories={shopCategories} />

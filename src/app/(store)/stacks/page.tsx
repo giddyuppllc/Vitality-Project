@@ -8,24 +8,24 @@ import Link from "next/link";
 import Image from "next/image";
 import { Check, Zap, Sparkles, ArrowRight, ShoppingCart } from "lucide-react";
 import { availableStacks } from "@/lib/stack-availability";
+import { getVolumeConfig, ladder } from "@/lib/volume-tiers";
+import { formatPrice } from "@/lib/utils";
 
 // Availability comes from the live catalog on every request.
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "Stacks",
-  description:
-    "Curated multi-peptide stacks. Pick the strength of each component. Automatic bundle discount at checkout — 2 peptides 5% off, 3 → 10%, 4+ → 15%.",
-};
-
-const TIERS = [
-  { count: 2, pct: 5,  label: "5% off"  },
-  { count: 3, pct: 10, label: "10% off" },
-  { count: 4, pct: 15, label: "15% off" },
-];
+export async function generateMetadata() {
+  const TIERS = ladder(await getVolumeConfig());
+  const ladderText = TIERS.map((t, i) => (i === 0 ? `${t.count} peptides ${t.pct}% off` : `${t.count}${t.top ? "+" : ""} → ${t.pct}%`)).join(", ");
+  return {
+    title: "Stacks",
+    description: `Curated multi-peptide stacks. Pick the strength of each component.${ladderText ? ` Automatic bundle discount at checkout — ${ladderText}.` : ""}`,
+  };
+}
 
 export default async function StacksIndexPage() {
-  const stacks = await availableStacks();
+  const [stacks, volume] = await Promise.all([availableStacks(), getVolumeConfig()]);
+  const TIERS = ladder(volume);
   return (
     <div className="min-h-screen text-white">
       <div className="mx-auto max-w-6xl px-6 py-16">
@@ -64,7 +64,7 @@ export default async function StacksIndexPage() {
                 >
                   <span className="flex items-center gap-2 text-sm text-white/85">
                     <span className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-200 text-xs font-bold">
-                      {t.count}{t.count === 4 ? "+" : ""}
+                      {t.count}{t.top ? "+" : ""}
                     </span>
                     peptide{t.count === 1 ? "" : "s"}
                   </span>
@@ -82,8 +82,14 @@ export default async function StacksIndexPage() {
 
         {/* ── Stack cards ─────────────────────────────────────── */}
         <div className="store-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {stacks.map(({ stack: s, count }) => {
-            const tier = TIERS.slice().reverse().find((t) => count >= t.count);
+          {stacks.map(({ stack: s, count, volumeUnits }) => {
+            const tier = TIERS.slice().reverse().find((t) => volumeUnits >= t.count);
+            const chip =
+              s.pricing === "PERCENT" && s.discountPct
+                ? `${s.discountPct}% off the set`
+                : s.pricing === "FIXED" && s.setPriceCents
+                  ? `Bundle ${formatPrice(s.setPriceCents)}`
+                  : tier?.label ?? null;
             return (
               <Link
                 key={s.slug}
@@ -94,7 +100,7 @@ export default async function StacksIndexPage() {
                 <div className={`relative aspect-[5/3] bg-gradient-to-br ${s.accentClass ?? "from-white/[0.06] to-white/[0.02]"} overflow-hidden`}>
                   <div className="absolute inset-0 flex items-center justify-center">
                     <Image
-                      src="/products/vial-default-600.png"
+                      src={s.imageUrl || "/products/vial-default-600.png"}
                       alt={s.name}
                       width={220}
                       height={220}
@@ -106,9 +112,9 @@ export default async function StacksIndexPage() {
                     {count} peptides
                   </div>
                   {/* Tier chip */}
-                  {tier && (
+                  {chip && (
                     <div className="absolute top-3 right-3 rounded-md bg-emerald-500/85 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white font-bold flex items-center gap-1">
-                      <Check className="w-3 h-3" /> {tier.label}
+                      <Check className="w-3 h-3" /> {chip}
                     </div>
                   )}
                 </div>
@@ -129,6 +135,7 @@ export default async function StacksIndexPage() {
         </div>
 
         {/* ── Mix-and-match nudge ─────────────────────────────── */}
+        {TIERS.length > 0 && (
         <div className="mt-12 rounded-2xl border border-white/[0.06] bg-gradient-to-br from-white/[0.04] to-transparent p-6 flex items-start justify-between gap-6 flex-wrap">
           <div className="flex-1 min-w-0">
             <p className="text-xs uppercase tracking-[0.14em] text-white/45 font-semibold flex items-center gap-1.5">
@@ -136,8 +143,9 @@ export default async function StacksIndexPage() {
             </p>
             <h3 className="mt-1 text-xl font-semibold text-white">Build your own bundle</h3>
             <p className="mt-2 text-sm text-white/55 leading-relaxed max-w-2xl">
-              Hit the 4+ tier with any combination. Add a Repair stack peptide, a Longevity peptide,
-              an oral capsule and a Topical — all four count toward the 15% off automatically.
+              Hit the {TIERS[TIERS.length - 1].count}+ tier with any combination of peptides: mix a
+              curated stack with single vials and every qualifying peptide counts toward the{" "}
+              {TIERS[TIERS.length - 1].pct}% off automatically.
             </p>
           </div>
           <Link
@@ -147,6 +155,7 @@ export default async function StacksIndexPage() {
             <ShoppingCart className="w-4 h-4" /> Browse all peptides
           </Link>
         </div>
+        )}
       </div>
     </div>
   );

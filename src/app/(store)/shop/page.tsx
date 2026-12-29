@@ -9,7 +9,7 @@ import { getShopCategoryCards } from "@/lib/catalog";
 
 export const metadata = {
   title: "Shop",
-  description: "Research-grade peptides, oral capsules, topicals, and supplies.",
+  description: "Research-grade peptides.",
 };
 
 export default async function ShopIndexPage() {
@@ -25,7 +25,7 @@ export default async function ShopIndexPage() {
           </p>
           <h1 className="mt-2 text-4xl md:text-5xl font-semibold">Shop by category</h1>
           <p className="mt-3 text-white/55 max-w-xl mx-auto">
-            Research-grade peptides, oral capsules, topicals, and supplies.
+            Research-grade peptides.
             Third-party tested for purity. COA available on request.
           </p>
         </div>

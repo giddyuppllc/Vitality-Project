@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CalendarClock, Gift, Layers, Plus, Save, Trash2, Users, X } from 'lucide-react'
-import { PAID_TIERS, TIER_LABEL_MAX, TIER_TAGLINE_MAX, type PaidTier, type TIER_BENEFITS, type TierBenefit, type TierBenefitsMap } from '@/lib/membership-tiers'
+import { DEFAULT_TIER_PERKS, PAID_TIERS, TIER_LABEL_MAX, TIER_PERKS_MAX, TIER_TAGLINE_MAX, type PaidTier, type TIER_BENEFITS, type TierBenefit, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { isoToLocalInput, localInputToIso } from '@/lib/datetime-local'
 
 type Tab = 'tiers' | 'promos' | 'bulk'
@@ -25,6 +25,7 @@ export interface PromoRow {
   active: boolean
   priority: number
   stackable: boolean
+  bannerText: string | null
   grantedAt: string | null
   createdAt: string
   items: Array<{ productId: string; variantId: string | null; priceCents: number }>
@@ -142,6 +143,7 @@ interface TierDraft {
   freeShipping: boolean
   freeBacAndSyringes: boolean
   supplyPerks: string
+  perks: string
   active: boolean
 }
 const draftOf = (t: TierBenefit): TierDraft => ({
@@ -155,6 +157,7 @@ const draftOf = (t: TierBenefit): TierDraft => ({
   freeShipping: t.freeShipping,
   freeBacAndSyringes: t.freeBacAndSyringes,
   supplyPerks: t.supplyPerks ?? '',
+  perks: (t.perks ?? []).join('\n'),
   active: t.active,
 })
 
@@ -163,8 +166,9 @@ function TiersTab({ tiers, setTiers, defaults, members }: { tiers: TierBenefitsM
     <div className="space-y-4">
       <p className="text-sm text-white/45 max-w-3xl">
         These start from the built-in plan and are what checkout charges, what the membership page promises and what new
-        signups are invoiced. Members already paying keep their locked monthly rate. Closing a tier hides it from the
-        membership page; its members keep their benefits.
+        signups are invoiced. Members already paying keep their locked monthly rate unless you choose to move them to a new
+        price, which is then billed from each member&apos;s next renewal. Closing a tier hides it from the membership page;
+        its members keep their benefits.
       </p>
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {PAID_TIERS.map((t) => (
@@ -181,6 +185,24 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const set = <K extends keyof TierDraft>(k: K, v: TierDraft[K]) => setD((x) => ({ ...x, [k]: v }))
   const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(live))
+  const newPrice = centsOf(d.monthlyPrice)
+  const priceChanged = Number.isFinite(newPrice) && newPrice !== live.monthlyPriceCents
+  const [applyExisting, setApplyExisting] = useState(false)
+  const [reach, setReach] = useState<{ all: number; differ: number } | null>(null)
+  useEffect(() => {
+    if (!priceChanged || newPrice < 100) return setReach(null)
+    let stop = false
+    const t = setTimeout(() => {
+      fetch('/api/admin/membership/tiers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier, monthlyPriceCents: newPrice }) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => !stop && setReach(j))
+        .catch(() => {})
+    }, 300)
+    return () => {
+      stop = true
+      clearTimeout(t)
+    }
+  }, [priceChanged, newPrice, tier])
 
   const save = async () => {
     const label = d.label.trim()
@@ -197,8 +219,12 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
       freeShipping: d.freeShipping,
       freeBacAndSyringes: d.freeBacAndSyringes,
       supplyPerks: d.supplyPerks.trim() || null,
+      perks: d.perks.split('\n').map((l) => l.trim()).filter(Boolean),
+      applyPriceToExisting: priceChanged && applyExisting,
       active: d.active,
     }
+    if (body.perks.length > TIER_PERKS_MAX) return setMsg({ kind: 'err', text: `At most ${TIER_PERKS_MAX} perks per tier.` })
+    if (body.applyPriceToExisting && !confirm(`Move ${reach?.differ ?? 'the'} current ${live.label} member(s) to ${money(newPrice)}/mo? It is billed from each member's next renewal invoice; nothing already invoiced changes. They see a notice on their account.`)) return
     if (Object.values(body).some((v) => typeof v === 'number' && Number.isNaN(v))) return setMsg({ kind: 'err', text: 'Check the numbers — whole numbers for %, credits and multiplier; dollars for prices.' })
     setBusy(true)
     const res = await fetch('/api/admin/membership/tiers', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -207,7 +233,15 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
     if (!res.ok) return setMsg({ kind: 'err', text: j.error ?? 'Save failed' })
     onSaved(j.tiers)
     setD(draftOf(j.tier))
-    setMsg({ kind: 'ok', text: 'Saved — live now.' })
+    setApplyExisting(false)
+    setMsg({
+      kind: 'ok',
+      text: j.existing
+        ? `Saved — live now. ${j.existing.moved} current member(s) move to the new price at their next renewal.`
+        : priceChanged
+          ? 'Saved — live now. New signups pay the new price; current members keep their rate.'
+          : 'Saved — live now.',
+    })
   }
   const resetDefaults = () =>
     setD((x) => ({
@@ -217,6 +251,7 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
       peptideCredits: String(def.freePeptideCreditsPerPeriod),
       freeShipping: def.freeShipping,
       freeBacAndSyringes: def.freeBacAndSyringes,
+      perks: DEFAULT_TIER_PERKS[tier].join('\n'),
     }))
 
   return (
@@ -258,8 +293,29 @@ function TierCard({ tier, live, def, members, onSaved }: { tier: PaidTier; live:
         <Toggle label="Free BAC water + syringes" checked={d.freeBacAndSyringes} onChange={(v) => set('freeBacAndSyringes', v)} />
         <Toggle label="Open to new signups" checked={d.active} onChange={(v) => set('active', v)} />
       </div>
-      <Field label="Supply perks (notes)">
-        <textarea className={`${inputCls} min-h-[60px]`} value={d.supplyPerks} onChange={(e) => set('supplyPerks', e.target.value)} maxLength={500} placeholder="e.g. alcohol prep pads with every order" aria-label={`${live.label} supply perks`} />
+      {priceChanged && (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 space-y-2 text-sm" data-testid={`tier-price-change-${tier}`}>
+          <p className="text-amber-200 font-medium">
+            New price {money(newPrice)}/mo (now {money(live.monthlyPriceCents)})
+          </p>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name={`apply-${tier}`} checked={!applyExisting} onChange={() => setApplyExisting(false)} className="mt-1" />
+            <span className="text-white/75">New signups only. Current members keep the rate they joined at.</span>
+          </label>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name={`apply-${tier}`} checked={applyExisting} onChange={() => setApplyExisting(true)} className="mt-1" />
+            <span className="text-white/75">
+              Also move current members{reach ? ` (${reach.differ} of ${reach.all} pay a different rate)` : ''} to the new price from their next renewal. What they
+              have already been invoiced for never changes; they see a notice on their account.
+            </span>
+          </label>
+        </div>
+      )}
+      <Field label="Perks on the membership page (one per line)" hint="Shown under the discount and free-peptide lines, which follow the numbers above">
+        <textarea className={`${inputCls} min-h-[96px]`} value={d.perks} onChange={(e) => set('perks', e.target.value)} aria-label={`${live.label} perks`} data-testid={`tier-perks-${tier}`} />
+      </Field>
+      <Field label="Supply perks (internal notes)">
+        <textarea className={`${inputCls} min-h-[60px]`} value={d.supplyPerks} onChange={(e) => set('supplyPerks', e.target.value)} maxLength={500} aria-label={`${live.label} supply perks`} />
       </Field>
       <Msg m={msg} />
       <div className="flex flex-wrap gap-2">
@@ -288,6 +344,7 @@ type PromoDraft = {
   active: boolean
   priority: string
   stackable: boolean
+  bannerText: string
   items: Array<{ productId: string; variantId: string | null; price: string }>
 }
 
@@ -297,14 +354,14 @@ const blankDraft = (): PromoDraft => {
   return {
     name: '', kind: 'PERCENT_OFF', audience: 'MEMBERS', tiers: [], percentOff: '10', pointsMultiplierPct: '200',
     grantPoints: '', grantCredit: '', grantPeptideCredits: '', startsAt: isoToLocalInput(now), endsAt: isoToLocalInput(end),
-    active: true, priority: '0', stackable: false, items: [],
+    active: true, priority: '0', stackable: false, bannerText: '', items: [],
   }
 }
 const draftFromRow = (p: PromoRow): PromoDraft => ({
   id: p.id, name: p.name, kind: p.kind, audience: p.audience, tiers: p.tiers as PaidTier[],
   percentOff: String(p.percentOff ?? ''), pointsMultiplierPct: String(p.pointsMultiplierPct ?? ''),
   grantPoints: String(p.grantPoints ?? ''), grantCredit: dollarsIn(p.grantCreditCents), grantPeptideCredits: String(p.grantPeptideCredits ?? ''),
-  startsAt: isoToLocalInput(p.startsAt), endsAt: isoToLocalInput(p.endsAt), active: p.active, priority: String(p.priority), stackable: p.stackable,
+  startsAt: isoToLocalInput(p.startsAt), endsAt: isoToLocalInput(p.endsAt), active: p.active, priority: String(p.priority), stackable: p.stackable, bannerText: p.bannerText ?? '',
   items: p.items.map((i) => ({ productId: i.productId, variantId: i.variantId, price: dollarsIn(i.priceCents) })),
 })
 
@@ -348,6 +405,7 @@ function PromosTab({ initial, products, tiers, members }: { initial: PromoRow[];
     active: d.active,
     priority: intOf(d.priority),
     stackable: d.stackable,
+    bannerText: d.audience === 'EVERYONE' && d.kind !== 'GRANT' ? d.bannerText.trim() || null : null,
     items: d.kind === 'FIXED_PRICE' ? d.items.map((i) => ({ productId: i.productId, variantId: i.variantId, priceCents: centsOf(i.price) })) : [],
   })
 
@@ -596,6 +654,11 @@ function PromoEditor({ draft, setDraft, onSave, onCancel, products, tiers, membe
           <input className={inputCls} inputMode="numeric" value={draft.priority} onChange={(e) => set('priority', e.target.value)} />
         </Field>
       </div>
+      {draft.audience === 'EVERYONE' && draft.kind !== 'GRANT' && (
+        <Field label="Store banner (optional)" hint="Shown at the top of every store page while the promotion is live. Empty = no banner.">
+          <input className={inputCls} value={draft.bannerText} maxLength={140} onChange={(e) => set('bannerText', e.target.value)} aria-label="Store banner text" data-testid="promo-banner-text" />
+        </Field>
+      )}
 
       {draft.kind === 'FIXED_PRICE' && (
         <div className="space-y-2">
