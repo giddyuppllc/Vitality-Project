@@ -29,6 +29,8 @@ const schema = z.discriminatedUnion('op', [
     // Events upgrade (optional: omitted = unchanged)
     kind: z.enum(EVENT_KINDS).optional(),
     capacity: z.number().int().min(1).max(100_000).nullish(),
+    // Questions ahead of the session: null = by type (Live Q&A, Office hours).
+    questionsEnabled: z.boolean().nullable().optional(),
     recordingUrl: z
       .string()
       .trim()
@@ -67,6 +69,7 @@ export async function POST(req: NextRequest) {
         ...(d.repeatMonthly !== undefined ? { repeatMonthly: d.repeatMonthly } : {}),
         ...(d.kind !== undefined ? { kind: d.kind } : {}),
         ...(d.capacity !== undefined ? { capacity: d.capacity || null } : {}),
+        ...(d.questionsEnabled !== undefined ? { questionsEnabled: d.questionsEnabled } : {}),
       }
       let recording: { recordingUrl: string | null; recordingAddedAt?: Date | null } | null = null
       if (d.recordingUrl !== undefined) {

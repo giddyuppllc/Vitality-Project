@@ -37,9 +37,10 @@ export default async function FeedPage({
   ])
   const current = following ? null : (spaces.find((s) => s.slug === space) ?? null)
   // A private space the viewer is not in: they see what it is and can ask to join.
-  const locked = !!current && current.visibility === 'PRIVATE' && current.myStatus !== 'ACTIVE' && !viewer.isAdmin
+  const tierLocked = !!current && current.tierLocked
+  const locked = tierLocked || (!!current && current.visibility === 'PRIVATE' && current.myStatus !== 'ACTIVE' && !viewer.isAdmin)
   const moderatesHere = current ? await isSpaceModerator(viewer, current.id) : false
-  const postable = spaces.filter((s) => (viewer.isAdmin || !s.adminOnly) && (s.visibility === 'OPEN' || s.myStatus === 'ACTIVE' || viewer.isAdmin))
+  const postable = spaces.filter((s) => !s.tierLocked && (viewer.isAdmin || !s.adminOnly) && (s.visibility === 'OPEN' || s.myStatus === 'ACTIVE' || viewer.isAdmin))
   const showOnboarding = !!steps && !q && !space && !following && steps.some((s) => !s.done)
   const empty = q ? VIP_COPY.empty.search : current ? VIP_COPY.empty.space : VIP_COPY.empty.feed
 
@@ -99,7 +100,7 @@ export default async function FeedPage({
           <Link href={`/spaces/${current.slug}`} className="vip-focus text-sm text-white/55 hover:text-white">
             {current.memberCount} member{current.memberCount === 1 ? '' : 's'}
           </Link>
-          <SpaceJoinButton slug={current.slug} name={current.name} initial={current.myStatus} isPrivate={current.visibility === 'PRIVATE'} size="sm" />
+          {!current.tierLocked && <SpaceJoinButton slug={current.slug} name={current.name} initial={current.myStatus} isPrivate={current.visibility === 'PRIVATE'} size="sm" />}
         </div>
       )}
 
@@ -156,7 +157,17 @@ export default async function FeedPage({
         </section>
       )}
 
-      {locked ? (
+      {tierLocked ? (
+        <div className="vip-surface p-5 text-sm text-white/65">
+          <p className="flex items-center gap-2 font-semibold text-white">
+            <Lock className="h-4 w-4 text-amber-200" aria-hidden="true" /> {VIP_COPY.spaces.tierLockedTitle}
+          </p>
+          <p className="mt-1">
+            {VIP_COPY.spaces.tierLocked}{' '}
+            <Link href="/membership" className="vip-focus rounded font-semibold text-brand-300 hover:text-brand-200">{VIP_COPY.spaces.seeLevels}</Link>
+          </p>
+        </div>
+      ) : locked ? (
         <div className="vip-surface p-5 text-sm text-white/65">
           <p className="flex items-center gap-2 font-semibold text-white">
             <Lock className="h-4 w-4 text-amber-200" aria-hidden="true" /> This space is private

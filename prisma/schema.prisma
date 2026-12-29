@@ -1927,6 +1927,9 @@ model VipSpace {
   // OPEN (default when null) | PRIVATE: posts only for its members and the team (migration 016).
   visibility  String?
   members     VipSpaceMember[]
+  // Lowest membership level that can see and post in the space; null = every
+  // level (migration 021). Admins always see it.
+  minTier     MembershipTier?
 
   @@map("vip_spaces")
 }
@@ -2195,6 +2198,10 @@ model VipEvent {
   libraryResource  VipResource?
   // Attendance roster (migration 015): who joined, and the team's call.
   attendance       VipEventAttendance[]
+  // Members can send questions ahead of the session (migration 021).
+  // null = by type: Live Q&A and Office hours take questions.
+  questionsEnabled Boolean?
+  questions        VipEventQuestion[]
 
   @@index([startsAt])
   @@index([seriesId, startsAt])
@@ -3706,4 +3713,62 @@ model VipLinkPreview {
   fetchedAt   DateTime @default(now())
 
   @@map("vip_link_previews")
+}
+
+// Questions members send ahead of a live session (migration 021). The team
+// works through them in level order (the member's level when they asked),
+// then oldest first.
+model VipEventQuestion {
+  id         String         @id @default(cuid())
+  eventId    String
+  userId     String
+  body       String         @db.Text
+  tier       MembershipTier
+  // OPEN | ANSWERED | HIDDEN
+  status     String         @default("OPEN")
+  answeredAt DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  event      VipEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, status])
+  @@index([userId])
+  @@map("vip_event_questions")
+}
+
+// Team line (migration 021): a private thread between one member and the
+// Vitality team — the "direct line to the team" level perk. Any admin answers
+// from /admin/vip/team-line; the member sees the team, never a named admin.
+model VipTeamThread {
+  id            String           @id @default(cuid())
+  userId        String
+  subject       String
+  // OPEN | CLOSED
+  status        String           @default("OPEN")
+  // Who wrote last: MEMBER (waiting on the team) | TEAM
+  lastFrom      String           @default("MEMBER")
+  lastMessageAt DateTime         @default(now())
+  memberReadAt  DateTime?
+  teamReadAt    DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  messages      VipTeamMessage[]
+
+  @@index([userId, lastMessageAt])
+  @@index([status, lastMessageAt])
+  @@map("vip_team_threads")
+}
+
+model VipTeamMessage {
+  id        String        @id @default(cuid())
+  threadId  String
+  authorId  String
+  fromTeam  Boolean       @default(false)
+  body      String        @db.Text
+  createdAt DateTime      @default(now())
+  thread    VipTeamThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("vip_team_messages")
 }

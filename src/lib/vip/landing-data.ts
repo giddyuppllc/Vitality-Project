@@ -4,6 +4,7 @@ import { TIER_BENEFITS_TAG } from '@/lib/tier-benefits'
 import { getTierRewardSettings } from '@/lib/vip/rewards'
 import { getVipSettings } from '@/lib/vip/settings'
 import { getEarningRules } from '@/lib/vip/earning'
+import { getLevelInclusions } from '@/lib/vip/levels'
 
 /**
  * Everything the public clubhouse landing (src/app/vip/page.tsx) reads from
@@ -20,7 +21,7 @@ const VIP_LANDING_TTL_MS = 60_000
 const VIP_LANDING_STALE_MS = 60 * 60_000
 
 async function loadLandingData() {
-  const [credits, settings, rules, courses, tracks, upcoming] = await Promise.all([
+  const [credits, settings, rules, courses, tracks, upcoming, inclusions] = await Promise.all([
     getTierRewardSettings(),
     getVipSettings(),
     getEarningRules(),
@@ -35,8 +36,10 @@ async function loadLandingData() {
       select: { minTier: true, startsAt: true },
       take: 100,
     }),
+    // What opens at each level (courses, monthly sessions, spaces, Team line).
+    getLevelInclusions(),
   ])
-  return { credits, settings, rules, courses, tracks, upcoming }
+  return { credits, settings, rules, courses, tracks, upcoming, inclusions }
 }
 
 export async function getVipLandingData() {

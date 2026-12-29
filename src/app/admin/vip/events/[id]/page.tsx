@@ -7,6 +7,8 @@ import { formatDate } from '@/lib/utils'
 import { eventRoster } from '@/lib/vip/attendance'
 import { getEarningRule } from '@/lib/vip/earning'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
+import { listQuestionsForTeam, takesQuestions } from '@/lib/vip/event-questions'
+import { getTierLabels } from '@/lib/tier-benefits'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,9 +23,11 @@ const when = (iso: string | null) =>
 export default async function AdminVipEventRosterPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdminPage()
   const { id } = await params
-  const event = await prisma.vipEvent.findUnique({ where: { id }, select: { id: true, title: true, startsAt: true, endsAt: true, capacity: true, cancelledAt: true } })
+  const event = await prisma.vipEvent.findUnique({ where: { id }, select: { id: true, title: true, startsAt: true, endsAt: true, capacity: true, cancelledAt: true, kind: true, questionsEnabled: true } })
   if (!event) notFound()
-  const [roster, rule] = await Promise.all([eventRoster(id), getEarningRule('vip.points.event')])
+  const [roster, rule, questions, tierNames] = await Promise.all([eventRoster(id), getEarningRule('vip.points.event'), listQuestionsForTeam(id), getTierLabels()])
+  const qEndpoint = `/api/admin/vip/events/${id}/questions`
+  const openQ = questions.filter((q) => q.status === 'OPEN').length
   const started = event.startsAt.getTime() - 15 * 60e3 <= Date.now()
   const going = roster.filter((r) => r.rsvp === 'GOING').length
   const waitlist = roster.filter((r) => r.rsvp === 'WAITLIST').length
@@ -137,6 +141,37 @@ export default async function AdminVipEventRosterPage({ params }: { params: Prom
             </tbody>
           </table>
         </div>
+      </div>
+      <div className="glass rounded-2xl p-5" data-testid="event-questions">
+        <h3 className="font-semibold">Questions from members</h3>
+        <p className="mt-1 text-sm text-white/45">
+          {takesQuestions(event)
+            ? `Sent ahead of the session — highest level first, then oldest. ${openQ} still open. Members see only their own questions; marking one answered sends them an in-app note.`
+            : 'This session does not take questions ahead of time. Turn them on in the event’s form (Questions ahead of the session).'}
+        </p>
+        {questions.length === 0 ? (
+          <p className="mt-4 text-sm text-white/30">No questions yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-white/5">
+            {questions.map((q) => (
+              <li key={q.id} className={q.status === 'OPEN' ? 'py-3' : 'py-3 opacity-60'} data-testid="question-row">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm">
+                    <Link href={`/admin/vip/members/${q.member.id}`} className="font-medium hover:underline">{q.member.displayName}</Link>
+                    <span className="text-white/40"> · {tierNames[q.tier]} · {when(q.createdAt)}</span>
+                  </p>
+                  <span className="text-xs text-white/45">{q.status === 'ANSWERED' ? `Answered ${when(q.answeredAt)}` : q.status === 'HIDDEN' ? 'Hidden' : 'Open'}</span>
+                </div>
+                <p className="mt-1 whitespace-pre-line text-sm text-white/80">{q.body}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {q.status !== 'ANSWERED' && <AdminActionButton endpoint={qEndpoint} tone="primary" label="Answered" body={{ questionId: q.id, status: 'ANSWERED' }} />}
+                  {q.status !== 'HIDDEN' && <AdminActionButton endpoint={qEndpoint} label="Hide" body={{ questionId: q.id, status: 'HIDDEN' }} />}
+                  {q.status !== 'OPEN' && <AdminActionButton endpoint={qEndpoint} label="Reopen" body={{ questionId: q.id, status: 'OPEN' }} />}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

@@ -3,7 +3,7 @@ import { Lock, Megaphone, Shield, Users } from 'lucide-react'
 import { requireVipPage } from '@/lib/vip/page-gate'
 import { listSpaceCards } from '@/lib/vip/spaces'
 import { SpaceJoinButton } from '@/components/vip/spaces'
-import { EmptyState, PageHeader } from '@/components/vip/ui'
+import { EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Spaces' }
@@ -22,6 +22,7 @@ export default async function SpacesPage() {
           # {s.name}
           {s.visibility === 'PRIVATE' && <Lock className="h-3.5 w-3.5 text-amber-200" aria-label="Private" />}
           {s.adminOnly && <Megaphone className="h-3.5 w-3.5 text-brand-200" aria-label="Team posts only" />}
+          {s.minTier && s.minTier !== 'CLUB' && <TierBadge tier={s.minTier} />}
         </Link>
         {s.description && <p className="mt-0.5 line-clamp-2 text-sm text-white/60">{s.description}</p>}
         <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-white/50">
@@ -30,7 +31,13 @@ export default async function SpacesPage() {
           {s.pendingCount > 0 && <Link href={`/spaces/${s.slug}`} className="text-amber-200 hover:underline">{s.pendingCount} waiting to join</Link>}
         </p>
       </div>
-      <SpaceJoinButton slug={s.slug} name={s.name} initial={s.myStatus} isPrivate={s.visibility === 'PRIVATE'} size="sm" />
+      {s.tierLocked && s.minTier ? (
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-white/65">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Opens at <TierBadge tier={s.minTier} />
+        </span>
+      ) : (
+        <SpaceJoinButton slug={s.slug} name={s.name} initial={s.myStatus} isPrivate={s.visibility === 'PRIVATE'} size="sm" />
+      )}
     </li>
   )
 
@@ -38,7 +45,7 @@ export default async function SpacesPage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Spaces" intro="Groups inside the Clubhouse. Join the ones you care about; private spaces open once a moderator lets you in." />
       {spaces.length === 0 ? (
-        <EmptyState title="No spaces yet">The team adds spaces here. Until then, everything lives in the main feed.</EmptyState>
+        <EmptyState title="No spaces yet">Posts live in the main feed. Spaces the team adds show up here.</EmptyState>
       ) : (
         <div className="space-y-6">
           {mine.length > 0 && (

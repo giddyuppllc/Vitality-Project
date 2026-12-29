@@ -17,6 +17,8 @@ export interface ShellViewer {
   tier: MembershipTier
   isAdmin: boolean
   suspended: boolean
+  /** The member's level opens the Team line (lib/vip/levels.ts). */
+  teamLine?: boolean
 }
 
 type Badges = Partial<Record<VipNavBadge, number>>
@@ -71,7 +73,7 @@ export function VipShell({
   // Messages unread stays live (polled); every Messages badge reads this one count.
   const messages = useUnreadMessages(initialBadges.messages ?? 0, !viewer.suspended)
   const badges: Badges = { ...initialBadges, messages }
-  const nav = visibleNav({ suspended: viewer.suspended })
+  const nav = visibleNav({ suspended: viewer.suspended, teamLine: !!viewer.teamLine })
   const tabs = nav.filter((n) => n.tab).slice(0, 5)
   const sections = navSections(nav)
   const sheetItems = nav.filter((n) => !n.tab)

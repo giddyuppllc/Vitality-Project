@@ -29,6 +29,8 @@ export const LIMITS = {
   invite: { limit: 10, windowMs: 60 * 60_000 },
   poll: { limit: 60, windowMs: 60_000 },
   typing: { limit: 30, windowMs: 60_000 },
+  teamline: { limit: 20, windowMs: 60 * 60_000 },
+  question: { limit: 10, windowMs: 60 * 60_000 },
 } as const
 
 export const MAX_POST_CHARS = 5000

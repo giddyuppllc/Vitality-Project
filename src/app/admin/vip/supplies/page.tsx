@@ -24,7 +24,7 @@ export default async function AdminVipSuppliesPage() {
         <h2 className="mb-1 font-semibold">Supplies</h2>
         <p className="mb-4 text-sm text-white/40">
           Sanitary and research supplies members see on vitalityproject.vip/supplies, each with its Amazon affiliate link. Paste a link when you have
-          one; until then the card says “Link coming soon”. Use Hide to take an item down (it keeps its link and place).
+          one; until then the card lists the item without a button. Use Hide to take an item down (it keeps its link and place).
         </p>
         {groups.length === 0 ? (
           <p className="text-sm text-white/40">No supplies yet. Add the first one with the form.</p>

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Apple, BookOpen, Bookmark, CalendarDays, Compass, Dumbbell, FlaskConical, Gift, Handshake, HeartPulse, Home, Library, MessageCircle, MessagesSquare,
+  Apple, BookOpen, Bookmark, CalendarDays, Compass, Crown, Dumbbell, FlaskConical, Gift, Handshake, HeartPulse, Home, Library, MessageCircle, MessageSquareHeart, MessagesSquare,
   PackageCheck, Settings, ShieldCheck, UserRound, Users,
 } from 'lucide-react'
 
@@ -27,6 +27,7 @@ import {
  *   exclude          → path prefixes owned by another item
  *   public: true     → a public clubhouse page outside the members' shell
  *                      (src/app/vip/<href>, e.g. the research-hygiene guides)
+ *   teamLine: true   → shown only when the member's level opens the Team line
  *
  * Every href is a real route; test/vip/events-library-pwa.test.ts checks each
  * one has a page.
@@ -65,6 +66,8 @@ export interface VipNavItem {
   public?: boolean
   /** One line for the More sheet. */
   hint?: string
+  /** Only when the member's level opens the Team line. */
+  teamLine?: boolean
 }
 
 export const VIP_NAV: VipNavItem[] = [
@@ -87,6 +90,8 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'lifestyle', href: '/fitness/lifestyle', label: 'Lifestyle', icon: Apple, section: 'explore', hint: 'Nutrition, recovery, sleep and mindset' },
   { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Earn and spend points nearby' },
   { key: 'supplies', href: '/supplies', label: 'Supplies', icon: PackageCheck, section: 'supplies', hint: 'Sanitary and research supplies' },
+  { key: 'membership', href: '/membership', label: 'My membership', icon: Crown, section: 'account', hint: 'Your level and what it includes' },
+  { key: 'team-line', href: '/team-line', label: 'Team line', icon: MessageSquareHeart, section: 'account', teamLine: true, hint: 'A private line to the Vitality team' },
   { key: 'profile', href: '/profile', label: 'Profile', icon: UserRound, section: 'account', hint: 'Your photo, bio and privacy' },
   { key: 'settings', href: '/settings', label: 'Settings', icon: Settings, section: 'account', hint: 'Notifications, app and account' },
 ]
@@ -96,8 +101,8 @@ export function navSections(items: VipNavItem[]): { key: VipNavSection; label: s
   return VIP_NAV_SECTIONS.map((s) => ({ ...s, items: items.filter((i) => i.section === s.key) })).filter((s) => s.items.length > 0)
 }
 
-export function visibleNav(opts: { suspended: boolean }): VipNavItem[] {
-  return VIP_NAV.filter((n) => !(opts.suspended && n.community))
+export function visibleNav(opts: { suspended: boolean; teamLine?: boolean }): VipNavItem[] {
+  return VIP_NAV.filter((n) => !(opts.suspended && n.community) && !(n.teamLine && !opts.teamLine))
 }
 
 const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(`${p}/`)

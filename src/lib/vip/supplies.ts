@@ -45,9 +45,8 @@ export const SUPPLIES_COPY = {
   },
   /** `tiers`: the live names of the tiers that include free BAC water + syringes ("Plus and Premium"). */
   memberFreebies: (tiers: string) => `${tiers} members still receive bacteriostatic water and syringes free with every store order.`,
-  comingSoon: 'Link coming soon',
   buy: 'On Amazon',
-  empty: 'The supplies list is being put together. Check back soon.',
+  empty: 'No supplies are listed right now. Items the team adds appear here with a link to their listing.',
   learn: 'New to clean technique? Read the research hygiene guides',
 } as const
 

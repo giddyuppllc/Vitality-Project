@@ -350,6 +350,7 @@ export async function ensureEventSeries(now: Date, dryRun: boolean): Promise<Ser
         seriesId,
         kind: e.kind,
         capacity: e.capacity,
+        questionsEnabled: e.questionsEnabled,
       },
     })
   }

@@ -99,6 +99,13 @@ import * as spaceApi from '@/app/api/vip/spaces/[slug]/route'
 import * as spaceModerate from '@/app/api/vip/spaces/moderate/route'
 import * as postHistoryApi from '@/app/api/vip/posts/[id]/history/route'
 import * as adminFilters from '@/app/api/admin/vip/filters/route'
+// Clubhouse gaps (feat/vip-gaps, migration 021)
+import * as teamLine from '@/app/api/vip/team-line/route'
+import * as teamThread from '@/app/api/vip/team-line/[id]/route'
+import * as eventQuestions from '@/app/api/vip/events/[id]/questions/route'
+import * as adminTeamLine from '@/app/api/admin/vip/team-line/route'
+import * as adminEventQuestions from '@/app/api/admin/vip/events/[id]/questions/route'
+import * as adminLevels from '@/app/api/admin/vip/levels/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -207,6 +214,14 @@ const CASES: Case[] = [
   { name: 'POST /spaces/moderate', gate: 'community', run: () => h(spaceModerate.POST)(req('/api/vip/spaces/moderate', { body: { postId: 'missing', action: 'hide' } }), ctx({})) },
   { name: 'GET /posts/:id/history', gate: 'community', run: () => h(postHistoryApi.GET)(req(`/api/vip/posts/${postId}/history`), ctx({ id: postId })) },
   { name: 'POST /posts/:id/poll', gate: 'community', run: () => h(postPoll.POST)(req(`/api/vip/posts/${postId}/poll`, { body: { optionId: null } }), ctx({ id: postId })) },
+  // Team line: member gate; starting a conversation also needs the Team line level (403 below it, not a gate refusal).
+  { name: 'GET /team-line', gate: 'member', run: () => h(teamLine.GET)(req('/api/vip/team-line'), ctx({})) },
+  { name: 'POST /team-line', gate: 'member', passed: [201, 403], run: () => h(teamLine.POST)(req('/api/vip/team-line', { body: { subject: 'Gate test', body: 'gate test message body' } }), ctx({})) },
+  { name: 'GET /team-line/:id', gate: 'member', run: () => h(teamThread.GET)(req('/api/vip/team-line/missing'), ctx({ id: 'missing' })) },
+  { name: 'POST /team-line/:id', gate: 'member', run: () => h(teamThread.POST)(req('/api/vip/team-line/missing', { body: { body: 'x' } }), ctx({ id: 'missing' })) },
+  { name: 'GET /events/:id/questions', gate: 'member', run: () => h(eventQuestions.GET)(req('/api/vip/events/missing/questions'), ctx({ id: 'missing' })) },
+  { name: 'POST /events/:id/questions', gate: 'member', run: () => h(eventQuestions.POST)(req('/api/vip/events/missing/questions', { body: { body: 'gate question?' } }), ctx({ id: 'missing' })) },
+  { name: 'DELETE /events/:id/questions', gate: 'member', run: () => h(eventQuestions.DELETE)(req('/api/vip/events/missing/questions', { method: 'DELETE', body: { questionId: 'missing' } }), ctx({ id: 'missing' })) },
 ]
 
 const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
@@ -251,6 +266,12 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'GET event attendance', run: () => h(adminAttendance.GET)(req('/api/admin/vip/events/x/attendance'), ctx({ id: 'x' })) },
   { name: 'POST event attendance', run: () => h(adminAttendance.POST)(req('/api/admin/vip/events/x/attendance', { body: { userId: 'x', status: 'ATTENDED' } }), ctx({ id: 'x' })) },
   { name: 'POST member badges', run: () => h(adminBadges.POST)(req('/api/admin/vip/members/x/badges', { body: { op: 'revoke', badgeKey: 'x' } }), ctx({ id: 'x' })) },
+  { name: 'GET team line', run: () => h(adminTeamLine.GET)(req('/api/admin/vip/team-line'), ctx({})) },
+  { name: 'POST team line', run: () => h(adminTeamLine.POST)(req('/api/admin/vip/team-line', { body: { op: 'close', id: 'x' } }), ctx({})) },
+  { name: 'GET event questions', run: () => h(adminEventQuestions.GET)(req('/api/admin/vip/events/x/questions'), ctx({ id: 'x' })) },
+  { name: 'POST event questions', run: () => h(adminEventQuestions.POST)(req('/api/admin/vip/events/x/questions', { body: { questionId: 'x', status: 'ANSWERED' } }), ctx({ id: 'x' })) },
+  { name: 'GET levels', run: () => h(adminLevels.GET)(req('/api/admin/vip/levels'), ctx({})) },
+  { name: 'PUT levels', run: () => h(adminLevels.PUT)(req('/api/admin/vip/levels', { method: 'PUT', body: { teamLine: 'PREMIUM' } }), ctx({})) },
   { name: 'PUT notifications', run: () => h(adminNotifications.PUT)(req('/api/admin/vip/notifications', { method: 'PUT', body: { changes: [{ key: 'event.announced', channel: 'email', on: true }] } }), ctx({})) },
 ]
 
@@ -312,6 +333,7 @@ describe('members-only gating — every clubhouse API', () => {
         'fitness/workouts/route.ts',
         'invites/route.ts', 'posts/[id]/poll/route.ts',
         'spaces/route.ts', 'spaces/[slug]/route.ts', 'spaces/moderate/route.ts', 'posts/[id]/history/route.ts',
+        'team-line/route.ts', 'team-line/[id]/route.ts', 'events/[id]/questions/route.ts',
       ].sort(),
     )
   })
@@ -391,9 +413,11 @@ describe('members-only gating — every clubhouse API', () => {
       expect([401].includes(res.status), c.name).toBe(false)
       if (res.status === 403) {
         // only an ownership check may 403 an active member (editing someone else's post),
-        // or the invite email while the owner has it switched off (its default)
-        expect(['PATCH /posts/:id', 'DELETE /posts/:id', 'POST /invites'], c.name).toContain(c.name)
+        // or the invite email while the owner has it switched off (its default),
+        // or starting a Team line conversation below the Team line level
+        expect(['PATCH /posts/:id', 'DELETE /posts/:id', 'POST /invites', 'POST /team-line'], c.name).toContain(c.name)
         if (c.name === 'POST /invites') expect((await res.json()).code).toBe('invites_off')
+        if (c.name === 'POST /team-line') expect((await res.json()).error).toMatch(/higher membership level/)
       }
     }
   })

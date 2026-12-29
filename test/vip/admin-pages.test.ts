@@ -31,6 +31,9 @@ import MemberRecord from '@/app/admin/vip/members/[id]/page'
 import ReferralsPage from '@/app/admin/vip/rewards/referrals/page'
 import FiltersPage from '@/app/admin/vip/filters/page'
 import InsightsPage from '@/app/admin/vip/insights/page'
+import LevelsPage from '@/app/admin/vip/levels/page'
+import TeamLinePage from '@/app/admin/vip/team-line/page'
+import TeamThreadPage from '@/app/admin/vip/team-line/[id]/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -74,6 +77,9 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/rewards/referrals', () => ReferralsPage({ searchParams: Promise.resolve({}) })],
   ['/admin/vip/filters', () => FiltersPage()],
   ['/admin/vip/insights', () => InsightsPage({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/levels', () => LevelsPage()],
+  ['/admin/vip/team-line', () => TeamLinePage({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/team-line/[id]', () => TeamThreadPage({ params: Promise.resolve({ id: 'nope' }) })],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {

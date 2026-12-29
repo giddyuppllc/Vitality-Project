@@ -135,6 +135,8 @@ Columns: key · trigger · recipient · channel (default) · email subject (exam
 | **Community** | | | | | | | | |
 | `space.join_request` | A member asks to join a private space | The space’s moderators and the team | in-app (on) | — | transactional | — | `vip.notify.space.join_request.inapp` | new |
 | `space.request_approved` | A moderator approves the member’s request to join a private space | Member | in-app (on) | — | transactional | — | `vip.notify.space.request_approved.inapp` | new |
+| `teamline.reply` | An admin answers the member’s Team line conversation | Member | email (off) + in-app (on) | The Vitality team replied: {subject} | transactional | — | `vip.notify.teamline.reply.email`<br>`vip.notify.teamline.reply.inapp` | new |
+| `event.question_answered` | The team marks a question the member sent ahead of a session as answered | Member | in-app (on) | — | transactional | — | `vip.notify.event.question_answered.inapp` | new |
 | **Academy** | | | | | | | | |
 | `academy.enrolled` | First lesson completed in a course | Member | email (off) + in-app (on) | You started {course} | marketing | learning | `vip.notify.academy.enrolled.email`<br>`vip.notify.academy.enrolled.inapp` | new |
 | `academy.course_unlocked` | A course is unlocked with points, a reward or by the team (Zelle purchases use the existing email) | Member | email (off) + in-app (on) | {course} is open | transactional | — | `vip.notify.academy.course_unlocked.email`<br>`vip.notify.academy.course_unlocked.inapp` | new |
@@ -163,6 +165,7 @@ Columns: key · trigger · recipient · channel (default) · email subject (exam
 | `admin.event_capacity` | A session reaches 80% of its seats, and again when full | Admins | email (off) + in-app (on) | {title} is {pct}% full | optional (team) | staff | `vip.notify.admin.event_capacity.email`<br>`vip.notify.admin.event_capacity.inapp` | new |
 | `admin.redemption_requested` | A member redeems a reward that needs the team (product, merch, experience) | Admins | email (off) + in-app (on) | Reward request: {reward} | optional (team) | staff | `vip.notify.admin.redemption_requested.email`<br>`vip.notify.admin.redemption_requested.inapp` | new |
 | `admin.failed_emails` | Daily, when any clubhouse email failed in the last 24 hours | Admins | email (off) + in-app (on) | {n} Clubhouse emails failed | optional (team) | staff | `vip.notify.admin.failed_emails.email`<br>`vip.notify.admin.failed_emails.inapp` | new |
+| `admin.teamline_message` | A member starts a Team line conversation or replies in one | Admins | email (off) + in-app (on) | New on the Team line: {subject} | optional (team) | staff | `vip.notify.admin.teamline_message.email`<br>`vip.notify.admin.teamline_message.inapp` | new |
 
 "existing" = the email existed before this work (it now also has an in-app line
 where the registry shows one, and an admin switch). Everything else is new.

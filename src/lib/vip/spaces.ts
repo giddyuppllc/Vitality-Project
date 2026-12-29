@@ -1,7 +1,7 @@
-import type { Prisma } from '@prisma/client'
+import type { MembershipTier, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
-import type { VipViewer } from './access'
+import { tierAllows, type VipViewer } from './access'
 import { blockedIdSet } from './blocks'
 
 /**
@@ -16,6 +16,10 @@ import { blockedIdSet } from './blocks'
  *    remove members, and hide / restore posts in their space (logged as
  *    moderation like any team action). adminOnly spaces still take posts
  *    from the team only.
+ *  • LEVEL-GATED spaces (vip_spaces.minTier, migration 021): only members
+ *    at that level or above (and the team) see the posts, join or post —
+ *    the same "not visible" rule as a private space, everywhere. Members
+ *    below the level see the space's name and the level it opens at.
  */
 
 export type SpaceVisibility = 'OPEN' | 'PRIVATE'
@@ -23,14 +27,29 @@ export type SpaceRole = 'MEMBER' | 'MODERATOR'
 
 export const visibilityOf = (v: string | null | undefined): SpaceVisibility => (v === 'PRIVATE' ? 'PRIVATE' : 'OPEN')
 
-/** Ids of private spaces the viewer may NOT see (empty for the team). */
-export async function hiddenSpaceIds(viewer: Pick<VipViewer, 'userId' | 'isAdmin'>): Promise<string[]> {
+/** Who is asking: the team sees every space; members by membership and level. */
+export type SpaceViewer = Pick<VipViewer, 'userId' | 'isAdmin' | 'accessTier'>
+
+/** Does the viewer's level open a space with this minimum level? (null = every level) */
+export function tierOpensSpace(viewer: Pick<VipViewer, 'isAdmin' | 'accessTier'>, minTier: MembershipTier | null | undefined): boolean {
+  return viewer.isAdmin || !minTier || tierAllows(viewer.accessTier, minTier)
+}
+
+/** Ids of spaces the viewer may NOT see: private ones they are not in, and ones above their level (empty for the team). */
+export async function hiddenSpaceIds(viewer: SpaceViewer): Promise<string[]> {
   if (viewer.isAdmin) return []
   const rows = await prisma.vipSpace.findMany({
-    where: { visibility: 'PRIVATE', NOT: { members: { some: { userId: viewer.userId, status: 'ACTIVE' } } } },
-    select: { id: true },
+    where: {
+      OR: [
+        { visibility: 'PRIVATE', NOT: { members: { some: { userId: viewer.userId, status: 'ACTIVE' } } } },
+        { minTier: { not: null } },
+      ],
+    },
+    select: { id: true, visibility: true, minTier: true, members: { where: { userId: viewer.userId, status: 'ACTIVE' }, select: { id: true } } },
   })
-  return rows.map((r) => r.id)
+  return rows
+    .filter((r) => !tierOpensSpace(viewer, r.minTier) || (visibilityOf(r.visibility) === 'PRIVATE' && r.members.length === 0))
+    .map((r) => r.id)
 }
 
 /** A post filter: not in a private space the viewer can't see. */
@@ -39,13 +58,14 @@ export function visiblePostWhere(hidden: string[]): Prisma.VipPostWhereInput {
 }
 
 /** Can the viewer see posts in this space? (null space = always) */
-export async function canSeeSpace(viewer: Pick<VipViewer, 'userId' | 'isAdmin'>, spaceId: string | null | undefined): Promise<boolean> {
+export async function canSeeSpace(viewer: SpaceViewer, spaceId: string | null | undefined): Promise<boolean> {
   if (!spaceId || viewer.isAdmin) return true
   const s = await prisma.vipSpace.findUnique({
     where: { id: spaceId },
-    select: { visibility: true, members: { where: { userId: viewer.userId, status: 'ACTIVE' }, select: { id: true } } },
+    select: { visibility: true, minTier: true, members: { where: { userId: viewer.userId, status: 'ACTIVE' }, select: { id: true } } },
   })
   if (!s) return true
+  if (!tierOpensSpace(viewer, s.minTier)) return false
   return visibilityOf(s.visibility) === 'OPEN' || s.members.length > 0
 }
 
@@ -67,14 +87,18 @@ export interface SpaceCard {
   myStatus: 'ACTIVE' | 'PENDING' | null
   myRole: SpaceRole | null
   pendingCount: number
+  /** Lowest level that opens the space (null = every level). */
+  minTier: MembershipTier | null
+  /** The viewer's level is below minTier: they see the name and the level, nothing else. */
+  tierLocked: boolean
 }
 
 /** Every space with the viewer's standing; three queries. */
-export async function listSpaceCards(viewer: Pick<VipViewer, 'userId' | 'isAdmin'>): Promise<SpaceCard[]> {
+export async function listSpaceCards(viewer: SpaceViewer): Promise<SpaceCard[]> {
   const spaces = await prisma.vipSpace.findMany({
     where: { archived: false },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    select: { id: true, slug: true, name: true, description: true, adminOnly: true, visibility: true },
+    select: { id: true, slug: true, name: true, description: true, adminOnly: true, visibility: true, minTier: true },
   })
   if (!spaces.length) return []
   const ids = spaces.map((s) => s.id)
@@ -93,11 +117,13 @@ export async function listSpaceCards(viewer: Pick<VipViewer, 'userId' | 'isAdmin
       myStatus: me ? (me.status === 'PENDING' ? 'PENDING' : 'ACTIVE') : null,
       myRole: me && me.status === 'ACTIVE' ? (me.role === 'MODERATOR' ? 'MODERATOR' : 'MEMBER') : null,
       pendingCount: isMod ? (counts.find((c) => c.spaceId === s.id && c.status === 'PENDING')?._count._all ?? 0) : 0,
+      minTier: s.minTier ?? null,
+      tierLocked: !tierOpensSpace(viewer, s.minTier),
     }
   })
 }
 
-export async function getSpaceCard(viewer: Pick<VipViewer, 'userId' | 'isAdmin'>, slug: string): Promise<SpaceCard | null> {
+export async function getSpaceCard(viewer: SpaceViewer, slug: string): Promise<SpaceCard | null> {
   return (await listSpaceCards(viewer)).find((s) => s.slug === slug) ?? null
 }
 
@@ -162,9 +188,14 @@ async function notifyModerators(space: { id: string; slug: string; name: string 
  * the team), or promote / demote a moderator (the team only).
  */
 export async function spaceAction(viewer: VipViewer, slug: string, action: SpaceAction, targetUserId?: string | null): Promise<SpaceResult> {
-  const space = await prisma.vipSpace.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, visibility: true, archived: true } })
+  const space = await prisma.vipSpace.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, visibility: true, archived: true, minTier: true } })
   if (!space || space.archived) return { ok: false, status: 404, error: 'Not found' }
   const vis = visibilityOf(space.visibility)
+  // Above the viewer's level: nothing to join (leaving is always allowed —
+  // a member who moved down a level can tidy up "Your spaces").
+  if (action === 'join' && !tierOpensSpace(viewer, space.minTier)) {
+    return { ok: false, status: 403, error: 'This space opens at a higher membership level.' }
+  }
 
   if (action === 'join') {
     const existing = await prisma.vipSpaceMember.findUnique({ where: { spaceId_userId: { spaceId: space.id, userId: viewer.userId } } })

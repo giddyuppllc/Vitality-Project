@@ -8,6 +8,8 @@ import { zonedParts, zonedTimeToUtc } from '@/lib/vip/time'
 import { EmptyState, PageHeader, TierBadge } from '@/components/vip/ui'
 import { Pill } from '@/components/vip/academy-ui'
 import { RsvpButton } from '@/components/vip/rsvp-button'
+import { EventQuestions, type MyQuestionView } from '@/components/vip/event-questions'
+import { QUESTION_MAX, QUESTIONS_PER_MEMBER, myQuestions, questionWindows } from '@/lib/vip/event-questions'
 import { JoinNow } from '@/components/vip/join-now'
 import { LocalDateBadge, LocalTime } from '@/components/vip/local-time'
 import { VIP_COPY } from '@/lib/vip/copy'
@@ -22,7 +24,16 @@ const KIND_TONE = { AMA: 'blue', WORKSHOP: 'gold', CLASS: 'green', OFFICE_HOURS:
 /** Each kind of session glows in its own accent (lib/vip/motion.ts). */
 const KIND_ACCENT = { AMA: 'blue', WORKSHOP: 'gold', CLASS: 'mint', OFFICE_HOURS: 'lavender' } as const
 
-function EventCard({ e, highlight }: { e: EventView; highlight?: boolean }) {
+type QuestionCtx = { open: Set<string>; mine: Map<string, MyQuestionView[]> }
+
+/** The viewer's questions and which sessions take them, for a list of cards. */
+async function questionCtx(userId: string, events: EventView[]): Promise<QuestionCtx> {
+  const ids = events.filter((e) => e.allowed).map((e) => e.id)
+  const [open, mine] = await Promise.all([questionWindows(ids), myQuestions(userId, ids)])
+  return { open, mine }
+}
+
+function EventCard({ e, highlight, q }: { e: EventView; highlight?: boolean; q: QuestionCtx }) {
   const pic = artForEvent(e)
   return (
     <li
@@ -91,6 +102,9 @@ function EventCard({ e, highlight }: { e: EventView; highlight?: boolean }) {
             </span>
           )}
         </div>
+        {e.allowed && (
+          <EventQuestions eventId={e.id} open={q.open.has(e.id)} initial={q.mine.get(e.id) ?? []} max={QUESTIONS_PER_MEMBER} maxChars={QUESTION_MAX} />
+        )}
       </div>
     </li>
   )
@@ -145,6 +159,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     const next = shift(y, m, 1)
     const to = zonedTimeToUtc(next.y, next.m, 1, 0, 0, tz)
     const events = await listEventsBetween(viewer.userId, viewer.accessTier, from, to)
+    const q = await questionCtx(viewer.userId, events)
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate()
     const firstWeekday = new Date(Date.UTC(y, m - 1, 1)).getUTCDay()
     const byDay = new Map<number, EventView[]>()
@@ -239,7 +254,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           ) : (
             <ul className="space-y-3">
               {events.map((e) => (
-                <EventCard key={e.id} e={e} highlight={e.id === focus} />
+                <EventCard key={e.id} e={e} highlight={e.id === focus} q={q} />
               ))}
             </ul>
           )}
@@ -252,6 +267,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     listUpcomingEvents(viewer.userId, viewer.accessTier),
     listPastRecordings(viewer.userId, viewer.accessTier),
   ])
+  const q = await questionCtx(viewer.userId, events)
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -262,7 +278,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       ) : (
         <ul className="space-y-3">
           {events.map((e) => (
-            <EventCard key={e.id} e={e} highlight={e.id === focus} />
+            <EventCard key={e.id} e={e} highlight={e.id === focus} q={q} />
           ))}
         </ul>
       )}

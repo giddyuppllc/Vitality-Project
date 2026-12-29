@@ -166,3 +166,24 @@ Benchmark: Circle, Skool, Mighty Networks, Discord/Slack-style communities, Face
 | Insights | `lib/vip/insights.ts`, `/admin/vip/insights` | — |
 
 Tests: `test/vip/vip-owner-social.test.ts`, `test/vip/vip-social-groups.test.ts`, plus the route and page registries in `test/vip/gating.test.ts` and `test/vip/admin-pages.test.ts`.
+
+## December 2026 pass (branch `feat/vip-gaps`, migration `021_vip_gaps.sql`)
+
+Checked against what the store and the clubhouse landing promise per level (`lib/vip/copy.ts tierBullets`, `/membership` on .global, the August `.vip` plan §5 and §8), by clicking every clubhouse page as Club, Plus, Premium Stacks, a non-member and an admin on a local database.
+
+| Item | Found | Now |
+|---|---|---|
+| Premium "direct line to the team" / concierge | promised on .global and in the plan; nothing in the clubhouse | **Team line**: `/team-line` (member), `/admin/vip/team-line` (team). Level set on `/admin/vip/levels` (default Premium Stacks, or off). Members see "The Vitality team"; each reply is audit-logged with the admin. `lib/vip/team-line.ts`, `vip_team_threads`, `vip_team_messages` |
+| Tier-gated inner space (plan §5) | spaces had no level setting | `vip_spaces.minTier`, set on `/admin/vip/spaces`. Below the level: the name and level only, never posts or members, no join, no posting — through the same `hiddenSpaceIds` / `canSeeSpace` every feed, thread, comment, reaction, poll, report and bookmark path uses |
+| "Monthly live Q&A with Kevin", priority Q&A (plan §8) | members were told to post questions in a space | **Session questions**: members who can attend send up to 3 before the start (only they and the team see them); the team works through them on the session's roster page, highest level first, and marks them answered (in-app note) or hidden. Live Q&A and Office hours take questions by default; per-session switch on the event form. `lib/vip/event-questions.ts`, `vip_event_questions` |
+| Tier card lines ("Clubhouse Orientation course", "Roundtable every month") | hard-coded in copy; drift when the team renames or re-levels content | Built from the live content: published courses, monthly series, level-gated spaces and the Team line, plus extra lines the team writes per level on `/admin/vip/levels` (`lib/vip/levels.ts`) |
+| My membership (plan §4.8) | no clubhouse page for the member's level | `/membership`: level, price, member since, renewal, what the level opens (live), store perks (live tier benefits), what each higher level adds, link to change level at .global |
+| Member home "Latest in the community" | showed posts from private spaces the member is not in, and scheduled team posts before their time | same visibility as the feed |
+| Profile → Activity | listed posts and comments from private spaces, and scheduled team posts | same visibility as the feed |
+| Empty states | "Partners are joining soon", "New rewards are on the way", "being recorded", "Check back soon", "Link coming soon" | factual empty states; a supply without a link shows no button |
+
+Notification types added (all new, so every email starts **off**): `teamline.reply` (member), `admin.teamline_message` (team), `event.question_answered` (in-app only). See `docs/NOTIFICATIONS_VIP.md`.
+
+Deleting community data (Settings) also deletes the member's session questions. Team line conversations are kept, like support tickets.
+
+Tests: `test/vip/vip-gaps.test.ts` (19), plus the route and page registries in `test/vip/gating.test.ts` and `test/vip/admin-pages.test.ts`.

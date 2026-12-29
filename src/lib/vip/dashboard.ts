@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { hiddenSpaceIds, visiblePostWhere } from './spaces'
 import type { VipViewer } from './access'
 import { continueLearning, listCourses, listUpcomingEvents } from './classroom'
 import { toAuthor } from './feed'
@@ -60,11 +61,19 @@ async function loadFitness(viewer: VipViewer, now: Date) {
  * they follow nobody — or nobody they follow has posted — the latest posts.
  */
 async function loadCommunity(viewer: VipViewer) {
-  const [blocked, follows] = await Promise.all([
+  const [blocked, follows, hiddenSpaces] = await Promise.all([
     blockedIdSet(viewer.userId),
     prisma.vipFollow.findMany({ where: { followerId: viewer.userId }, select: { followingId: true } }),
+    hiddenSpaceIds(viewer),
   ])
-  const base: Prisma.VipPostWhereInput = { hiddenAt: null, OR: [{ spaceId: null }, { space: { archived: false } }] }
+  // Same visibility as the feed: no scheduled team posts before their time,
+  // nothing from private or higher-level spaces the viewer can't open.
+  const base: Prisma.VipPostWhereInput = {
+    hiddenAt: null,
+    OR: [{ spaceId: null }, { space: { archived: false } }],
+    ...(viewer.isAdmin ? {} : { createdAt: { lte: new Date() } }),
+    ...(hiddenSpaces.length ? { AND: [visiblePostWhere(hiddenSpaces)] } : {}),
+  }
   const select = {
     id: true,
     body: true,
