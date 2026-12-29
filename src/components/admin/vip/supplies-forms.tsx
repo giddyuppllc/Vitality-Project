@@ -86,7 +86,7 @@ export function SupplyForm({ item, categories }: { item?: SupplyFormItem; catego
       <label className={label}>
         Amazon affiliate link
         <input className={`${adminInput} mt-1`} value={affiliateUrl} onChange={(e) => setAffiliateUrl(e.target.value)} maxLength={500} placeholder="https://link.amazon/…" />
-        <span className="mt-1 block text-xs text-white/40">Leave empty and members see “Link coming soon”.</span>
+        <span className="mt-1 block text-xs text-white/40">Leave empty and members see the item without a button.</span>
       </label>
       <ImageField
         value={imageUrl}

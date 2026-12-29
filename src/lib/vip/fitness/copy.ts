@@ -11,7 +11,7 @@ export const FIT_COPY = {
   programs: {
     title: 'Programs',
     intro: 'Multi-week training plans from the coaching team. Start one and the next session is always waiting on your Today page.',
-    empty: { title: 'No programs published yet.', body: 'The coaching team is building them. Until then, start a freestyle workout from Today and log what you do.' },
+    empty: { title: 'No programs published yet.', body: 'Programs appear here as the coaching team publishes them. Start a freestyle workout from Today and log what you do.' },
   },
   exercises: {
     title: 'Exercise library',
@@ -32,7 +32,7 @@ export const FIT_COPY = {
   challenges: {
     title: 'Challenges',
     intro: 'Time-boxed goals with the rest of the clubhouse. Hit the target to earn the badge and the points.',
-    empty: { title: 'No challenges right now.', body: 'New challenges are announced in the community. Check back soon.' },
+    empty: { title: 'No challenges right now.', body: 'New challenges show here and in the community the day they open.' },
   },
   lifestyle: {
     title: 'Lifestyle',

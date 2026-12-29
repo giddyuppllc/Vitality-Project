@@ -16,6 +16,8 @@ const schema = z.object({
   adminOnly: z.boolean().optional(),
   // OPEN | PRIVATE (private: posts only for its members and the team)
   visibility: z.enum(['OPEN', 'PRIVATE']).optional(),
+  // Lowest level that opens the space; null / CLUB = every level (migration 021).
+  minTier: z.enum(['CLUB', 'PLUS', 'PREMIUM']).nullish(),
 })
 
 export async function GET() {
@@ -43,6 +45,7 @@ export async function POST(req: NextRequest) {
       sortOrder: parsed.data.sortOrder ?? 0,
       adminOnly: !!parsed.data.adminOnly,
       visibility: parsed.data.visibility === 'PRIVATE' ? 'PRIVATE' : null,
+      minTier: parsed.data.minTier && parsed.data.minTier !== 'CLUB' ? parsed.data.minTier : null,
     },
   })
   invalidateSpaces()

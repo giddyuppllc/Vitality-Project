@@ -86,8 +86,8 @@ export const VIP_COPY = {
     space: { title: 'This space is ready for its first post.', body: 'Set the tone — a question, a result or a resource you rate.' },
     notifications: { title: 'You’re all caught up.', body: 'Replies, comments on your posts and mentions land here.' },
     members: { title: 'No members match that name.', body: 'Check the spelling, or search by username.' },
-    classroom: { title: 'Fresh courses are being recorded.', body: 'New lessons post here first. Until then, bring your questions to the next live session.' },
-    events: { title: 'The next sessions are being scheduled.', body: 'New dates post here first. RSVP and we will remind you a day before and an hour before.' },
+    classroom: { title: 'No courses are open yet.', body: 'Courses appear here the moment the team publishes them. Bring your questions to the next live session in the meantime.' },
+    events: { title: 'No sessions on the calendar.', body: 'New dates show here as soon as the team publishes them. RSVP and you get a reminder a day before and an hour before.' },
     rewardsHistory: { title: 'Your first reward lands on the 1st.', body: 'Credit, spending and returns all show up here as they happen.' },
     memberPosts: { title: 'No posts yet.', body: 'When they share, it shows up here.' },
   },
@@ -118,6 +118,13 @@ export const VIP_COPY = {
     upgrade: 'Change level at vitalityproject.global',
     wellnessNote:
       'Clubhouse lessons are general wellness education on training, nutrition, sleep and recovery. Check in with your healthcare provider before making big changes to your routine.',
+  },
+
+  spaces: {
+    levelOnly: 'For',
+    tierLockedTitle: 'This space opens at a higher level',
+    tierLocked: 'Its posts and members are for members at the level shown. Your level and what each one includes are on your membership page.',
+    seeLevels: 'See your membership',
   },
 
   events: {
@@ -210,18 +217,25 @@ export const VIP_COPY = {
   },
 }
 
-/** Tier card bullets, built from live settings so copy never drifts from reality. */
+/**
+ * Tier card bullets, built from live settings and live content so copy never
+ * drifts from reality: what opens at each level comes from
+ * getLevelInclusions() (lib/vip/levels.ts) — courses, monthly sessions,
+ * level-gated spaces, the Team line and the team's own extra lines.
+ */
 export function tierBullets(
   tier: PaidTier,
   a: { monthlyCreditCents: number; discountPct: number; freeShipping: boolean },
   names: TierLabels,
+  inclusions: Record<PaidTier, Array<{ label: string }>>,
 ): string[] {
   const credit = a.monthlyCreditCents > 0 ? `${usd(a.monthlyCreditCents)} store credit on the 1st of every month` : null
   const store = `${a.discountPct}% member pricing${a.freeShipping ? ' and free shipping' : ''} at vitalityproject.global`
+  const opens = inclusions[tier].map((i) => i.label)
   const lists: Record<PaidTier, Array<string | null>> = {
-    CLUB: ['The full Clubhouse community and member directory', 'Clubhouse Orientation course', 'Monthly live Q&A with Kevin', credit, store],
-    PLUS: [`Everything in ${names.CLUB}`, 'Foundations: Sleep, Training, Fuel course', credit, store],
-    PREMIUM: [`Everything in ${names.PLUS}`, 'The 12-Week Performance Reset', `${names.PREMIUM} Roundtable every month`, credit, store],
+    CLUB: ['The full Clubhouse community and member directory', ...opens, credit, store],
+    PLUS: [`Everything in ${names.CLUB}`, ...opens, credit, store],
+    PREMIUM: [`Everything in ${names.PLUS}`, ...opens, credit, store],
   }
   return lists[tier].filter((x): x is string => !!x)
 }

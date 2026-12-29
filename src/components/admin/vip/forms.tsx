@@ -63,16 +63,18 @@ export function SpaceCreateForm() {
   const [description, setDescription] = useState('')
   const [adminOnly, setAdminOnly] = useState(false)
   const [priv, setPriv] = useState(false)
+  const [minTier, setMinTier] = useState<Tier>('CLUB')
   return (
     <form
       className="glass space-y-3 rounded-2xl p-5"
       onSubmit={async (e) => {
         e.preventDefault()
-        if (await send('/api/admin/vip/spaces', 'POST', { name, description, adminOnly, visibility: priv ? 'PRIVATE' : 'OPEN' }, 'Space created.')) {
+        if (await send('/api/admin/vip/spaces', 'POST', { name, description, adminOnly, visibility: priv ? 'PRIVATE' : 'OPEN', minTier }, 'Space created.')) {
           setName('')
           setDescription('')
           setAdminOnly(false)
           setPriv(false)
+          setMinTier('CLUB')
         }
       }}
     >
@@ -93,6 +95,13 @@ export function SpaceCreateForm() {
         <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-brand-500" />
         Private: members ask to join; only its members and the team see its posts
       </label>
+      <label className={label}>
+        Who can open it
+        <select className={`${adminInput} mt-1`} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
+          <TierAccessOptions />
+        </select>
+        <span className="mt-1 block text-xs text-white/40">Members below this level see the space’s name and the level it opens at — never its posts or members.</span>
+      </label>
       <Msg msg={msg} />
       <Submit busy={busy}>Create space</Submit>
     </form>
@@ -102,7 +111,7 @@ export function SpaceCreateForm() {
 export function SpaceRowEditor({
   space,
 }: {
-  space: { id: string; name: string; description: string | null; sortOrder: number; adminOnly: boolean; archived: boolean; visibility?: string | null }
+  space: { id: string; name: string; description: string | null; sortOrder: number; adminOnly: boolean; archived: boolean; visibility?: string | null; minTier?: Tier | null }
 }) {
   const { busy, msg, send } = useSubmit()
   const [name, setName] = useState(space.name)
@@ -110,9 +119,10 @@ export function SpaceRowEditor({
   const [sortOrder, setSortOrder] = useState(String(space.sortOrder))
   const [adminOnly, setAdminOnly] = useState(space.adminOnly)
   const [priv, setPriv] = useState(space.visibility === 'PRIVATE')
+  const [minTier, setMinTier] = useState<Tier>(space.minTier ?? 'CLUB')
   return (
     <form
-      className="grid gap-2 sm:grid-cols-[1fr_1.5fr_5rem_auto_auto_auto] sm:items-center"
+      className="grid gap-2 sm:grid-cols-[1fr_1.5fr_5rem_auto_auto_9rem_auto] sm:items-center"
       onSubmit={(e) => {
         e.preventDefault()
         send(`/api/admin/vip/spaces/${space.id}`, 'PATCH', {
@@ -121,6 +131,7 @@ export function SpaceRowEditor({
           sortOrder: Number(sortOrder) || 0,
           adminOnly,
           visibility: priv ? 'PRIVATE' : 'OPEN',
+          minTier,
         })
       }}
     >
@@ -133,6 +144,9 @@ export function SpaceRowEditor({
       <label className="flex items-center gap-1.5 text-xs text-white/60">
         <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-brand-500" /> private
       </label>
+      <select aria-label="Who can open it" className={adminInput} value={minTier} onChange={(e) => setMinTier(e.target.value as Tier)}>
+        <TierAccessOptions />
+      </select>
       <div className="flex items-center gap-2">
         <Submit busy={busy}>Save</Submit>
         <button
@@ -143,7 +157,7 @@ export function SpaceRowEditor({
           {space.archived ? 'Unarchive' : 'Archive'}
         </button>
       </div>
-      <div className="sm:col-span-6"><Msg msg={msg} /></div>
+      <div className="sm:col-span-7"><Msg msg={msg} /></div>
     </form>
   )
 }
@@ -453,10 +467,12 @@ export function EventForm({
     kind?: string | null
     capacity?: number | null
     recordingUrl?: string | null
+    questionsEnabled?: boolean | null
   }
 }) {
   const { busy, msg, send } = useSubmit()
   const [open, setOpen] = useState(!event)
+  const [questions, setQuestions] = useState(event?.questionsEnabled === true ? 'on' : event?.questionsEnabled === false ? 'off' : 'auto')
   const [kind, setKind] = useState(event?.kind ?? 'AMA')
   const [capacity, setCapacity] = useState(event?.capacity ? String(event.capacity) : '')
   const [recordingUrl, setRecordingUrl] = useState(event?.recordingUrl ?? '')
@@ -496,6 +512,7 @@ export function EventForm({
           kind,
           capacity: Number.parseInt(capacity || '0', 10) || null,
           recordingUrl,
+          questionsEnabled: questions === 'on' ? true : questions === 'off' ? false : null,
         })
         if (ok && !event) {
           setTitle('')
@@ -553,6 +570,15 @@ export function EventForm({
           <input className={`${adminInput} mt-1`} inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
         </label>
       </div>
+      <label className={label}>
+        Questions ahead of the session
+        <select className={`${adminInput} mt-1`} value={questions} onChange={(e) => setQuestions(e.target.value)}>
+          <option value="auto">By type (Live Q&amp;A and Office hours take questions)</option>
+          <option value="on">Take questions</option>
+          <option value="off">No questions</option>
+        </select>
+        <span className="mt-1 block text-xs text-white/40">Members who can attend send up to 3 questions before it starts; you see them on the session’s roster page, highest level first.</span>
+      </label>
       <label className={label}>
         Recording / replay link (https, after the session — files it in the Library and tells members who RSVP’d)
         <input className={`${adminInput} mt-1`} value={recordingUrl} onChange={(e) => setRecordingUrl(e.target.value)} maxLength={500} />

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { presenceOf, viewerSeesPresence, type Presence } from './presence'
 import type { VipViewer } from './access'
 import { blockedIdSet, hasBlocked, isBlockedBetween } from './blocks'
+import { hiddenSpaceIds, visiblePostWhere } from './spaces'
 import { cardSelect, getMemberCard, memberWhere, toCard, type MemberCard } from './members'
 import { notifyFollow } from './notify'
 
@@ -409,11 +410,18 @@ export interface ActivityItem {
 
 /** A member's recent activity: posts, comments on visible posts, follows. */
 export async function memberActivity(viewer: VipViewer, userId: string, take = 30): Promise<ActivityItem[]> {
-  const hidden = await blockedIdSet(viewer.userId)
+  const [hidden, hiddenSpaces] = await Promise.all([blockedIdSet(viewer.userId), hiddenSpaceIds(viewer)])
   const notHidden = hidden.size ? { notIn: [...hidden] } : undefined
+  // Same visibility as the feed: scheduled team posts wait for their time and
+  // nothing from a private or higher-level space the viewer can't open.
+  const visiblePost: Prisma.VipPostWhereInput = {
+    hiddenAt: null,
+    ...(viewer.isAdmin ? {} : { createdAt: { lte: new Date() } }),
+    ...visiblePostWhere(hiddenSpaces),
+  }
   const [posts, comments, follows] = await Promise.all([
     prisma.vipPost.findMany({
-      where: { authorId: userId, hiddenAt: null },
+      where: { authorId: userId, ...visiblePost },
       orderBy: { createdAt: 'desc' },
       take,
       select: { id: true, body: true, createdAt: true },
@@ -422,7 +430,7 @@ export async function memberActivity(viewer: VipViewer, userId: string, take = 3
       where: {
         authorId: userId,
         hiddenAt: null,
-        post: { hiddenAt: null, ...(notHidden ? { authorId: notHidden } : {}) },
+        post: { ...visiblePost, ...(notHidden ? { authorId: notHidden } : {}) },
       },
       orderBy: { createdAt: 'desc' },
       take,

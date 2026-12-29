@@ -13,6 +13,8 @@ export function VipAdminTabs() {
     { href: '/admin/vip', label: 'Moderation', exact: true },
     { href: '/admin/vip/members', label: 'Members' },
     { href: '/admin/vip/insights', label: 'Insights' },
+    { href: '/admin/vip/team-line', label: 'Team line' },
+    { href: '/admin/vip/levels', label: 'Levels' },
     { href: '/admin/vip/filters', label: 'Filters' },
     { href: '/admin/vip/spaces', label: 'Spaces' },
     { href: '/admin/vip/classroom', label: 'Classroom' },

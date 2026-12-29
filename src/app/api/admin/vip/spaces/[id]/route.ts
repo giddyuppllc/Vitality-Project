@@ -14,10 +14,12 @@ const schema = z.object({
   adminOnly: z.boolean().optional(),
   // OPEN | PRIVATE (private: posts only for its members and the team)
   visibility: z.enum(['OPEN', 'PRIVATE']).optional(),
+  // Lowest level that opens the space; null / CLUB = every level (migration 021).
+  minTier: z.enum(['CLUB', 'PLUS', 'PREMIUM']).nullish(),
   archived: z.boolean().optional(),
 })
 
-/** PATCH /api/admin/vip/spaces/:id — rename, reorder, archive/unarchive. */
+/** PATCH /api/admin/vip/spaces/:id — rename, reorder, privacy, level, archive/unarchive. */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireAdminApi()
   if (gate.response) return gate.response
@@ -34,6 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(d.adminOnly !== undefined ? { adminOnly: d.adminOnly } : {}),
       ...(d.visibility !== undefined ? { visibility: d.visibility === 'PRIVATE' ? 'PRIVATE' : null } : {}),
       ...(d.archived !== undefined ? { archived: d.archived } : {}),
+      ...(d.minTier !== undefined ? { minTier: d.minTier && d.minTier !== 'CLUB' ? d.minTier : null } : {}),
     },
   })
   invalidateSpaces()

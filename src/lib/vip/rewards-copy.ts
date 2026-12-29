@@ -22,7 +22,7 @@ export const REWARDS_COPY = {
 
   catalogTitle: 'Redeem your points',
   catalogIntro: 'Store credit lands right away and trainings unlock instantly. Gear and sessions go to the team, who confirm and ship or schedule them.',
-  catalogEmpty: { title: 'New rewards are on the way.', body: 'The team is stocking the catalog. Keep earning — your points keep their value.' },
+  catalogEmpty: { title: 'No rewards in the catalog right now.', body: 'Rewards appear here as the team adds them. Keep earning — your points keep their value.' },
 
   redemptionsTitle: 'My redemptions',
   redemptionsEmpty: { title: 'Nothing redeemed yet.', body: 'Rewards you redeem show up here with their status.' },
@@ -30,7 +30,7 @@ export const REWARDS_COPY = {
   partnersTitle: 'Partner businesses',
   partnersIntro:
     'Businesses in the Vitality network. Show your member card when you pay to earn points, and spend points at partners that accept them — you approve every spend with a one-time code from this page.',
-  partnersEmpty: { title: 'Partners are joining soon.', body: 'When the first partner business joins the network it will appear here.' },
+  partnersEmpty: { title: 'No partner businesses yet.', body: 'Partner businesses appear here as they join the network, with where to earn and spend your points.' },
 
   leaderboardTitle: 'This month’s leaderboard',
   leaderboardIntro: 'Points earned this month across the clubhouse, the store and partner businesses. Spending never lowers your score.',

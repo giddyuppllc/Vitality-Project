@@ -1,4 +1,4 @@
-import { Archive, ArrowUpRight, Clock3, FlaskConical, Package, ShieldAlert, SprayCan, Syringe, Thermometer } from 'lucide-react'
+import { Archive, ArrowUpRight, FlaskConical, Package, ShieldAlert, SprayCan, Syringe, Thermometer } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { AFFILIATE_DISCLOSURE, AFFILIATE_REL, SUPPLIES_COPY, isUploadedImage, supplyCategoryLabel, type SupplyItem } from '@/lib/vip/supplies'
 import { cn } from '@/lib/utils'
@@ -49,7 +49,8 @@ export function SupplyCard({ item }: { item: SupplyItem }) {
         <h3 className="mt-1.5 text-[15px] font-semibold leading-snug">{item.name}</h3>
         {item.description && <p className="mt-2 text-sm leading-relaxed text-white/65">{item.description}</p>}
         <div className="mt-auto pt-4">
-          {link ? (
+          {/* No link yet: the card lists the item and shows no button (no placeholder). */}
+          {link && (
             <a
               href={link}
               target="_blank"
@@ -60,14 +61,6 @@ export function SupplyCard({ item }: { item: SupplyItem }) {
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
-          ) : (
-            <span
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/10 px-4 text-sm font-medium text-white/55"
-              data-testid="link-coming-soon"
-            >
-              <Clock3 className="h-4 w-4" aria-hidden="true" />
-              {SUPPLIES_COPY.comingSoon}
-            </span>
           )}
           {link && <p className="mt-2 text-[11px] leading-snug text-white/45">{AFFILIATE_DISCLOSURE}</p>}
         </div>

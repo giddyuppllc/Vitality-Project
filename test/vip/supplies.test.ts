@@ -93,7 +93,7 @@ describe('Supplies page (members only)', () => {
     expect(await redirectOf(() => SuppliesPage())).toBeNull()
   })
 
-  it('renders the notice, disclosure, member line, sponsored links and "Link coming soon" for missing links', async () => {
+  it('renders the notice, disclosure, member line, sponsored links, and no button (no placeholder) for missing links', async () => {
     setSession(await makeUser({ tag: 'sup-member', tier: 'CLUB' }))
     const out = html(await SuppliesPage())
     for (const p of SUPPLIES_COPY.notice.points) expect(out).toContain(esc(p))
@@ -105,7 +105,7 @@ describe('Supplies page (members only)', () => {
       if (k.url) expect(out).toContain(`href="${k.url}" target="_blank" rel="sponsored nofollow noopener"`)
     }
     // two cards without a link, and no anchor to a made-up URL
-    expect(out.match(/data-testid="link-coming-soon"/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(out).not.toMatch(/coming soon/i)
     expect(out.match(/href="https:\/\/link\.amazon\//g)?.length).toBe(3)
     // never hotlinks Amazon images
     expect(out).not.toMatch(/media-amazon|images-amazon|ssl-images-amazon/)
@@ -117,7 +117,7 @@ describe('Supplies page (members only)', () => {
   it('a card: null link → no anchor; https link → sponsored/nofollow/noopener in a new tab; uploaded image only', () => {
     const base = { id: 'x', name: 'ZZ pads', category: 'SURFACE_PREP', description: 'd', imageUrl: null, sortOrder: 0 }
     const none = html(createElement(SupplyCard, { item: { ...base, affiliateUrl: null } }))
-    expect(none).toContain(SUPPLIES_COPY.comingSoon)
+    expect(none).not.toMatch(/coming soon/i)
     expect(none).not.toContain('<a ')
     const bad = html(createElement(SupplyCard, { item: { ...base, affiliateUrl: 'javascript:alert(1)' } }))
     expect(bad).not.toContain('<a ')

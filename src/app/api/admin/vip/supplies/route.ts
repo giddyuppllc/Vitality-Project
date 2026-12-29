@@ -40,7 +40,7 @@ const schema = z.discriminatedUnion('op', [
 /**
  * POST /api/admin/vip/supplies — create / edit / hide / reorder / delete a
  * clubhouse Supplies item. An empty affiliate link is stored as NULL and the
- * card shows "Link coming soon".
+ * card lists the item without a button.
  */
 export async function POST(req: NextRequest) {
   const gate = await requireAdminApi()

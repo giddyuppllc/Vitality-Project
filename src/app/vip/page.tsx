@@ -34,7 +34,7 @@ const usd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 :
 export default async function VipLanding() {
   // Together: the viewer (per request) and the public data (cached — one
   // entry from lib/vip/landing-data instead of six queries per view).
-  const [viewer, TIER_BENEFITS, { credits, settings, rules, courses, tracks, upcoming }] = await Promise.all([
+  const [viewer, TIER_BENEFITS, { credits, settings, rules, courses, tracks, upcoming, inclusions }] = await Promise.all([
     getVipViewer(),
     getTierBenefits(),
     getVipLandingData(),
@@ -337,7 +337,7 @@ export default async function VipLanding() {
                     <span className="text-sm font-medium text-white/60"> / month</span>
                   </p>
                   <ul className="mt-5 flex-1 space-y-2.5 text-sm">
-                    {tierBullets(t, { monthlyCreditCents: credits[t], discountPct: b.permanentDiscountPct, freeShipping: b.freeShipping }, names).map((x) => (
+                    {tierBullets(t, { monthlyCreditCents: credits[t], discountPct: b.permanentDiscountPct, freeShipping: b.freeShipping }, names, inclusions).map((x) => (
                       <li key={x} className="flex gap-2.5 text-white/80">
                         <Check className={cn('mt-0.5 h-4 w-4 shrink-0', premium ? 'vip-gold' : 'text-brand-300')} aria-hidden="true" />
                         {x}

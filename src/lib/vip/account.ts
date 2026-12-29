@@ -76,6 +76,10 @@ export async function deleteCommunityData(viewer: VipViewer): Promise<{ ok: true
     prisma.vipFollow.deleteMany({ where: { OR: [{ followerId: userId }, { followingId: userId }] } }),
     prisma.vipMute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } }),
     prisma.vipInterest.deleteMany({ where: { userId } }),
+    // Questions sent ahead of live sessions (migration 021). Team line
+    // conversations are kept: like support tickets, they are the member's
+    // correspondence with the team, not community content.
+    prisma.vipEventQuestion.deleteMany({ where: { userId } }),
     prisma.vipNotification.deleteMany({ where: { OR: [{ userId, type: { notIn: ['MODERATION', 'REPORT_UPDATE'] } }, { actorId: userId }] } }),
     prisma.vipMessage.deleteMany({ where: { senderId: userId } }),
     prisma.vipConversationParticipant.updateMany({ where: { userId, leftAt: null }, data: { leftAt: now } }),

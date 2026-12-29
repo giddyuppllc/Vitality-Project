@@ -8,6 +8,7 @@ import { GLOBAL_LINKS, globalUrl } from '@/lib/vip/links'
 import { VipShell } from '@/components/vip/shell'
 import { welcomeOnVisit } from '@/lib/vip/mailer'
 import { unreadConversationCount } from '@/lib/vip/messages'
+import { getTeamLineSetting, teamLineOpen } from '@/lib/vip/levels'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,9 +42,10 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
   }
   // Presence ("Active now" in the directory): one throttled write, never blocks the page.
   if (!viewer.suspended) void touchPresence(viewer.userId).catch(() => {})
-  const [unread, messages, spaces] = viewer.suspended
-    ? [0, 0, []]
-    : await (early && sessionUserId === viewer.userId ? early : navBadges(viewer.userId))
+  const [[unread, messages, spaces], teamLine] = await Promise.all([
+    viewer.suspended ? Promise.resolve([0, 0, []] as const) : early && sessionUserId === viewer.userId ? early : navBadges(viewer.userId),
+    getTeamLineSetting(),
+  ])
   return (
     <VipShell
       viewer={{
@@ -52,6 +54,7 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
         tier: viewer.tier,
         isAdmin: viewer.isAdmin,
         suspended: viewer.suspended,
+        teamLine: teamLineOpen(teamLine, viewer.accessTier, viewer.isAdmin),
       }}
       // One counter per nav badge (lib/vip/nav.ts). The shell keeps the
       // messages count live (polls /api/vip/messages/unread).

@@ -18,6 +18,11 @@ export default async function AdminVipEventsPage() {
     take: 100,
     include: { _count: { select: { rsvps: true } } },
   })
+  // Open questions members sent ahead of each session (lib/vip/event-questions.ts).
+  const qCounts = events.length
+    ? await prisma.vipEventQuestion.groupBy({ by: ['eventId'], where: { eventId: { in: events.map((e) => e.id) }, status: 'OPEN' }, _count: { _all: true } })
+    : []
+  const openQuestions = new Map(qCounts.map((q) => [q.eventId, q._count._all]))
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_26rem]">
       <div className="glass rounded-2xl p-5">
@@ -47,7 +52,7 @@ export default async function AdminVipEventsPage() {
                         href={`/admin/vip/events/${e.id}`}
                         className="inline-flex items-center rounded-lg bg-brand-500/20 px-2.5 py-1 text-xs font-medium text-brand-200 hover:bg-brand-500/30"
                       >
-                        Roster
+                        {openQuestions.get(e.id) ? `Roster · ${openQuestions.get(e.id)} question${openQuestions.get(e.id) === 1 ? '' : 's'}` : 'Roster'}
                       </Link>
                       <AdminActionButton
                         endpoint={E}
@@ -72,6 +77,7 @@ export default async function AdminVipEventsPage() {
                         kind: e.kind,
                         capacity: e.capacity,
                         recordingUrl: e.recordingUrl,
+                        questionsEnabled: e.questionsEnabled,
                       }}
                     />
                   </div>
