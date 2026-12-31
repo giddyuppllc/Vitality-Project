@@ -4282,3 +4282,163 @@ model KnowledgeLink {
   @@map("knowledge_links")
 }
 // ─── END knowledge ───
+// ─── BEGIN VIP nutrition ───
+// Custom nutrition planning + tracking (Vital Elite by default; which levels
+// get it is the site_settings key `vip.nutrition.tiers`, edited at
+// /admin/vip/nutrition). Plain String user ids (no relation to User).
+
+// A food in the team's own library (ownerId null) or a member's private food.
+// Macros are per ONE serving of `servingSize` `servingUnit`.
+model VipNutritionFood {
+  id          String                 @id @default(cuid())
+  ownerId     String?
+  name        String
+  brand       String?
+  servingSize Float                  @default(1)
+  servingUnit String                 @default("serving")
+  kcal        Float                  @default(0)
+  protein     Float                  @default(0)
+  carbs       Float                  @default(0)
+  fat         Float                  @default(0)
+  fiber       Float?
+  tags        String[]               @default([])
+  published   Boolean                @default(true)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  mealItems   VipNutritionMealItem[]
+
+  @@index([ownerId, name])
+  @@map("vip_nutrition_foods")
+}
+
+// A meal template (recipe): foods × servings; macros are computed.
+model VipNutritionMeal {
+  id          String                 @id @default(cuid())
+  name        String
+  description String?                @db.Text
+  tags        String[]               @default([])
+  published   Boolean                @default(true)
+  sortOrder   Int                    @default(0)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  items       VipNutritionMealItem[]
+
+  @@map("vip_nutrition_meals")
+}
+
+model VipNutritionMealItem {
+  id        String           @id @default(cuid())
+  mealId    String
+  foodId    String
+  // Servings of the food
+  quantity  Float            @default(1)
+  sortOrder Int              @default(0)
+  meal      VipNutritionMeal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food      VipNutritionFood @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@index([mealId])
+  @@index([foodId])
+  @@map("vip_nutrition_meal_items")
+}
+
+// A member's plan (kind MEMBER, userId set, versioned: a new version
+// supersedes the active one and the old row stays as history) or a reusable
+// plan template (kind TEMPLATE, userId null) the coach clones to a member.
+model VipNutritionPlan {
+  id              String    @id @default(cuid())
+  // MEMBER | TEMPLATE
+  kind            String    @default("MEMBER")
+  userId          String?
+  version         Int       @default(1)
+  title           String
+  active          Boolean   @default(false)
+  startDate       String? // member-local "YYYY-MM-DD"
+  kcal            Int       @default(0)
+  protein         Int       @default(0)
+  carbs           Int       @default(0)
+  fat             Int       @default(0)
+  waterMl         Int?
+  // Optional training-day targets; the base targets above are rest days.
+  trainingTargets Boolean   @default(false)
+  trainingKcal    Int?
+  trainingProtein Int?
+  trainingCarbs   Int?
+  trainingFat     Int?
+  // [{ name, time?, notes?, items: [{ kind: 'food'|'meal', id, name, quantity }] }]
+  meals           Json      @default("[]")
+  coachNotes      String?   @db.Text
+  templateId      String?
+  createdById     String?
+  supersededAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId, version])
+  @@index([kind, active])
+  @@map("vip_nutrition_plans")
+}
+
+// One member day: water, notes, training-day flag.
+model VipNutritionDay {
+  id          String   @id @default(cuid())
+  userId      String
+  date        String // member-local "YYYY-MM-DD"
+  trainingDay Boolean?
+  waterMl     Int?
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@map("vip_nutrition_days")
+}
+
+// One logged item. Macros are a snapshot (food edits never rewrite history).
+model VipNutritionEntry {
+  id             String   @id @default(cuid())
+  userId         String
+  date           String // member-local "YYYY-MM-DD"
+  slot           String   @default("Meal")
+  // FOOD | MEAL | QUICK
+  source         String   @default("QUICK")
+  foodId         String?
+  mealTemplateId String?
+  name           String
+  quantity       Float    @default(1)
+  unitLabel      String?
+  kcal           Float    @default(0)
+  protein        Float    @default(0)
+  carbs          Float    @default(0)
+  fat            Float    @default(0)
+  fiber          Float?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, date])
+  @@map("vip_nutrition_entries")
+}
+
+// The member's intake form → the coach's queue.
+model VipNutritionIntake {
+  id          String    @id @default(cuid())
+  userId      String
+  // NEW | IN_PROGRESS | DELIVERED
+  status      String    @default("NEW")
+  goals       String    @db.Text
+  preferences String?   @db.Text
+  dislikes    String?   @db.Text
+  allergies   String?   @db.Text
+  mealsPerDay Int?
+  schedule    String?   @db.Text
+  notes       String?   @db.Text
+  adminNotes  String?   @db.Text
+  planId      String?
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("vip_nutrition_intakes")
+}
+
+// ─── END VIP nutrition ───

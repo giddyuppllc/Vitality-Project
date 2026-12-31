@@ -159,6 +159,9 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   T({ key: 'admin.redemption_requested', area: 'Team alerts', label: 'Reward request to handle', trigger: 'A member redeems a reward that needs the team (product, merch, experience)', recipient: 'Admins', channels: 'both', transactional: false, pref: 'staff', audience: 'admin', subject: 'Reward request: {reward}', source: CRON }),
   T({ key: 'admin.failed_emails', area: 'Team alerts', label: 'Failed email sends', trigger: 'Daily, when any clubhouse email failed in the last 24 hours', recipient: 'Admins', channels: 'both', transactional: false, pref: 'staff', audience: 'admin', subject: '{n} Clubhouse emails failed', source: CRON }),
   T({ key: 'admin.teamline_message', area: 'Team alerts', label: 'Member wrote on the Team line', trigger: 'A member starts a Team line conversation or replies in one', recipient: 'Admins', channels: 'both', transactional: false, pref: 'staff', audience: 'admin', subject: 'New on the Team line: {subject}', source: 'lib/vip/team-line.ts' }),
+  // ─── Nutrition (Vital Elite by default) ────────────────────────────────
+  T({ key: 'nutrition.plan_ready', area: 'Fitness', label: 'Nutrition plan ready', trigger: 'The coach marks the member’s nutrition intake delivered', recipient: 'Member', channels: 'both', transactional: true, pref: null, audience: 'member', subject: 'Your nutrition plan is ready', source: 'lib/vip/nutrition/intake.ts updateIntake' }),
+  T({ key: 'admin.nutrition_intake', area: 'Team alerts', label: 'New nutrition intake', trigger: 'A member sends the nutrition intake form', recipient: 'Admins', channels: 'both', transactional: false, pref: 'staff', audience: 'admin', subject: 'New nutrition intake: {member}', source: 'lib/vip/nutrition/intake.ts submitIntake' }),
 ]
 
 export const NOTIFICATION_KEYS = NOTIFICATION_TYPES.map((t) => t.key)

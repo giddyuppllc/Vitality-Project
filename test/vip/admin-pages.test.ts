@@ -44,6 +44,12 @@ import KnowledgeTopics from '@/app/admin/vip/knowledge/topics/page'
 import KnowledgeTopic from '@/app/admin/vip/knowledge/topics/[id]/page'
 import KnowledgeVideos from '@/app/admin/vip/knowledge/videos/page'
 import KnowledgeVideo from '@/app/admin/vip/knowledge/videos/[id]/page'
+import NutritionPage from '@/app/admin/vip/nutrition/page'
+import NutritionFoods from '@/app/admin/vip/nutrition/foods/page'
+import NutritionMeals from '@/app/admin/vip/nutrition/meals/page'
+import NutritionTemplates from '@/app/admin/vip/nutrition/templates/page'
+import NutritionIntakes from '@/app/admin/vip/nutrition/intakes/page'
+import NutritionMember from '@/app/admin/vip/nutrition/members/[id]/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -100,6 +106,12 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/knowledge/topics/[id]', () => KnowledgeTopic({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/knowledge/videos', () => KnowledgeVideos()],
   ['/admin/vip/knowledge/videos/[id]', () => KnowledgeVideo({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/nutrition', () => NutritionPage({ searchParams: Promise.resolve({ q: 'zz-nobody' }) })],
+  ['/admin/vip/nutrition/foods', () => NutritionFoods({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/nutrition/meals', () => NutritionMeals()],
+  ['/admin/vip/nutrition/templates', () => NutritionTemplates()],
+  ['/admin/vip/nutrition/intakes', () => NutritionIntakes({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/nutrition/members/[id]', () => NutritionMember({ params: Promise.resolve({ id: 'nope' }) })],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {

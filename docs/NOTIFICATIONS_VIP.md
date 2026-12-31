@@ -167,6 +167,8 @@ Columns: key · trigger · recipient · channel (default) · email subject (exam
 | `admin.redemption_requested` | A member redeems a reward that needs the team (product, merch, experience) | Admins | email (off) + in-app (on) | Reward request: {reward} | optional (team) | staff | `vip.notify.admin.redemption_requested.email`<br>`vip.notify.admin.redemption_requested.inapp` | new |
 | `admin.failed_emails` | Daily, when any clubhouse email failed in the last 24 hours | Admins | email (off) + in-app (on) | {n} Clubhouse emails failed | optional (team) | staff | `vip.notify.admin.failed_emails.email`<br>`vip.notify.admin.failed_emails.inapp` | new |
 | `admin.teamline_message` | A member starts a Team line conversation or replies in one | Admins | email (off) + in-app (on) | New on the Team line: {subject} | optional (team) | staff | `vip.notify.admin.teamline_message.email`<br>`vip.notify.admin.teamline_message.inapp` | new |
+| `nutrition.plan_ready` | The coach marks the member’s nutrition intake delivered | Member | email (off) + in-app (on) | Your nutrition plan is ready | transactional | — | `vip.notify.nutrition.plan_ready.email`<br>`vip.notify.nutrition.plan_ready.inapp` | new |
+| `admin.nutrition_intake` | A member sends the nutrition intake form | Admins | email (off) + in-app (on) | New nutrition intake: {member} | optional (team) | staff | `vip.notify.admin.nutrition_intake.email`<br>`vip.notify.admin.nutrition_intake.inapp` | new |
 
 "existing" = the email existed before this work (it now also has an in-app line
 where the registry shows one, and an admin switch). Everything else is new.

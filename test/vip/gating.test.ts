@@ -124,6 +124,21 @@ import * as aiState from '@/app/api/vip/ai/route'
 import * as aiChat from '@/app/api/vip/ai/chat/route'
 import * as aiConversations from '@/app/api/vip/ai/conversations/route'
 import * as aiConversation from '@/app/api/vip/ai/conversations/[id]/route'
+// Nutrition (feat/vip-nutrition)
+import { afterAll } from 'vitest'
+import * as nutDay from '@/app/api/vip/nutrition/day/route'
+import * as nutEntries from '@/app/api/vip/nutrition/entries/route'
+import * as nutEntry from '@/app/api/vip/nutrition/entries/[id]/route'
+import * as nutCopy from '@/app/api/vip/nutrition/copy/route'
+import * as nutFoods from '@/app/api/vip/nutrition/foods/route'
+import * as nutFood from '@/app/api/vip/nutrition/foods/[id]/route'
+import * as nutIntake from '@/app/api/vip/nutrition/intake/route'
+import * as adminNutFoods from '@/app/api/admin/vip/nutrition/foods/route'
+import * as adminNutMeals from '@/app/api/admin/vip/nutrition/meals/route'
+import * as adminNutPlans from '@/app/api/admin/vip/nutrition/plans/route'
+import * as adminNutIntakes from '@/app/api/admin/vip/nutrition/intakes/route'
+import * as adminNutSettings from '@/app/api/admin/vip/nutrition/settings/route'
+import { NUTRITION_TIERS_KEY, setNutritionTiers } from '@/lib/vip/nutrition/access'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -224,6 +239,19 @@ const CASES: Case[] = [
   { name: 'GET /fitness/challenges/:id', gate: 'member', run: () => h(fitChallenge.GET)(req('/api/vip/fitness/challenges/missing'), ctx({ id: 'missing' })) },
   { name: 'POST /fitness/challenges/:id', gate: 'member', run: () => h(fitChallenge.POST)(req('/api/vip/fitness/challenges/missing', { body: { action: 'join' } }), ctx({ id: 'missing' })) },
   { name: 'GET /fitness/exercises', gate: 'member', run: () => h(fitExercises.GET)(req('/api/vip/fitness/exercises'), ctx({})) },
+  // Nutrition (member gate; which levels get it is tested in nutrition.test.ts — opened to every level for this file).
+  { name: 'GET /nutrition/day', gate: 'member', run: () => h(nutDay.GET)(req('/api/vip/nutrition/day'), ctx({})) },
+  { name: 'PUT /nutrition/day', gate: 'member', run: () => h(nutDay.PUT)(req('/api/vip/nutrition/day', { method: 'PUT', body: { date: new Date(Date.now() - 2 * 86400e3).toISOString().slice(0, 10), notes: 'gate' } }), ctx({})) },
+  { name: 'POST /nutrition/entries', gate: 'member', run: () => h(nutEntries.POST)(req('/api/vip/nutrition/entries', { body: { kind: 'food', foodId: 'missing', quantity: 1, date: new Date(Date.now() - 2 * 86400e3).toISOString().slice(0, 10) } }), ctx({})) },
+  { name: 'PATCH /nutrition/entries/:id', gate: 'member', run: () => h(nutEntry.PATCH)(req('/api/vip/nutrition/entries/missing', { method: 'PATCH', body: { quantity: 1 } }), ctx({ id: 'missing' })) },
+  { name: 'DELETE /nutrition/entries/:id', gate: 'member', run: () => h(nutEntry.DELETE)(req('/api/vip/nutrition/entries/missing', { method: 'DELETE' }), ctx({ id: 'missing' })) },
+  { name: 'POST /nutrition/copy', gate: 'member', run: () => h(nutCopy.POST)(req('/api/vip/nutrition/copy', { body: { to: new Date(Date.now() - 2 * 86400e3).toISOString().slice(0, 10) } }), ctx({})) },
+  { name: 'GET /nutrition/foods', gate: 'member', run: () => h(nutFoods.GET)(req('/api/vip/nutrition/foods?q=zz'), ctx({})) },
+  { name: 'POST /nutrition/foods', gate: 'member', run: () => h(nutFoods.POST)(req('/api/vip/nutrition/foods', { body: { name: 'ZZ gate food', servingSize: 1, servingUnit: 'g', kcal: 1, protein: 0, carbs: 0, fat: 0 } }), ctx({})) },
+  { name: 'PATCH /nutrition/foods/:id', gate: 'member', run: () => h(nutFood.PATCH)(req('/api/vip/nutrition/foods/missing', { method: 'PATCH', body: { name: 'x', servingSize: 1, servingUnit: 'g', kcal: 1, protein: 0, carbs: 0, fat: 0 } }), ctx({ id: 'missing' })) },
+  { name: 'DELETE /nutrition/foods/:id', gate: 'member', run: () => h(nutFood.DELETE)(req('/api/vip/nutrition/foods/missing', { method: 'DELETE' }), ctx({ id: 'missing' })) },
+  { name: 'GET /nutrition/intake', gate: 'member', run: () => h(nutIntake.GET)(req('/api/vip/nutrition/intake'), ctx({})) },
+  { name: 'POST /nutrition/intake', gate: 'member', run: () => h(nutIntake.POST)(req('/api/vip/nutrition/intake', { body: { goals: 'gate test' } }), ctx({})) },
   // Past the gate: invites are switched off by default (403 invites_off is NOT a gate refusal → listed as passed).
   { name: 'POST /invites', gate: 'community', passed: [200, 403, 409], run: () => h(invites.POST)(req('/api/vip/invites', { body: { email: `zz-gate-${Math.random().toString(36).slice(2)}@example.invalid` } }), ctx({})) },
   { name: 'GET /spaces', gate: 'community', run: () => h(spacesApi.GET)(req('/api/vip/spaces'), ctx({})) },
@@ -312,6 +340,13 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'GET knowledge uploads', run: () => h(adminKnUploads.GET)(req('/api/admin/vip/knowledge/uploads?id=x'), ctx({})) },
   { name: 'PUT knowledge upload chunk', run: () => h(adminKnChunk.PUT)(req('/api/admin/vip/knowledge/uploads/x?offset=0', { method: 'PUT', body: 'zz' }), ctx({ id: 'x' })) },
   { name: 'GET knowledge video preview', run: () => h(adminKnStream.GET)(req('/api/admin/vip/knowledge/videos/x/stream'), ctx({ id: 'x' })) },
+  { name: 'GET nutrition foods', run: () => h(adminNutFoods.GET)(req('/api/admin/vip/nutrition/foods?format=csv'), ctx({})) },
+  { name: 'POST nutrition foods', run: () => h(adminNutFoods.POST)(req('/api/admin/vip/nutrition/foods', { body: { op: 'food.delete', id: 'x' } }), ctx({})) },
+  { name: 'POST nutrition meals', run: () => h(adminNutMeals.POST)(req('/api/admin/vip/nutrition/meals', { body: { op: 'meal.delete', id: 'x' } }), ctx({})) },
+  { name: 'POST nutrition plans', run: () => h(adminNutPlans.POST)(req('/api/admin/vip/nutrition/plans', { body: { op: 'plan.deactivate', userId: 'x' } }), ctx({})) },
+  { name: 'POST nutrition intakes', run: () => h(adminNutIntakes.POST)(req('/api/admin/vip/nutrition/intakes', { body: { op: 'intake.update', id: 'x', status: 'NEW' } }), ctx({})) },
+  { name: 'GET nutrition settings', run: () => h(adminNutSettings.GET)(req('/api/admin/vip/nutrition/settings'), ctx({})) },
+  { name: 'PUT nutrition settings', run: () => h(adminNutSettings.PUT)(req('/api/admin/vip/nutrition/settings', { method: 'PUT', body: { tiers: ['PREMIUM'] } }), ctx({})) },
 ]
 
 let users: Record<string, { id: string; email: string; role: string }>
@@ -327,6 +362,12 @@ beforeAll(async () => {
     suspended: await makeUser({ tag: 'gate-suspended', tier: 'PLUS', suspended: true }),
     member: await makeUser({ tag: 'gate-member', tier: 'CLUB' }),
   }
+  // Nutrition is Vital Elite-only by default; open it to every level here so these cases test the membership gate alone.
+  await setNutritionTiers(['CLUB', 'PLUS', 'PREMIUM'])
+})
+
+afterAll(async () => {
+  await prisma.siteSetting.deleteMany({ where: { key: NUTRITION_TIERS_KEY } })
 })
 
 describe('members-only gating — every clubhouse API', () => {
@@ -376,6 +417,8 @@ describe('members-only gating — every clubhouse API', () => {
         'partners/route.ts', 'partners/[slug]/route.ts', 'partners/video/[id]/route.ts',
         'ai/route.ts', 'ai/chat/route.ts', 'ai/conversations/route.ts', 'ai/conversations/[id]/route.ts',
         'videos/[id]/stream/route.ts',
+        'nutrition/day/route.ts', 'nutrition/entries/route.ts', 'nutrition/entries/[id]/route.ts', 'nutrition/copy/route.ts',
+        'nutrition/foods/route.ts', 'nutrition/foods/[id]/route.ts', 'nutrition/intake/route.ts',
       ].sort(),
     )
   })
