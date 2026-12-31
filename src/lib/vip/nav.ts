@@ -99,7 +99,6 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'nutrition', href: '/nutrition', label: 'Nutrition', icon: Salad, section: 'explore', hint: 'Your plan, targets and food log' },
   { key: 'coaching', href: '/coaching', label: 'Coaching calls', icon: Video, section: 'explore', exclude: ['/coaching/plan'], hint: 'Book a one-on-one call with a coach' },
   { key: 'training-plan', href: '/coaching/plan', label: 'My training plan', icon: ClipboardList, section: 'explore', hint: 'Your custom program and training intake' },
-  { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Earn and spend points nearby' },
   { key: 'supplies', href: '/supplies', label: 'Supplies', icon: PackageCheck, section: 'supplies', hint: 'Sanitary and research supplies' },
   { key: 'membership', href: '/membership', label: 'My membership', icon: Crown, section: 'account', hint: 'Your level and what it includes' },
   { key: 'team-line', href: '/team-line', label: 'Team line', icon: MessageSquareHeart, section: 'account', teamLine: true, hint: 'A private line to the Vitality team' },
