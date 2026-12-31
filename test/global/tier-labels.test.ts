@@ -108,7 +108,7 @@ describe('tier display names', () => {
     })
     const call = vi.mocked(sendEmail).mock.calls.map((c) => JSON.stringify(c)).find((c) => c.includes('ZZ Elite'))
     expect(call).toBeDefined()
-    expect(call).toContain('Plus + ZZ Elite')
+    expect(call).toContain('Activate your ZZ Elite membership')
     expect(call).not.toContain('Vital Elite')
     // the invoice line item follows the rename too (same variant, found by SKU)
     const variants = await prisma.productVariant.findMany({ where: { sku: 'VP-MEM-PREMIUM' } })

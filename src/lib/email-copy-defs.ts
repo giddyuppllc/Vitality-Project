@@ -159,7 +159,7 @@ export const EMAIL_COPY: EmailCopyDef[] = [
         label: 'Closing paragraph (under the Zelle box)',
         kind: 'text',
         default:
-          "Once your membership is active you'll get the discount on every order, free bac water + syringes ({{upperTiers}}), and 1–3 free peptides per cycle ({{upperTiers}}). Cancel anytime by replying to this email.",
+          "Once your membership is active you'll get your tier pricing on every order, member-exclusive supplies, and the free product vouchers your level includes. Cancel anytime by replying to this email.",
         optional: true,
       },
       signoff,
@@ -513,7 +513,7 @@ export const EMAIL_COPY: EmailCopyDef[] = [
         key: 'boxLines',
         label: 'Box lines (one per line)',
         kind: 'text',
-        default: '· Every vial ships with a batch-specific CoA\n· Peptides are stored and shipped refrigerated\n· Orders over $200 ship free within the US',
+        default: '· Every vial ships with a batch-specific CoA\n· Orders ship within the US',
         optional: true,
       },
       { key: 'button', label: 'Button', kind: 'line', default: 'Browse the catalog' },
