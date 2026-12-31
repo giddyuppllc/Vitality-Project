@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Apple, BookOpen, Bookmark, CalendarDays, Compass, Crown, Dumbbell, FlaskConical, Gift, Handshake, HeartPulse, Home, Library, MessageCircle, MessageSquareHeart, MessagesSquare,
   PackageCheck, Settings, ShieldCheck, UserRound, Users,
+  Salad,
 } from 'lucide-react'
 
 /**
@@ -88,6 +89,7 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'hygiene', href: '/research-hygiene', label: 'Research hygiene', icon: ShieldCheck, section: 'learn', public: true, hint: 'Clean technique and safe disposal guides' },
   { key: 'health', href: '/fitness/health', label: 'Health', icon: HeartPulse, section: 'explore', hint: 'Check-ins, measurements and photos' },
   { key: 'lifestyle', href: '/fitness/lifestyle', label: 'Lifestyle', icon: Apple, section: 'explore', hint: 'Nutrition, recovery, sleep and mindset' },
+  { key: 'nutrition', href: '/nutrition', label: 'Nutrition', icon: Salad, section: 'explore', hint: 'Your plan, targets and food log' },
   { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Earn and spend points nearby' },
   { key: 'supplies', href: '/supplies', label: 'Supplies', icon: PackageCheck, section: 'supplies', hint: 'Sanitary and research supplies' },
   { key: 'membership', href: '/membership', label: 'My membership', icon: Crown, section: 'account', hint: 'Your level and what it includes' },

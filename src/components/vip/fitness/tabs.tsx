@@ -12,6 +12,7 @@ const TABS = [
   { href: '/fitness/health', label: 'Health' },
   { href: '/fitness/challenges', label: 'Challenges' },
   { href: '/fitness/lifestyle', label: 'Lifestyle' },
+  { href: '/nutrition', label: 'Nutrition' },
 ]
 
 /** Section tabs across every Fitness page (scrolls sideways on a phone). */

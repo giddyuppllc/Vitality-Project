@@ -34,6 +34,12 @@ import InsightsPage from '@/app/admin/vip/insights/page'
 import LevelsPage from '@/app/admin/vip/levels/page'
 import TeamLinePage from '@/app/admin/vip/team-line/page'
 import TeamThreadPage from '@/app/admin/vip/team-line/[id]/page'
+import NutritionPage from '@/app/admin/vip/nutrition/page'
+import NutritionFoods from '@/app/admin/vip/nutrition/foods/page'
+import NutritionMeals from '@/app/admin/vip/nutrition/meals/page'
+import NutritionTemplates from '@/app/admin/vip/nutrition/templates/page'
+import NutritionIntakes from '@/app/admin/vip/nutrition/intakes/page'
+import NutritionMember from '@/app/admin/vip/nutrition/members/[id]/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -80,6 +86,12 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/levels', () => LevelsPage()],
   ['/admin/vip/team-line', () => TeamLinePage({ searchParams: Promise.resolve({}) })],
   ['/admin/vip/team-line/[id]', () => TeamThreadPage({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/nutrition', () => NutritionPage({ searchParams: Promise.resolve({ q: 'zz-nobody' }) })],
+  ['/admin/vip/nutrition/foods', () => NutritionFoods({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/nutrition/meals', () => NutritionMeals()],
+  ['/admin/vip/nutrition/templates', () => NutritionTemplates()],
+  ['/admin/vip/nutrition/intakes', () => NutritionIntakes({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/nutrition/members/[id]', () => NutritionMember({ params: Promise.resolve({ id: 'nope' }) })],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {
