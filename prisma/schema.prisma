@@ -3922,3 +3922,166 @@ model VipTeamMessage {
   @@index([threadId, createdAt])
   @@map("vip_team_messages")
 }
+
+// ─── BEGIN VIP coaching (coaching calls + custom training programs) ───
+// 1-on-1 coaching calls (the Vital Elite "coaching call with Kevin" perk) and
+// custom remote training programs. Plain String user ids (no @relation to
+// User) so no shared model changes. Per-level allowances and eligibility live
+// in site_settings (lib/vip/coaching/settings.ts, /admin/vip/coaching/settings).
+
+model VipCoachingCoach {
+  id                String   @id @default(cuid())
+  name              String
+  // Short line under the name ("Health advocate · professional sports trainer").
+  headline          String?
+  bio               String   @default("") @db.Text
+  photoUrl          String?
+  // Optional link to the coach's own account (an admin who runs the calls).
+  userId            String?
+  // Default meeting link for every call with this coach (any URL); a booking can override it.
+  meetingUrl        String?
+  active            Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  slotMinutes       Int      @default(30)
+  bufferMinutes     Int      @default(10)
+  // Members book at least this many hours ahead …
+  minNoticeHours    Int      @default(24)
+  // … and at most this many days ahead.
+  horizonDays       Int      @default(30)
+  // Members may cancel or reschedule until this many hours before the start.
+  cancelCutoffHours Int      @default(24)
+  // false = a new booking waits for the team to confirm it.
+  autoConfirm       Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([active, sortOrder])
+  @@map("vip_coaching_coaches")
+}
+
+// Recurring weekly availability, in the Clubhouse time zone (vip.timeZone).
+model VipCoachingWindow {
+  id          String   @id @default(cuid())
+  coachId     String
+  // 0 = Sunday … 6 = Saturday
+  weekday     Int
+  // Minutes after local midnight.
+  startMinute Int
+  endMinute   Int
+  createdAt   DateTime @default(now())
+
+  @@index([coachId, weekday])
+  @@map("vip_coaching_windows")
+}
+
+// One-off extra availability (a block of time outside the weekly windows).
+model VipCoachingExtraSlot {
+  id        String   @id @default(cuid())
+  coachId   String
+  startsAt  DateTime
+  endsAt    DateTime
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([coachId, startsAt])
+  @@map("vip_coaching_extra_slots")
+}
+
+// A whole local day with no calls (holiday, travel).
+model VipCoachingBlackout {
+  id        String   @id @default(cuid())
+  coachId   String
+  // Local "YYYY-MM-DD" in the Clubhouse time zone.
+  date      String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([coachId, date])
+  @@map("vip_coaching_blackouts")
+}
+
+model VipCoachingBooking {
+  id                String    @id @default(cuid())
+  coachId           String
+  userId            String
+  startsAt          DateTime
+  endsAt            DateTime
+  // PENDING | CONFIRMED | COMPLETED | NO_SHOW | CANCELLED
+  status            String    @default("CONFIRMED")
+  // "<coachId>|<startsAt ISO>" while the booking holds the slot; null once
+  // cancelled. Unique → the database itself refuses a double booking.
+  activeSlot        String?   @unique
+  // Booked by the team as an extra call: does not use the monthly allowance.
+  extra             Boolean   @default(false)
+  // The member's level when they booked.
+  tier              String    @default("NONE")
+  agenda            String?   @db.Text
+  // The member agreed to let the coach see their check-ins and training log for this call.
+  shareFitness      Boolean   @default(true)
+  // Per-booking meeting link (overrides the coach's default).
+  meetingUrl        String?
+  // Notes the member sees after the call.
+  memberNotes       String?   @db.Text
+  // Team-only notes.
+  privateNotes      String?   @db.Text
+  cancelledAt       DateTime?
+  // MEMBER | TEAM
+  cancelledBy       String?
+  cancelReason      String?
+  // The booking this one replaced (a reschedule).
+  rescheduledFromId String?
+  confirmedAt       DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId, startsAt])
+  @@index([coachId, startsAt])
+  @@index([status, startsAt])
+  @@map("vip_coaching_bookings")
+}
+
+// "Training intake" a member sends before the team builds their custom program.
+model VipCoachingIntake {
+  id             String    @id @default(cuid())
+  userId         String
+  goals          String    @db.Text
+  experience     String
+  equipment      String    @db.Text
+  daysPerWeek    Int
+  sessionMinutes Int?
+  limitations    String?   @db.Text
+  notes          String?   @db.Text
+  // NEW | IN_PROGRESS | DELIVERED | CLOSED
+  status         String    @default("NEW")
+  tier           String    @default("NONE")
+  // Team-only working notes.
+  teamNotes      String?   @db.Text
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("vip_coaching_intakes")
+}
+
+// A program assigned to ONE member. A program with any assignment is private:
+// only its assignees see it (lib/vip/coaching/programs.ts).
+model VipProgramAssignment {
+  id        String   @id @default(cuid())
+  programId String
+  userId    String
+  intakeId  String?
+  // Shown to the member on "My plan".
+  note      String?  @db.Text
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([programId, userId])
+  @@index([userId])
+  @@map("vip_program_assignments")
+}
+
+// ─── END VIP coaching ───

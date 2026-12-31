@@ -3,6 +3,7 @@ import {
   Apple, BookOpen, Bookmark, CalendarDays, Compass, Crown, Dumbbell, FlaskConical, Gift, Handshake, HeartPulse, Home, Library, MessageCircle, MessageSquareHeart, MessagesSquare,
   PackageCheck, Settings, ShieldCheck, UserRound, Users,
 } from 'lucide-react'
+import { ClipboardList, Video } from 'lucide-react'
 
 /**
  * Clubhouse navigation — ONE data array for the whole shell
@@ -88,6 +89,8 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'hygiene', href: '/research-hygiene', label: 'Research hygiene', icon: ShieldCheck, section: 'learn', public: true, hint: 'Clean technique and safe disposal guides' },
   { key: 'health', href: '/fitness/health', label: 'Health', icon: HeartPulse, section: 'explore', hint: 'Check-ins, measurements and photos' },
   { key: 'lifestyle', href: '/fitness/lifestyle', label: 'Lifestyle', icon: Apple, section: 'explore', hint: 'Nutrition, recovery, sleep and mindset' },
+  { key: 'coaching', href: '/coaching', label: 'Coaching calls', icon: Video, section: 'explore', exclude: ['/coaching/plan'], hint: 'Book a one-on-one call with a coach' },
+  { key: 'training-plan', href: '/coaching/plan', label: 'My training plan', icon: ClipboardList, section: 'explore', hint: 'Your custom program and training intake' },
   { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Earn and spend points nearby' },
   { key: 'supplies', href: '/supplies', label: 'Supplies', icon: PackageCheck, section: 'supplies', hint: 'Sanitary and research supplies' },
   { key: 'membership', href: '/membership', label: 'My membership', icon: Crown, section: 'account', hint: 'Your level and what it includes' },

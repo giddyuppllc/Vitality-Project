@@ -106,6 +106,17 @@ import * as eventQuestions from '@/app/api/vip/events/[id]/questions/route'
 import * as adminTeamLine from '@/app/api/admin/vip/team-line/route'
 import * as adminEventQuestions from '@/app/api/admin/vip/events/[id]/questions/route'
 import * as adminLevels from '@/app/api/admin/vip/levels/route'
+// Coaching calls + custom training programs (feat/vip-coaching)
+import * as coachingSummary from '@/app/api/vip/coaching/route'
+import * as coachingSlots from '@/app/api/vip/coaching/slots/route'
+import * as coachingBookings from '@/app/api/vip/coaching/bookings/route'
+import * as coachingBooking from '@/app/api/vip/coaching/bookings/[id]/route'
+import * as coachingIcs from '@/app/api/vip/coaching/bookings/[id]/ics/route'
+import * as coachingIntake from '@/app/api/vip/coaching/intake/route'
+import * as adminCoachingCoaches from '@/app/api/admin/vip/coaching/coaches/route'
+import * as adminCoachingBookings from '@/app/api/admin/vip/coaching/bookings/route'
+import * as adminCoachingSettings from '@/app/api/admin/vip/coaching/settings/route'
+import * as adminCoachingPlans from '@/app/api/admin/vip/coaching/plans/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -222,6 +233,15 @@ const CASES: Case[] = [
   { name: 'GET /events/:id/questions', gate: 'member', run: () => h(eventQuestions.GET)(req('/api/vip/events/missing/questions'), ctx({ id: 'missing' })) },
   { name: 'POST /events/:id/questions', gate: 'member', run: () => h(eventQuestions.POST)(req('/api/vip/events/missing/questions', { body: { body: 'gate question?' } }), ctx({ id: 'missing' })) },
   { name: 'DELETE /events/:id/questions', gate: 'member', run: () => h(eventQuestions.DELETE)(req('/api/vip/events/missing/questions', { method: 'DELETE', body: { questionId: 'missing' } }), ctx({ id: 'missing' })) },
+  // Coaching: member gate (a member paused from the community keeps their calls and plan).
+  { name: 'GET /coaching', gate: 'member', run: () => h(coachingSummary.GET)(req('/api/vip/coaching'), ctx({})) },
+  { name: 'GET /coaching/slots', gate: 'member', run: () => h(coachingSlots.GET)(req('/api/vip/coaching/slots?coachId=missing'), ctx({})) },
+  { name: 'POST /coaching/bookings', gate: 'member', run: () => h(coachingBookings.POST)(req('/api/vip/coaching/bookings', { body: { coachId: 'missing', startsAt: '2030-01-01T10:00:00.000Z' } }), ctx({})) },
+  { name: 'GET /coaching/bookings/:id', gate: 'member', run: () => h(coachingBooking.GET)(req('/api/vip/coaching/bookings/missing'), ctx({ id: 'missing' })) },
+  { name: 'POST /coaching/bookings/:id', gate: 'member', run: () => h(coachingBooking.POST)(req('/api/vip/coaching/bookings/missing', { body: { action: 'cancel' } }), ctx({ id: 'missing' })) },
+  { name: 'GET /coaching/bookings/:id/ics', gate: 'member', run: () => h(coachingIcs.GET)(req('/api/vip/coaching/bookings/missing/ics'), ctx({ id: 'missing' })) },
+  { name: 'GET /coaching/intake', gate: 'member', run: () => h(coachingIntake.GET)(req('/api/vip/coaching/intake'), ctx({})) },
+  { name: 'POST /coaching/intake', gate: 'member', passed: [400], run: () => h(coachingIntake.POST)(req('/api/vip/coaching/intake', { body: { goals: 'x' } }), ctx({})) },
 ]
 
 const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
@@ -273,6 +293,12 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'GET levels', run: () => h(adminLevels.GET)(req('/api/admin/vip/levels'), ctx({})) },
   { name: 'PUT levels', run: () => h(adminLevels.PUT)(req('/api/admin/vip/levels', { method: 'PUT', body: { teamLine: 'PREMIUM' } }), ctx({})) },
   { name: 'PUT notifications', run: () => h(adminNotifications.PUT)(req('/api/admin/vip/notifications', { method: 'PUT', body: { changes: [{ key: 'event.announced', channel: 'email', on: true }] } }), ctx({})) },
+  { name: 'POST coaching coaches', run: () => h(adminCoachingCoaches.POST)(req('/api/admin/vip/coaching/coaches', { body: { op: 'coach.delete', id: 'x' } }), ctx({})) },
+  { name: 'GET coaching bookings', run: () => h(adminCoachingBookings.GET)(req('/api/admin/vip/coaching/bookings'), ctx({})) },
+  { name: 'POST coaching bookings', run: () => h(adminCoachingBookings.POST)(req('/api/admin/vip/coaching/bookings', { body: { op: 'status', id: 'x', action: 'cancel' } }), ctx({})) },
+  { name: 'GET coaching settings', run: () => h(adminCoachingSettings.GET)(req('/api/admin/vip/coaching/settings'), ctx({})) },
+  { name: 'PUT coaching settings', run: () => h(adminCoachingSettings.PUT)(req('/api/admin/vip/coaching/settings', { method: 'PUT', body: {} }), ctx({})) },
+  { name: 'POST coaching plans', run: () => h(adminCoachingPlans.POST)(req('/api/admin/vip/coaching/plans', { body: { op: 'plan.delete', programId: 'x' } }), ctx({})) },
 ]
 
 let users: Record<string, { id: string; email: string; role: string }>
@@ -334,6 +360,8 @@ describe('members-only gating — every clubhouse API', () => {
         'invites/route.ts', 'posts/[id]/poll/route.ts',
         'spaces/route.ts', 'spaces/[slug]/route.ts', 'spaces/moderate/route.ts', 'posts/[id]/history/route.ts',
         'team-line/route.ts', 'team-line/[id]/route.ts', 'events/[id]/questions/route.ts',
+        'coaching/route.ts', 'coaching/slots/route.ts', 'coaching/bookings/route.ts', 'coaching/bookings/[id]/route.ts',
+        'coaching/bookings/[id]/ics/route.ts', 'coaching/intake/route.ts',
       ].sort(),
     )
   })
