@@ -14,6 +14,10 @@ import PointsPage from '@/app/admin/vip/rewards/points/page'
 import PartnersPage from '@/app/admin/vip/partners/page'
 import PartnerDetail from '@/app/admin/vip/partners/[id]/page'
 import StatementsPage from '@/app/admin/vip/partners/statements/page'
+import PartnerNetworkPage from '@/app/admin/vip/partners/[id]/network/page'
+import PartnerPreviewPage from '@/app/admin/vip/partners/[id]/preview/page'
+import PartnerDirectoryPage from '@/app/admin/vip/partners/directory/page'
+import PartnerAnnouncementsPage from '@/app/admin/vip/partners/announcements/page'
 import ReportedConversation from '@/app/admin/vip/conversations/[id]/page'
 import LibraryPage from '@/app/admin/vip/library/page'
 import SuppliesAdmin from '@/app/admin/vip/supplies/page'
@@ -60,6 +64,10 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/partners', () => PartnersPage()],
   ['/admin/vip/partners/[id]', () => PartnerDetail({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/partners/statements', () => StatementsPage({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/partners/[id]/network', () => PartnerNetworkPage({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/partners/[id]/preview', () => PartnerPreviewPage({ params: Promise.resolve({ id: 'nope' }), searchParams: Promise.resolve({}) })],
+  ['/admin/vip/partners/directory', () => PartnerDirectoryPage()],
+  ['/admin/vip/partners/announcements', () => PartnerAnnouncementsPage()],
   ['/admin/vip/conversations/[id]', () => ReportedConversation({ params: Promise.resolve({ id: 'nope' }) })],
   ['/admin/vip/library', () => LibraryPage()],
   ['/admin/vip/supplies', () => SuppliesAdmin()],

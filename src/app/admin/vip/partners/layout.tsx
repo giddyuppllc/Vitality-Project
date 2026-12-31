@@ -8,6 +8,8 @@ export default function AdminPartnersLayout({ children }: { children: React.Reac
         label="Partner network admin"
         tabs={[
           { href: '/admin/vip/partners', label: 'Partners', exact: true },
+          { href: '/admin/vip/partners/directory', label: 'Directory order' },
+          { href: '/admin/vip/partners/announcements', label: 'Announcements' },
           { href: '/admin/vip/partners/statements', label: 'Statements' },
         ]}
       />

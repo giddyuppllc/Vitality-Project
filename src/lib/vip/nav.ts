@@ -88,7 +88,7 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'hygiene', href: '/research-hygiene', label: 'Research hygiene', icon: ShieldCheck, section: 'learn', public: true, hint: 'Clean technique and safe disposal guides' },
   { key: 'health', href: '/fitness/health', label: 'Health', icon: HeartPulse, section: 'explore', hint: 'Check-ins, measurements and photos' },
   { key: 'lifestyle', href: '/fitness/lifestyle', label: 'Lifestyle', icon: Apple, section: 'explore', hint: 'Nutrition, recovery, sleep and mindset' },
-  { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Earn and spend points nearby' },
+  { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Member pricing with participating partners' },
   { key: 'supplies', href: '/supplies', label: 'Supplies', icon: PackageCheck, section: 'supplies', hint: 'Sanitary and research supplies' },
   { key: 'membership', href: '/membership', label: 'My membership', icon: Crown, section: 'account', hint: 'Your level and what it includes' },
   { key: 'team-line', href: '/team-line', label: 'Team line', icon: MessageSquareHeart, section: 'account', teamLine: true, hint: 'A private line to the Vitality team' },

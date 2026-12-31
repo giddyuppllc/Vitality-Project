@@ -3922,3 +3922,127 @@ model VipTeamMessage {
   @@index([threadId, createdAt])
   @@map("vip_team_messages")
 }
+
+// ─── BEGIN partners-network ───
+// Participating partners: the member-facing profile, products/services,
+// per-tier offers and "new partner" announcements for a VipPartner (the
+// points-network row). Keyed by partnerId (plain String, no relation) so the
+// existing VipPartner model is untouched. Everything is admin-editable at
+// /admin/vip/partners/<id>.
+
+model VipPartnerProfile {
+  id           String   @id @default(cuid())
+  partnerId    String   @unique
+  tagline      String?
+  // Plain paragraphs with light markdown (headings, lists, **bold**, links) —
+  // rendered by renderLessonMarkdown (escaped first).
+  synopsis     String   @default("") @db.Text
+  coverUrl     String?
+  // [{ url, caption }]
+  gallery      Json     @default("[]")
+  // An uploaded MP4 (VipFile id), served only through /api/vip/partners/video/<id>.
+  videoFileId  String?
+  // Or a YouTube / Vimeo link (embedded privately).
+  videoUrl     String?
+  contactEmail String?
+  contactPhone String?
+  location     String?
+  // [{ label, url }]
+  socials      Json     @default("[]")
+  published    Boolean  @default(false)
+  featured     Boolean  @default(false)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([published, featured, sortOrder])
+  @@map("vip_partner_profiles")
+}
+
+model VipPartnerProduct {
+  id          String   @id @default(cuid())
+  partnerId   String
+  name        String
+  description String   @default("") @db.Text
+  sku         String?
+  imageUrl    String?
+  linkUrl     String?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([partnerId, sortOrder])
+  @@map("vip_partner_products")
+}
+
+enum VipPartnerOfferKind {
+  PERCENT // percent off, a value per tier
+  SKU // listed partner products, a member price or percent per tier
+}
+
+enum VipPartnerRedeemMethod {
+  ONLINE // a link to the partner's shop (with the code)
+  CODE // show / enter the code
+  IN_PERSON // show the member card at the counter
+}
+
+model VipPartnerOffer {
+  id           String                 @id @default(cuid())
+  partnerId    String
+  title        String
+  description  String                 @default("") @db.Text
+  terms        String                 @default("") @db.Text
+  kind         VipPartnerOfferKind    @default(PERCENT)
+  redeemMethod VipPartnerRedeemMethod @default(CODE)
+  redeemUrl    String?
+  // Code for every eligible tier unless a tier sets its own.
+  code         String?
+  // { CLUB?: { percent?, code?, note? }, PLUS?: …, PREMIUM?: … } — a tier
+  // with no entry does not get the offer.
+  tierValues   Json                   @default("{}")
+  // SKU offers: [{ productId?, name, sku?, tiers: { CLUB?: { priceCents? | percent? }, … } }]
+  items        Json                   @default("[]")
+  startsAt     DateTime?
+  endsAt       DateTime?
+  active       Boolean                @default(true)
+  sortOrder    Int                    @default(0)
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([partnerId, active, sortOrder])
+  @@map("vip_partner_offers")
+}
+
+// One "new partner" announcement. idempotencyKey comes from the admin's form
+// (one per click), so a double submit returns the same row; each member's
+// notice/email is also claimed once per announcement by the notification
+// centre (scope = this id).
+model VipPartnerAnnouncement {
+  id             String    @id @default(cuid())
+  partnerId      String
+  idempotencyKey String    @unique
+  title          String
+  body           String    @default("") @db.Text
+  tiers          String[]
+  sendEmail      Boolean   @default(false)
+  // false = the partner's first announcement: member deliveries are scoped
+  // to the partner, so two first announcements racing reach a member once.
+  again          Boolean   @default(false)
+  // SENDING | DONE
+  status         String    @default("SENDING")
+  recipients     Int       @default(0)
+  inAppSent      Int       @default(0)
+  emailSent      Int       @default(0)
+  emailSkipped   Int       @default(0)
+  // Why email was not sent at all (switched off in notification settings / not ticked).
+  emailNote      String?
+  createdById    String
+  createdAt      DateTime  @default(now())
+  completedAt    DateTime?
+
+  @@index([partnerId, createdAt])
+  @@map("vip_partner_announcements")
+}
+
+// ─── END partners-network ───

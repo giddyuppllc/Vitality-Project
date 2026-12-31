@@ -106,6 +106,12 @@ import * as eventQuestions from '@/app/api/vip/events/[id]/questions/route'
 import * as adminTeamLine from '@/app/api/admin/vip/team-line/route'
 import * as adminEventQuestions from '@/app/api/admin/vip/events/[id]/questions/route'
 import * as adminLevels from '@/app/api/admin/vip/levels/route'
+// Participating partners (feat/vip-partners)
+import * as partnerDir from '@/app/api/vip/partners/route'
+import * as partnerOne from '@/app/api/vip/partners/[slug]/route'
+import * as partnerVideo from '@/app/api/vip/partners/video/[id]/route'
+import * as adminPartnerNetwork from '@/app/api/admin/vip/partners/network/route'
+import * as adminPartnerAsset from '@/app/api/admin/vip/partners/asset/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -222,6 +228,9 @@ const CASES: Case[] = [
   { name: 'GET /events/:id/questions', gate: 'member', run: () => h(eventQuestions.GET)(req('/api/vip/events/missing/questions'), ctx({ id: 'missing' })) },
   { name: 'POST /events/:id/questions', gate: 'member', run: () => h(eventQuestions.POST)(req('/api/vip/events/missing/questions', { body: { body: 'gate question?' } }), ctx({ id: 'missing' })) },
   { name: 'DELETE /events/:id/questions', gate: 'member', run: () => h(eventQuestions.DELETE)(req('/api/vip/events/missing/questions', { method: 'DELETE', body: { questionId: 'missing' } }), ctx({ id: 'missing' })) },
+  { name: 'GET /partners', gate: 'member', run: () => h(partnerDir.GET)(req('/api/vip/partners'), ctx({})) },
+  { name: 'GET /partners/:slug', gate: 'member', run: () => h(partnerOne.GET)(req('/api/vip/partners/missing'), ctx({ slug: 'missing' })) },
+  { name: 'GET /partners/video/:id', gate: 'member', run: () => h(partnerVideo.GET)(req('/api/vip/partners/video/missingfile00'), ctx({ id: 'missingfile00' })) },
 ]
 
 const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
@@ -272,6 +281,9 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'POST event questions', run: () => h(adminEventQuestions.POST)(req('/api/admin/vip/events/x/questions', { body: { questionId: 'x', status: 'ANSWERED' } }), ctx({ id: 'x' })) },
   { name: 'GET levels', run: () => h(adminLevels.GET)(req('/api/admin/vip/levels'), ctx({})) },
   { name: 'PUT levels', run: () => h(adminLevels.PUT)(req('/api/admin/vip/levels', { method: 'PUT', body: { teamLine: 'PREMIUM' } }), ctx({})) },
+  { name: 'GET partner network', run: () => h(adminPartnerNetwork.GET)(req('/api/admin/vip/partners/network?partnerId=x'), ctx({})) },
+  { name: 'POST partner network', run: () => h(adminPartnerNetwork.POST)(req('/api/admin/vip/partners/network', { body: { op: 'offer.delete', id: 'x' } }), ctx({})) },
+  { name: 'GET partner asset', run: () => h(adminPartnerAsset.GET)(req('/api/admin/vip/partners/asset?file=missingfile00'), ctx({})) },
   { name: 'PUT notifications', run: () => h(adminNotifications.PUT)(req('/api/admin/vip/notifications', { method: 'PUT', body: { changes: [{ key: 'event.announced', channel: 'email', on: true }] } }), ctx({})) },
 ]
 
@@ -334,6 +346,7 @@ describe('members-only gating — every clubhouse API', () => {
         'invites/route.ts', 'posts/[id]/poll/route.ts',
         'spaces/route.ts', 'spaces/[slug]/route.ts', 'spaces/moderate/route.ts', 'posts/[id]/history/route.ts',
         'team-line/route.ts', 'team-line/[id]/route.ts', 'events/[id]/questions/route.ts',
+        'partners/route.ts', 'partners/[slug]/route.ts', 'partners/video/[id]/route.ts',
       ].sort(),
     )
   })

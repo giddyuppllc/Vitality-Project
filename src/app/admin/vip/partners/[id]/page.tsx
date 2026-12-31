@@ -34,7 +34,10 @@ export default async function AdminPartnerDetailPage({ params }: { params: Promi
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/vip/partners" className="text-sm text-white/50 hover:text-white">← All partners</Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/admin/vip/partners" className="text-sm text-white/50 hover:text-white">← All partners</Link>
+        <Link href={`/admin/vip/partners/${partner.id}/network`} className="rounded-xl bg-brand-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-600">Profile, offers & announce →</Link>
+      </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <PartnerForm partner={partner} />
         <div className="glass space-y-4 rounded-2xl p-5">
