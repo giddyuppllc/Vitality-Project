@@ -48,7 +48,7 @@ export function buildPlans(tiers: TierBenefitsMap) {
     {
       tier: 'PLUS' as const,
       name: plus.label,
-      savings: 'Most popular',
+      savings: null,
       desc: plus.tagline,
       popular: true,
       features: [
