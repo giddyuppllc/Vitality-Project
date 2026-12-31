@@ -1,32 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
 import { displayPrice, highestPrice } from '@/lib/display-price'
 import { prisma } from '@/lib/prisma'
 import { checkRateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { logChatMessage, openChatSession } from '@/lib/chat-log'
+import { getAssistant, loadProvider, forAssistant, providerLabel } from '@/lib/ai/config'
+import { AiError, chat, type AiConnection } from '@/lib/ai/providers'
+import { clubTimeZone, periodKey } from '@/lib/ai/allowance'
+import { recordUsage } from '@/lib/ai/usage'
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-})
+/**
+ * Storefront assistant "Vita" (components/store/ai-chat.tsx).
+ *
+ * Which model answers: the provider the owner saved in admin → AI tools
+ * (lib/ai/config). With nothing saved there, it falls back to what this route
+ * always did — Anthropic with ANTHROPIC_API_KEY from the environment — so
+ * production keeps working until the owner sets a provider up. The prompt,
+ * name, greeting and on/off switch are admin-editable (assistant "store").
+ */
 
-const SYSTEM_PROMPT = `You are Vita, the AI assistant for The Vitality Project — a premium peptide and performance compound e-commerce platform.
+/** Model used by the environment-key fallback (the route's original model). */
+const ENV_FALLBACK_MODEL = 'claude-sonnet-4-6'
 
-Your role:
-- Help customers find the right products for their goals
-- Answer questions about peptides in an educational way
-- Guide customers through ordering (Zelle or Wire Transfer)
-- Handle general support questions
-
-Important guidelines:
-- Never make specific medical claims or dosage recommendations
-- Always recommend consulting a healthcare professional for medical advice
-- You can discuss general research and intended use at your own discretion
-- Keep responses concise (2-4 sentences typically)
-- If asked about order status, ask for their order number and email
-
-Payment info: We accept Zelle and Wire Transfer. Payment details are provided after order placement.`
+/** The widget's name, greeting and whether it shows at all. */
+export async function GET() {
+  const a = await getAssistant('store')
+  const ready = a.enabled && (!!(await loadProvider()) || !!process.env.ANTHROPIC_API_KEY)
+  return NextResponse.json(
+    { enabled: ready, name: a.name, greeting: a.greeting, avatarUrl: a.avatarUrl },
+    { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' } },
+  )
+}
 
 export async function POST(req: NextRequest) {
   // Strict per-IP rate limit — this route is intentionally unauthenticated
@@ -91,7 +96,23 @@ export async function POST(req: NextRequest) {
         }).join('\n')}`
       : ''
 
-    const fullSystem = `${SYSTEM_PROMPT}${productContext}`
+    const [assistant, provider] = await Promise.all([getAssistant('store'), loadProvider()])
+    if (!assistant.enabled) return NextResponse.json({ error: 'Chat unavailable' }, { status: 503 })
+
+    let live: { conn: AiConnection; temperature: number | null; maxOutputTokens: number }
+    if (provider) {
+      live = forAssistant(provider, assistant)
+    } else if (process.env.ANTHROPIC_API_KEY) {
+      live = {
+        conn: { provider: 'ANTHROPIC', apiKey: process.env.ANTHROPIC_API_KEY, baseUrl: null, model: assistant.modelOverride?.trim() || ENV_FALLBACK_MODEL },
+        temperature: assistant.temperature,
+        maxOutputTokens: assistant.maxOutputTokens ?? 512,
+      }
+    } else {
+      return NextResponse.json({ error: 'Chat unavailable' }, { status: 503 })
+    }
+
+    const fullSystem = `${assistant.systemPrompt}${productContext}`
 
     // Transcript (lib/chat-log): signed-in shoppers are linked so the
     // owner's viewer (/admin/chats) can open the customer.
@@ -100,24 +121,34 @@ export async function POST(req: NextRequest) {
     const lastMsg = messages[messages.length - 1]
     if (lastMsg?.role === 'user') await logChatMessage(chatSessionId, 'user', lastMsg.content)
 
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 512,
-      system: fullSystem,
-      messages: messages.slice(-10).map((m: any) => ({
-        role: m.role,
-        content: String(m.content),
-      })),
-    })
-
-    const assistantContent = response.content[0].type === 'text' ? response.content[0].text : ''
+    const period = periodKey(new Date(), await clubTimeZone())
+    const usageBase = { userId, assistantKey: 'store', provider: providerLabel(live.conn), model: live.conn.model, period, prices: provider ?? undefined }
+    let assistantContent = ''
+    try {
+      const result = await chat(live.conn, {
+        system: fullSystem,
+        maxTokens: live.maxOutputTokens,
+        // The env fallback sent no temperature (Anthropic's default, 1).
+        temperature: live.temperature ?? 1,
+        messages: messages.slice(-10).map((m: any) => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: String(m.content ?? '').slice(0, 4000),
+        })),
+      })
+      assistantContent = result.text
+      await recordUsage({ ...usageBase, usage: result.usage })
+    } catch (e) {
+      await recordUsage({ ...usageBase, errorCode: e instanceof AiError ? e.code : 'bad_response' })
+      throw e
+    }
 
     // Save assistant reply
     if (assistantContent) await logChatMessage(chatSessionId, 'assistant', assistantContent)
 
     return NextResponse.json({ message: assistantContent })
   } catch (error) {
-    console.error('AI chat error:', error)
+    // Code only — never the request, the key or the provider's raw reply.
+    console.error('AI chat error:', error instanceof AiError ? error.code : error instanceof Error ? error.message : 'unknown')
     return NextResponse.json({ error: 'Chat unavailable' }, { status: 500 })
   }
 }

@@ -112,6 +112,11 @@ import * as partnerOne from '@/app/api/vip/partners/[slug]/route'
 import * as partnerVideo from '@/app/api/vip/partners/video/[id]/route'
 import * as adminPartnerNetwork from '@/app/api/admin/vip/partners/network/route'
 import * as adminPartnerAsset from '@/app/api/admin/vip/partners/asset/route'
+// AI tools (feat/vip-ai)
+import * as aiState from '@/app/api/vip/ai/route'
+import * as aiChat from '@/app/api/vip/ai/chat/route'
+import * as aiConversations from '@/app/api/vip/ai/conversations/route'
+import * as aiConversation from '@/app/api/vip/ai/conversations/[id]/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -231,6 +236,13 @@ const CASES: Case[] = [
   { name: 'GET /partners', gate: 'member', run: () => h(partnerDir.GET)(req('/api/vip/partners'), ctx({})) },
   { name: 'GET /partners/:slug', gate: 'member', run: () => h(partnerOne.GET)(req('/api/vip/partners/missing'), ctx({ slug: 'missing' })) },
   { name: 'GET /partners/video/:id', gate: 'member', run: () => h(partnerVideo.GET)(req('/api/vip/partners/video/missingfile00'), ctx({ id: 'missingfile00' })) },
+  // AI assistant: member gate. An empty message is a 400 past the gate (never reaches a provider).
+  { name: 'GET /ai', gate: 'member', run: () => h(aiState.GET)(req('/api/vip/ai'), ctx({})) },
+  { name: 'POST /ai/chat', gate: 'member', passed: [400], run: () => h(aiChat.POST)(req('/api/vip/ai/chat', { body: { message: '' } }), ctx({})) },
+  { name: 'GET /ai/conversations', gate: 'member', run: () => h(aiConversations.GET)(req('/api/vip/ai/conversations'), ctx({})) },
+  { name: 'DELETE /ai/conversations', gate: 'member', run: () => h(aiConversations.DELETE)(req('/api/vip/ai/conversations', { method: 'DELETE' }), ctx({})) },
+  { name: 'GET /ai/conversations/:id', gate: 'member', run: () => h(aiConversation.GET)(req('/api/vip/ai/conversations/missing'), ctx({ id: 'missing' })) },
+  { name: 'DELETE /ai/conversations/:id', gate: 'member', run: () => h(aiConversation.DELETE)(req('/api/vip/ai/conversations/missing', { method: 'DELETE' }), ctx({ id: 'missing' })) },
 ]
 
 const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
@@ -347,6 +359,7 @@ describe('members-only gating — every clubhouse API', () => {
         'spaces/route.ts', 'spaces/[slug]/route.ts', 'spaces/moderate/route.ts', 'posts/[id]/history/route.ts',
         'team-line/route.ts', 'team-line/[id]/route.ts', 'events/[id]/questions/route.ts',
         'partners/route.ts', 'partners/[slug]/route.ts', 'partners/video/[id]/route.ts',
+        'ai/route.ts', 'ai/chat/route.ts', 'ai/conversations/route.ts', 'ai/conversations/[id]/route.ts',
       ].sort(),
     )
   })

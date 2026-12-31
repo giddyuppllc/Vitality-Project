@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import {
   Apple, BookOpen, Bookmark, CalendarDays, Compass, Crown, Dumbbell, FlaskConical, Gift, Handshake, HeartPulse, Home, Library, MessageCircle, MessageSquareHeart, MessagesSquare,
   PackageCheck, Settings, ShieldCheck, UserRound, Users,
@@ -87,6 +88,7 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'peptides', href: '/peptides', label: 'Peptide library', icon: FlaskConical, section: 'learn', hint: 'Research library and member prices' },
   { key: 'hygiene', href: '/research-hygiene', label: 'Research hygiene', icon: ShieldCheck, section: 'learn', public: true, hint: 'Clean technique and safe disposal guides' },
   { key: 'health', href: '/fitness/health', label: 'Health', icon: HeartPulse, section: 'explore', hint: 'Check-ins, measurements and photos' },
+  { key: 'assistant', href: '/assistant', label: 'Assistant', icon: Sparkles, section: 'explore', hint: 'AI help with training, nutrition and research topics' },
   { key: 'lifestyle', href: '/fitness/lifestyle', label: 'Lifestyle', icon: Apple, section: 'explore', hint: 'Nutrition, recovery, sleep and mindset' },
   { key: 'partners', href: '/rewards/partners', label: 'Partners', icon: Handshake, section: 'rewards', hint: 'Member pricing with participating partners' },
   { key: 'supplies', href: '/supplies', label: 'Supplies', icon: PackageCheck, section: 'supplies', hint: 'Sanitary and research supplies' },
