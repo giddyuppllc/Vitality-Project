@@ -50,7 +50,7 @@ export default async function AdminCoachesPage() {
             </ul>
           )}
         </section>
-        <CoachForm suggest={coaches.length === 0 ? { name: 'Kevin Bay', headline: 'Health advocate · professional sports trainer' } : undefined} />
+        <CoachForm suggest={coaches.length === 0 ? { name: 'Kevin Bay', headline: 'World-Class Performance Trainer to Professional Athletes | Health & Lifestyle Coach for Those Ready to Change Their Lives' } : undefined} />
       </div>
     </div>
   )

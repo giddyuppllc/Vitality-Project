@@ -139,7 +139,7 @@ export const DEFAULT_TIER_PERKS: Record<TierKey, string[]> = {
   CLUB: [
     'VP community and member directory: meet complementary businesses and build deals as your network grows',
     'Full access to the VP Classroom: courses and FAQs',
-    'Monthly live Q&A with Kevin Bay, health advocate and professional sports trainer',
+    'Monthly live Q&A with Kevin Bay, world-class performance trainer to professional athletes',
   ],
   PLUS: ['Plus-only promos and member drops', 'Foundations course and a custom remote training program', 'AI assistant with a monthly token allowance'],
   PREMIUM: ['Elite-only promos and first pick of partner deals', 'Coaching call with Kevin twice a month', 'Custom nutrition planning and tracking', 'AI assistant with the largest token allowance'],

@@ -189,7 +189,7 @@ export const CONTENT_BLOCKS: ContentBlock[] = [
         { title: 'Tier Pricing', desc: 'Your level’s pricing with participating partners on every order, every month. Each level adds more on top.' },
         { title: 'Free Shipping', desc: '{freeShippingTiers} include free shipping.' },
         { title: 'First Access', desc: "New compounds and stacks drop to members first. The public waits. You don't." },
-        { title: 'Monthly Live Q&A', desc: 'Bring your questions to Kevin Bay, health advocate and professional sports trainer, live every month.' },
+        { title: 'Monthly Live Q&A', desc: 'Bring your questions to Kevin Bay, world-class performance trainer to professional athletes and health & lifestyle coach for those ready to change their lives, live every month.' },
       ],
     },
   },

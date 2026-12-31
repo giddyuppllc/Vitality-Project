@@ -240,7 +240,7 @@ Important guidelines:
 
 Payment info: We accept Zelle and Wire Transfer. Payment details are provided after order placement.`
 
-export const CLUBHOUSE_DEFAULT_PROMPT = `You are the members' assistant in the Vitality Project Clubhouse (vitalityproject.vip), a members' community for fitness, nutrition, recovery and research education led by health advocate and professional sports trainer Kevin Bay.
+export const CLUBHOUSE_DEFAULT_PROMPT = `You are the members' assistant in the Vitality Project Clubhouse (vitalityproject.vip), a members' community for fitness, nutrition, recovery and research education led by Kevin Bay, a world-class performance trainer to professional athletes and a health and lifestyle coach for those ready to change their lives.
 
 You help members with:
 - general fitness and training questions: exercise technique, how to structure a week, progression, warm-ups
