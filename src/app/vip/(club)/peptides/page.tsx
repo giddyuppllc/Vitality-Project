@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { art, artForCategory, artForPeptide } from '@/lib/vip/art'
 import { ArtCover } from '@/components/vip/art-image'
 import { accentAt, accentStyle } from '@/lib/vip/motion'
+import { publishedSynopsisProducts } from '@/lib/vip/knowledge/synopses'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Peptide library' }
@@ -18,13 +19,19 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
   const viewer = await requireVipPage('member')
   const { q, c } = await searchParams
   const query = typeof q === 'string' ? q.trim().slice(0, 80).toLowerCase() : ''
-  const category = typeof c === 'string' && PEPTIDE_CATEGORIES.includes(c) ? c : ''
-  const list = PEPTIDES.filter(
+  // Store products that have only an admin-written synopsis join the built-in entries.
+  const extra = (await publishedSynopsisProducts())
+    .filter((x) => !PEPTIDES.some((p) => p.slug === x.slug))
+    .map((x) => ({ slug: x.slug, name: x.name, alsoKnownAs: [] as string[], oneLiner: x.summary, category: x.category ?? 'Research' }))
+  const all = [...PEPTIDES, ...extra].sort((a, b) => a.name.localeCompare(b.name))
+  const categories = [...new Set([...PEPTIDE_CATEGORIES, ...extra.map((x) => x.category)])].sort()
+  const category = typeof c === 'string' && categories.includes(c) ? c : ''
+  const list = all.filter(
     (p) =>
       (!category || p.category === category) &&
       (!query || [p.name, ...p.alsoKnownAs, p.oneLiner, p.category].some((s) => s.toLowerCase().includes(query))),
   )
-  const offers = await storeOffers(PEPTIDES.map((p) => p.slug), viewer.accessTier)
+  const offers = await storeOffers(all.map((p) => p.slug), viewer.accessTier)
   const href = (cat: string) => {
     const sp = new URLSearchParams()
     if (query) sp.set('q', query)
@@ -61,7 +68,7 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
         className="-mx-4 mb-6 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 md:grid-cols-5"
         aria-label="Research areas"
       >
-        {['', ...PEPTIDE_CATEGORIES].map((cat, i) => {
+        {['', ...categories].map((cat, i) => {
           const on = cat === category
           return (
             <Link
@@ -100,7 +107,7 @@ export default async function PeptideLibraryPage({ searchParams }: { searchParam
           {list.map((p) => {
             const offer = offers.get(p.slug)
             return (
-              <li key={p.slug} style={accentStyle(accentAt(PEPTIDE_CATEGORIES.indexOf(p.category) + 1))}>
+              <li key={p.slug} style={accentStyle(accentAt(categories.indexOf(p.category) + 1))}>
                 <Link href={`/peptides/${p.slug}`} className="vip-surface vip-focus group flex h-full flex-col overflow-hidden">
                   <span className="relative block">
                     <ArtCover art={artForPeptide(p.slug, p.category)} className="h-32 sm:h-36" sizes="(min-width: 1024px) 500px, (min-width: 640px) 50vw, 100vw" />

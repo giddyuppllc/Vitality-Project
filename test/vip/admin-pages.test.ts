@@ -38,6 +38,12 @@ import InsightsPage from '@/app/admin/vip/insights/page'
 import LevelsPage from '@/app/admin/vip/levels/page'
 import TeamLinePage from '@/app/admin/vip/team-line/page'
 import TeamThreadPage from '@/app/admin/vip/team-line/[id]/page'
+import KnowledgeSynopses from '@/app/admin/vip/knowledge/page'
+import KnowledgeSynopsis from '@/app/admin/vip/knowledge/synopses/[id]/page'
+import KnowledgeTopics from '@/app/admin/vip/knowledge/topics/page'
+import KnowledgeTopic from '@/app/admin/vip/knowledge/topics/[id]/page'
+import KnowledgeVideos from '@/app/admin/vip/knowledge/videos/page'
+import KnowledgeVideo from '@/app/admin/vip/knowledge/videos/[id]/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -88,6 +94,12 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/levels', () => LevelsPage()],
   ['/admin/vip/team-line', () => TeamLinePage({ searchParams: Promise.resolve({}) })],
   ['/admin/vip/team-line/[id]', () => TeamThreadPage({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/knowledge', () => KnowledgeSynopses({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/knowledge/synopses/[id]', () => KnowledgeSynopsis({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/knowledge/topics', () => KnowledgeTopics()],
+  ['/admin/vip/knowledge/topics/[id]', () => KnowledgeTopic({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/knowledge/videos', () => KnowledgeVideos()],
+  ['/admin/vip/knowledge/videos/[id]', () => KnowledgeVideo({ params: Promise.resolve({ id: 'nope' }) })],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {

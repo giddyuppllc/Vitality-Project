@@ -4178,3 +4178,107 @@ model AiMessage {
 }
 
 // ─── END AI tools ───
+// ─── BEGIN knowledge ───
+// Product synopses, research topics and the self-hosted video library
+// (admin: /admin/vip/knowledge; members: /peptides/<slug>, /research, /videos).
+// Plain String ids (no @relation to shared models) on purpose.
+
+/// One admin-written member synopsis per store product (Product.id).
+model KnowledgeSynopsis {
+  id             String    @id @default(cuid())
+  productId      String    @unique
+  overview       String    @default("") @db.Text
+  background     String    @default("") @db.Text
+  /// string[] — key research areas, one line each
+  researchAreas  Json      @default("[]")
+  /// { title: string, url: string }[] — https links or DOIs
+  references     Json      @default("[]")
+  published      Boolean   @default(false)
+  publishedAt    DateTime?
+  lastReviewedAt DateTime?
+  updatedById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("knowledge_synopses")
+}
+
+model KnowledgeTopic {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  title       String
+  summary     String         @default("") @db.Text
+  /// Lightweight markdown, rendered escaped (lib/vip/text renderLessonMarkdown).
+  body        String         @default("") @db.Text
+  coverImage  String?
+  tags        String[]       @default([])
+  minTier     MembershipTier @default(CLUB)
+  published   Boolean        @default(false)
+  featured    Boolean        @default(false)
+  sortOrder   Int            @default(0)
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([published, sortOrder])
+  @@map("knowledge_topics")
+}
+
+model KnowledgeVideo {
+  id              String         @id @default(cuid())
+  title           String
+  description     String         @default("") @db.Text
+  /// FILE (self-hosted, storageKey) | URL (externalUrl)
+  source          String         @default("FILE")
+  storageKey      String?        @unique
+  fileName        String?
+  mimeType        String?
+  sizeBytes       BigInt?
+  externalUrl     String?
+  posterUrl       String?
+  durationSeconds Int?
+  category        String?
+  tags            String[]       @default([])
+  minTier         MembershipTier @default(CLUB)
+  published       Boolean        @default(false)
+  publishedAt     DateTime?
+  sortOrder       Int            @default(0)
+  uploadedById    String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([published, sortOrder])
+  @@map("knowledge_videos")
+}
+
+/// A chunked admin video upload in progress (or finished, waiting to be attached).
+model KnowledgeUpload {
+  id            String    @id @default(cuid())
+  storageKey    String    @unique
+  fileName      String
+  expectedBytes BigInt
+  receivedBytes BigInt    @default(0)
+  mimeType      String?
+  completedAt   DateTime?
+  uploadedById  String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("knowledge_uploads")
+}
+
+/// Links between knowledge items. Pairs: TOPIC→PRODUCT, VIDEO→PRODUCT, VIDEO→TOPIC, VIDEO→LESSON.
+model KnowledgeLink {
+  id         String   @id @default(cuid())
+  sourceType String
+  sourceId   String
+  targetType String
+  targetId   String
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@unique([sourceType, sourceId, targetType, targetId])
+  @@index([targetType, targetId])
+  @@map("knowledge_links")
+}
+// ─── END knowledge ───
