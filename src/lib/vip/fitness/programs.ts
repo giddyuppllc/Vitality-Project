@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { tierAllows } from '@/lib/vip/access'
 import { awardPoints, type Tx } from '@/lib/vip/points'
 import { getFitnessPoints } from './settings'
+import { assignedProgramIds, canSeeProgram, privateProgramIds } from '@/lib/vip/coaching/visibility'
 
 /**
  * Coach-authored training programs: program → weeks → days → workouts →
@@ -54,10 +55,15 @@ async function orderedDayIds(programId: string, tx: Tx = prisma): Promise<string
   return weeks.flatMap((w) => w.days.map((d) => d.id))
 }
 
-export async function listPrograms(userId: string, accessTier: MembershipTier) {
+/**
+ * `scope` 'public' (default) = the open catalogue, private programs left out;
+ * 'assigned' = only the private programs assigned to this member ("My plan").
+ */
+export async function listPrograms(userId: string, accessTier: MembershipTier, scope: 'public' | 'assigned' = 'public') {
+  const idFilter = scope === 'assigned' ? { in: await assignedProgramIds(userId) } : { notIn: await privateProgramIds() }
   const [programs, enrollments] = await Promise.all([
     prisma.vipProgram.findMany({
-      where: { published: true },
+      where: { published: true, id: idFilter },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       include: { weeks: { select: { days: { select: { id: true, isRest: true } } } } },
     }),
@@ -90,6 +96,7 @@ export async function listPrograms(userId: string, accessTier: MembershipTier) {
 export async function getProgram(slug: string, userId: string, accessTier: MembershipTier) {
   const program = await prisma.vipProgram.findUnique({ where: { slug }, include: PROGRAM_TREE })
   if (!program || !program.published) return null
+  if (!(await canSeeProgram(program.id, userId))) return null
   const allowed = tierAllows(accessTier, program.minTier)
   const enrollment = await prisma.vipProgramEnrollment.findUnique({
     where: { userId_programId: { userId, programId: program.id } },
@@ -115,9 +122,10 @@ export class ProgramError extends Error {
 }
 
 /** Gate for a program the member wants to use. */
-async function usableProgram(programId: string, accessTier: MembershipTier) {
+async function usableProgram(programId: string, accessTier: MembershipTier, userId: string) {
   const p = await prisma.vipProgram.findUnique({ where: { id: programId } })
   if (!p || !p.published) throw new ProgramError('Program not found', 404)
+  if (!(await canSeeProgram(p.id, userId))) throw new ProgramError('Program not found', 404)
   if (!tierAllows(accessTier, p.minTier)) throw new ProgramError('This program needs a higher membership tier', 403)
   return p
 }
@@ -129,7 +137,7 @@ async function usableProgram(programId: string, accessTier: MembershipTier) {
  * paid twice (the award key is per member per program).
  */
 export async function enroll(userId: string, programId: string, accessTier: MembershipTier, opts: { restart?: boolean } = {}) {
-  await usableProgram(programId, accessTier)
+  await usableProgram(programId, accessTier, userId)
   const dayIds = await orderedDayIds(programId)
   if (dayIds.length === 0) throw new ProgramError('This program has no days yet', 409)
   return prisma.$transaction(async (tx) => {
@@ -205,7 +213,7 @@ export async function completeProgramDay(
 
 /** Rest day: one tap to mark it done and move on. */
 export async function completeRestDay(userId: string, programId: string, dayId: string, accessTier: MembershipTier) {
-  await usableProgram(programId, accessTier)
+  await usableProgram(programId, accessTier, userId)
   const enrollment = await prisma.vipProgramEnrollment.findUnique({ where: { userId_programId: { userId, programId } } })
   if (!enrollment || enrollment.status === 'COMPLETED') throw new ProgramError('Start the program first', 409)
   const day = await prisma.vipProgramDay.findUnique({ where: { id: dayId } })
@@ -226,6 +234,7 @@ export async function getTodaysWorkout(userId: string, accessTier: MembershipTie
   })
   if (!enrollment) return null
   const program = enrollment.program
+  if (!(await canSeeProgram(program.id, userId))) return null
   const allowed = tierAllows(accessTier, program.minTier)
   const days = orderedDays(program)
   const done = new Set(enrollment.completions.map((c) => c.dayId))

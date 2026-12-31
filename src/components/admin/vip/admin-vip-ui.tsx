@@ -24,6 +24,7 @@ export function VipAdminTabs() {
     { href: '/admin/vip/supplies', label: 'Supplies' },
     { href: '/admin/vip/fitness', label: 'Fitness' },
     { href: '/admin/vip/nutrition', label: 'Nutrition' },
+    { href: '/admin/vip/coaching', label: 'Coaching' },
     { href: '/admin/vip/rewards', label: 'Rewards' },
     { href: '/admin/vip/partners', label: 'Partners' },
     { href: '/admin/vip/notifications', label: 'Notifications' },

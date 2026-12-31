@@ -50,6 +50,13 @@ import NutritionMeals from '@/app/admin/vip/nutrition/meals/page'
 import NutritionTemplates from '@/app/admin/vip/nutrition/templates/page'
 import NutritionIntakes from '@/app/admin/vip/nutrition/intakes/page'
 import NutritionMember from '@/app/admin/vip/nutrition/members/[id]/page'
+import CoachingPage from '@/app/admin/vip/coaching/page'
+import CoachingBooking from '@/app/admin/vip/coaching/bookings/[id]/page'
+import CoachingCoaches from '@/app/admin/vip/coaching/coaches/page'
+import CoachingCoach from '@/app/admin/vip/coaching/coaches/[id]/page'
+import CoachingIntakes from '@/app/admin/vip/coaching/intakes/page'
+import CoachingIntake from '@/app/admin/vip/coaching/intakes/[id]/page'
+import CoachingSettings from '@/app/admin/vip/coaching/settings/page'
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -112,6 +119,13 @@ const pages: Array<[string, () => Promise<unknown>]> = [
   ['/admin/vip/nutrition/templates', () => NutritionTemplates()],
   ['/admin/vip/nutrition/intakes', () => NutritionIntakes({ searchParams: Promise.resolve({}) })],
   ['/admin/vip/nutrition/members/[id]', () => NutritionMember({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/coaching', () => CoachingPage({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/coaching/bookings/[id]', () => CoachingBooking({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/coaching/coaches', () => CoachingCoaches()],
+  ['/admin/vip/coaching/coaches/[id]', () => CoachingCoach({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/coaching/intakes', () => CoachingIntakes({ searchParams: Promise.resolve({}) })],
+  ['/admin/vip/coaching/intakes/[id]', () => CoachingIntake({ params: Promise.resolve({ id: 'nope' }) })],
+  ['/admin/vip/coaching/settings', () => CoachingSettings()],
 ]
 
 async function outcome(render: () => Promise<unknown>): Promise<string> {

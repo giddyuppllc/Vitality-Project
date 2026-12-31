@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { PROGRAM_TREE } from '@/lib/vip/fitness/programs'
+import { memberSummaries } from '@/lib/vip/coaching/bookings'
 import { AdminActionButton } from '@/components/admin/vip/admin-vip-ui'
 import { DayForm, FitnessSubNav, PrescriptionForm, ProgramForm, WeekForm, WorkoutForm } from '@/components/admin/vip/fitness-forms'
 
@@ -28,6 +29,8 @@ export default async function AdminVipProgramBuilder({ params }: { params: Promi
     prisma.vipProgramEnrollment.groupBy({ by: ['status'], where: { programId: id }, _count: { _all: true } }),
   ])
   if (!program) notFound()
+  const assigned = await prisma.vipProgramAssignment.findMany({ where: { programId: program.id }, select: { userId: true, intakeId: true } })
+  const assignedTo = [...(await memberSummaries(assigned.map((a) => a.userId))).values()]
   const minTier = program.minTier === 'NONE' ? 'CLUB' : program.minTier
   const count = (s: string) => enrollments.find((e) => e.status === s)?._count._all ?? 0
   const totalDays = program.weeks.reduce((n, w) => n + w.days.length, 0)
@@ -54,6 +57,12 @@ export default async function AdminVipProgramBuilder({ params }: { params: Promi
               sortOrder: program.sortOrder,
             }}
           />
+          {assignedTo.length > 0 && (
+            <p className="rounded-xl border border-brand-400/30 bg-brand-500/10 p-3 text-xs text-brand-100" data-testid="private-program-note">
+              Private program — only {assignedTo.map((m) => m.displayName).join(', ')} {assignedTo.length === 1 ? 'sees' : 'see'} it. Publishing it here makes it visible to them; use{' '}
+              <Link href={assigned[0]?.intakeId ? `/admin/vip/coaching/intakes/${assigned[0].intakeId}` : '/admin/vip/coaching/intakes'} className="underline">Training intakes &amp; plans</Link> to deliver it with a notice.
+            </p>
+          )}
           <p className="px-1 text-xs text-white/40">
             {program.weeks.length} weeks · {totalDays} days · {count('ACTIVE')} members active · {count('PAUSED')} paused · {count('COMPLETED')} completed
           </p>

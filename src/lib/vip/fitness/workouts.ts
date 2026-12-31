@@ -6,6 +6,7 @@ import { addDays, localDate } from './dates'
 import { detectPrs, KINDS_FOR, setValue, setVolumeKg, type PrKind, type PrResult } from './prs'
 import { getFitnessPoints } from './settings'
 import { completeProgramDay, ProgramError } from './programs'
+import { canSeeProgram } from '@/lib/vip/coaching/visibility'
 import { evaluateChallengesFor } from './challenges'
 
 /**
@@ -73,6 +74,7 @@ export async function startWorkout(
     })
     const program = day?.week.program
     if (!day || !program || !program.published) throw new WorkoutError('Program day not found', 404)
+    if (!(await canSeeProgram(program.id, userId))) throw new WorkoutError('Program day not found', 404)
     if (!tierAllows(accessTier, program.minTier)) throw new WorkoutError('This program needs a higher membership tier', 403)
     if (day.isRest) throw new WorkoutError('That is a rest day', 400)
     const enrollment = await prisma.vipProgramEnrollment.findUnique({

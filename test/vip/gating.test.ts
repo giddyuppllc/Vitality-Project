@@ -139,6 +139,17 @@ import * as adminNutPlans from '@/app/api/admin/vip/nutrition/plans/route'
 import * as adminNutIntakes from '@/app/api/admin/vip/nutrition/intakes/route'
 import * as adminNutSettings from '@/app/api/admin/vip/nutrition/settings/route'
 import { NUTRITION_TIERS_KEY, setNutritionTiers } from '@/lib/vip/nutrition/access'
+// Coaching calls + custom training programs (feat/vip-coaching)
+import * as coachingSummary from '@/app/api/vip/coaching/route'
+import * as coachingSlots from '@/app/api/vip/coaching/slots/route'
+import * as coachingBookings from '@/app/api/vip/coaching/bookings/route'
+import * as coachingBooking from '@/app/api/vip/coaching/bookings/[id]/route'
+import * as coachingIcs from '@/app/api/vip/coaching/bookings/[id]/ics/route'
+import * as coachingIntake from '@/app/api/vip/coaching/intake/route'
+import * as adminCoachingCoaches from '@/app/api/admin/vip/coaching/coaches/route'
+import * as adminCoachingBookings from '@/app/api/admin/vip/coaching/bookings/route'
+import * as adminCoachingSettings from '@/app/api/admin/vip/coaching/settings/route'
+import * as adminCoachingPlans from '@/app/api/admin/vip/coaching/plans/route'
 
 type Handler = (r: NextRequest, ctx: { params: Promise<Record<string, unknown>> }) => Promise<Response>
 /** `passed`: statuses that mean the gate let the request through (default 200/201/404). */
@@ -279,6 +290,15 @@ const CASES: Case[] = [
   { name: 'GET /ai/conversations/:id', gate: 'member', run: () => h(aiConversation.GET)(req('/api/vip/ai/conversations/missing'), ctx({ id: 'missing' })) },
   { name: 'DELETE /ai/conversations/:id', gate: 'member', run: () => h(aiConversation.DELETE)(req('/api/vip/ai/conversations/missing', { method: 'DELETE' }), ctx({ id: 'missing' })) },
   { name: 'GET /videos/:id/stream', gate: 'member', run: () => h(vipVideoStream.GET)(req('/api/vip/videos/missingvideo00/stream'), ctx({ id: 'missingvideo00' })) },
+  // Coaching: member gate (a member paused from the community keeps their calls and plan).
+  { name: 'GET /coaching', gate: 'member', run: () => h(coachingSummary.GET)(req('/api/vip/coaching'), ctx({})) },
+  { name: 'GET /coaching/slots', gate: 'member', run: () => h(coachingSlots.GET)(req('/api/vip/coaching/slots?coachId=missing'), ctx({})) },
+  { name: 'POST /coaching/bookings', gate: 'member', run: () => h(coachingBookings.POST)(req('/api/vip/coaching/bookings', { body: { coachId: 'missing', startsAt: '2030-01-01T10:00:00.000Z' } }), ctx({})) },
+  { name: 'GET /coaching/bookings/:id', gate: 'member', run: () => h(coachingBooking.GET)(req('/api/vip/coaching/bookings/missing'), ctx({ id: 'missing' })) },
+  { name: 'POST /coaching/bookings/:id', gate: 'member', run: () => h(coachingBooking.POST)(req('/api/vip/coaching/bookings/missing', { body: { action: 'cancel' } }), ctx({ id: 'missing' })) },
+  { name: 'GET /coaching/bookings/:id/ics', gate: 'member', run: () => h(coachingIcs.GET)(req('/api/vip/coaching/bookings/missing/ics'), ctx({ id: 'missing' })) },
+  { name: 'GET /coaching/intake', gate: 'member', run: () => h(coachingIntake.GET)(req('/api/vip/coaching/intake'), ctx({})) },
+  { name: 'POST /coaching/intake', gate: 'member', passed: [400], run: () => h(coachingIntake.POST)(req('/api/vip/coaching/intake', { body: { goals: 'x' } }), ctx({})) },
 ]
 
 const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
@@ -347,6 +367,12 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'POST nutrition intakes', run: () => h(adminNutIntakes.POST)(req('/api/admin/vip/nutrition/intakes', { body: { op: 'intake.update', id: 'x', status: 'NEW' } }), ctx({})) },
   { name: 'GET nutrition settings', run: () => h(adminNutSettings.GET)(req('/api/admin/vip/nutrition/settings'), ctx({})) },
   { name: 'PUT nutrition settings', run: () => h(adminNutSettings.PUT)(req('/api/admin/vip/nutrition/settings', { method: 'PUT', body: { tiers: ['PREMIUM'] } }), ctx({})) },
+  { name: 'POST coaching coaches', run: () => h(adminCoachingCoaches.POST)(req('/api/admin/vip/coaching/coaches', { body: { op: 'coach.delete', id: 'x' } }), ctx({})) },
+  { name: 'GET coaching bookings', run: () => h(adminCoachingBookings.GET)(req('/api/admin/vip/coaching/bookings'), ctx({})) },
+  { name: 'POST coaching bookings', run: () => h(adminCoachingBookings.POST)(req('/api/admin/vip/coaching/bookings', { body: { op: 'status', id: 'x', action: 'cancel' } }), ctx({})) },
+  { name: 'GET coaching settings', run: () => h(adminCoachingSettings.GET)(req('/api/admin/vip/coaching/settings'), ctx({})) },
+  { name: 'PUT coaching settings', run: () => h(adminCoachingSettings.PUT)(req('/api/admin/vip/coaching/settings', { method: 'PUT', body: {} }), ctx({})) },
+  { name: 'POST coaching plans', run: () => h(adminCoachingPlans.POST)(req('/api/admin/vip/coaching/plans', { body: { op: 'plan.delete', programId: 'x' } }), ctx({})) },
 ]
 
 let users: Record<string, { id: string; email: string; role: string }>
@@ -419,6 +445,8 @@ describe('members-only gating — every clubhouse API', () => {
         'videos/[id]/stream/route.ts',
         'nutrition/day/route.ts', 'nutrition/entries/route.ts', 'nutrition/entries/[id]/route.ts', 'nutrition/copy/route.ts',
         'nutrition/foods/route.ts', 'nutrition/foods/[id]/route.ts', 'nutrition/intake/route.ts',
+        'coaching/route.ts', 'coaching/slots/route.ts', 'coaching/bookings/route.ts', 'coaching/bookings/[id]/route.ts',
+        'coaching/bookings/[id]/ics/route.ts', 'coaching/intake/route.ts',
       ].sort(),
     )
   })

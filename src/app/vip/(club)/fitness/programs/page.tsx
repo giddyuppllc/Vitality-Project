@@ -15,11 +15,32 @@ export const metadata = { title: 'Programs' }
 
 export default async function ProgramsPage() {
   const viewer = await requireVipPage('member')
-  const programs = await listPrograms(viewer.userId, viewer.accessTier)
+  const [programs, mine] = await Promise.all([listPrograms(viewer.userId, viewer.accessTier), listPrograms(viewer.userId, viewer.accessTier, 'assigned')])
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader art={art('hdr-programs')} title={FIT_COPY.programs.title} intro={FIT_COPY.programs.intro} />
       <FitnessTabs />
+      {mine.length > 0 && (
+        <section aria-labelledby="my-plan-h" className="mb-6" data-testid="programs-my-plan">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="my-plan-h" className="text-base font-semibold">My plan</h2>
+            <Link href="/coaching/plan" className="vip-focus rounded text-sm font-semibold text-brand-300 hover:text-brand-200">Training intake</Link>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {mine.map((p) => (
+              <li key={p.id}>
+                <Link href={`/fitness/programs/${p.slug}`} className="vip-surface vip-focus block p-4 hover:bg-white/[0.04]">
+                  <span className="block font-semibold">{p.title}</span>
+                  <span className="mt-1 block text-xs text-white/55">
+                    Built for you · {p.weekCount} {p.weekCount === 1 ? 'week' : 'weeks'} · {p.trainingDays} sessions
+                    {p.enrollment ? ` · ${p.enrollment.status === 'COMPLETED' ? 'completed' : p.enrollment.status === 'PAUSED' ? 'paused' : 'in progress'}` : ''}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {programs.length === 0 ? (
         <EmptyState art={art('hdr-programs')} title={FIT_COPY.programs.empty.title}>{FIT_COPY.programs.empty.body}</EmptyState>
       ) : (

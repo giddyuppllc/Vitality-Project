@@ -3,12 +3,14 @@ import { requireAdminPage } from '@/lib/vip/page-gate'
 import { prisma } from '@/lib/prisma'
 import { getTierLabels } from '@/lib/tier-benefits'
 import { FitnessSubNav, ProgramForm } from '@/components/admin/vip/fitness-forms'
+import { assigneesByProgram } from '@/lib/vip/coaching/programs'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminVipProgramsPage() {
   const tierNames = await getTierLabels()
   await requireAdminPage()
+  const assignees = await assigneesByProgram()
   const programs = await prisma.vipProgram.findMany({
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     include: {
@@ -36,6 +38,7 @@ export default async function AdminVipProgramsPage() {
                     <div className="min-w-0">
                       <Link href={`/admin/vip/fitness/programs/${p.id}`} className="font-medium hover:underline">{p.title}</Link>
                       <p className="text-xs text-white/40">
+                        {assignees.has(p.id) && <>Private for {assignees.get(p.id)!.join(', ')} · </>}
                         {p.published ? 'Published' : 'Draft'} · {tierNames[p.minTier]} and up · {p.weeks.length} weeks · {days} days ·{' '}
                         {active} active · {done} completed
                       </p>
