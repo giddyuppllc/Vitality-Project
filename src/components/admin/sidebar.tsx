@@ -15,6 +15,7 @@ import {
 import { Gift, UserPlus } from 'lucide-react'
 import { FolderTree } from 'lucide-react'
 import { Boxes, Layers, Download } from 'lucide-react'
+import { BrainCircuit } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
 import { visibleAdminLinks } from '@/lib/admin/permissions'
@@ -73,6 +74,7 @@ const MORE: NavItem[] = [
   { href: '/admin/exports', label: 'Data exports', icon: Download },
   { href: '/admin/insights', label: 'Insights', icon: TrendingUp },
   { href: '/admin/chats', label: 'AI chat transcripts', icon: Bot },
+  { href: '/admin/ai', label: 'AI tools', icon: BrainCircuit },
   { href: '/admin/shipping', label: 'Shipping', icon: Truck },
   { href: '/admin/audit', label: 'Audit Log', icon: FileSearch },
   { href: '/admin/system', label: 'System Health', icon: Server },
