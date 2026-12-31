@@ -5,6 +5,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { PAID_TIERS, TIER_BENEFITS } from '@/lib/membership-tiers'
 import { getTierBenefits } from '@/lib/tier-benefits'
+import { getContentAdmin } from '@/lib/site-content'
 import { MembershipManager, type PromoRow, type ProductOption } from './membership-manager'
 
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
   if (!session || session.user.role !== 'ADMIN') redirect('/auth/login')
   const { tab } = await searchParams
 
-  const [tiers, promotions, counts, products] = await Promise.all([
+  const [tiers, promotions, counts, products, content] = await Promise.all([
     getTierBenefits(),
     prisma.promotion.findMany({ include: { items: true }, orderBy: [{ createdAt: 'desc' }] }),
     prisma.membership.groupBy({ by: ['tier'], where: { status: 'ACTIVE', tier: { not: 'NONE' } }, _count: { _all: true } }),
@@ -25,6 +26,7 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
       orderBy: { name: 'asc' },
       select: { id: true, name: true, price: true, memberPrice: true, variants: { orderBy: { price: 'asc' }, select: { id: true, name: true, price: true, memberPrice: true } } },
     }),
+    getContentAdmin(),
   ])
   const members = Object.fromEntries(PAID_TIERS.map((t) => [t, 0])) as Record<(typeof PAID_TIERS)[number], number>
   for (const c of counts) if (c.tier !== 'NONE') members[c.tier] = c._count._all
@@ -54,7 +56,8 @@ export default async function MembershipAdminPage({ searchParams }: { searchPara
         members={members}
         initialPromotions={promoRows}
         products={productOptions}
-        initialTab={tab === 'promos' || tab === 'bulk' ? tab : 'tiers'}
+        pageCopy={content.filter((c) => c.id.startsWith('membership.'))}
+        initialTab={tab === 'promos' || tab === 'bulk' || tab === 'copy' ? tab : 'tiers'}
       />
     </div>
   )

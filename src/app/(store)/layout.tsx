@@ -13,6 +13,9 @@ import { MemberPricingProvider } from '@/components/store/member-pricing'
 import { getShopNavCategories } from '@/lib/catalog'
 import { StoreMotion } from '@/components/store/store-motion'
 import { PromoBanner } from '@/components/store/promo-banner'
+import { AnnouncementBar } from '@/components/store/announcement-bar'
+import { getContents } from '@/lib/site-content'
+import { menuList } from '@/lib/site-content-defs'
 import './store.css'
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +25,14 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   }
   // The Shop menu and footer list the categories with something on sale,
   // from the cached catalogue snapshot (no per-request query).
-  const shopCategories = await getShopNavCategories()
+  const [shopCategories, chrome] = await Promise.all([
+    getShopNavCategories(),
+    getContents(['site.footer', 'site.navMenu', 'site.footerMenu'] as const).catch(() => null),
+  ])
+  // Page copy → Every page: footer words and the two menus (shipped copy when unreadable).
+  const footerCopy = chrome?.['site.footer']
+  const navMenu = chrome ? menuList(chrome['site.navMenu'], 'items') : undefined
+  const footerMenu = chrome ? menuList(chrome['site.footerMenu'], 'items') : undefined
 
   // Members see their price next to the struck-through regular price on
   // every card and product page; checkout charges the same (lib/pricing).
@@ -46,11 +56,12 @@ export default async function StoreLayout({ children }: { children: React.ReactN
               "try{if(localStorage.getItem('ruo-banner-dismissed')){var b=document.getElementById('ruo-banner');if(b)b.hidden=true}}catch(e){}",
           }}
         />
-        <Navbar categories={shopCategories} />
+        <Navbar categories={shopCategories} menu={navMenu} />
         {!isTenantRequest && <PromoBanner />}
+        {!isTenantRequest && <AnnouncementBar />}
       </header>
       <main id="main" className="store-main flex-1">{children}</main>
-      <Footer categories={shopCategories} />
+      <Footer categories={shopCategories} copy={footerCopy} menu={footerMenu} />
       <AiChat />
       <SessionSync />
       <StoreMotion />

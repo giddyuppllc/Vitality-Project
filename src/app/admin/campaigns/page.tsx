@@ -65,6 +65,11 @@ export default async function AdminCampaignsPage({ searchParams }: Props) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/admin/campaigns/early-outreach">
+            <Button variant="secondary">
+              <Mail className="w-4 h-4" /> Early outreach
+            </Button>
+          </Link>
           <Link href="/admin/campaigns/analytics">
             <Button variant="secondary">
               <BarChart2 className="w-4 h-4" /> Analytics

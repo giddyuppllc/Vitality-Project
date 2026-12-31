@@ -28,6 +28,9 @@ interface Form {
   featured: boolean
   tags: string
   categoryId: string
+  /** Search & link previews; '' = the product name / short description. */
+  seoTitle: string
+  seoDesc: string
 }
 
 const empty: Form = {
@@ -35,12 +38,14 @@ const empty: Form = {
   comparePrice: '',
   sku: '', inventory: '0', lowStockThreshold: '',
   status: 'ACTIVE', featured: false, tags: '', categoryId: '',
+  seoTitle: '', seoDesc: '',
 }
 
 /** The server row → the form's text fields. */
 type ProductRow = {
   name: string | null; shortDesc: string | null; description: string | null; price: number; comparePrice: number | null
   sku: string | null; inventory: number | null; lowStockThreshold?: number | null; status: Status; featured: boolean | null; tags: string[] | null; categoryId: string | null
+  seoTitle?: string | null; seoDesc?: string | null
 }
 const formOf = (p: ProductRow): Form => ({
   name: p.name ?? '',
@@ -54,6 +59,8 @@ const formOf = (p: ProductRow): Form => ({
   featured: p.featured ?? false,
   tags: (p.tags ?? []).join(', '),
   categoryId: p.categoryId ?? '',
+  seoTitle: p.seoTitle ?? '',
+  seoDesc: p.seoDesc ?? '',
 })
 
 /** Form text → the API's value for each field. */
@@ -79,6 +86,8 @@ function valuesOf(f: Form, sized: boolean): Record<string, unknown> | string {
     featured: f.featured,
     status: f.status,
     tags: f.tags ? f.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
+    seoTitle: f.seoTitle.trim() || null,
+    seoDesc: f.seoDesc.trim() || null,
   }
 }
 
@@ -378,6 +387,13 @@ export default function EditProductPage() {
             />
           </div>
           <Input label="Tags (comma separated)" value={form.tags} onChange={set('tags')} placeholder="peptide, recovery, bpc-157" />
+        </div>
+
+        {/* Search & link previews */}
+        <div className="glass rounded-2xl p-6 space-y-4">
+          <h2 className="font-semibold text-white/80">Search &amp; link previews</h2>
+          <Input label="Page title" value={form.seoTitle} onChange={set('seoTitle')} maxLength={70} hint="Shown in Google results and shared links. Blank = the product name." data-testid="product-seo-title" />
+          <Input label="Description" value={form.seoDesc} onChange={set('seoDesc')} maxLength={170} hint="One or two sentences for search results. Blank = the short description." data-testid="product-seo-desc" />
         </div>
 
         {/* Variants */}

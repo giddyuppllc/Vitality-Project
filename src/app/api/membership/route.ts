@@ -13,7 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { notifyEmail } from "@/lib/notify";
-import { membershipInvoice } from "@/lib/email-templates";
+import { membershipInvoiceEmail } from "@/lib/email-templates";
 import { getZelleIdentity } from "@/lib/zelle";
 import { getTierBenefits, getTierLabels } from "@/lib/tier-benefits";
 
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     // Send the invoice (best-effort; never blocks the API response)
     const zelle = await getZelleIdentity();
-    const html = membershipInvoice({
+    const { subject, html, text } = membershipInvoiceEmail({
       name: name ?? null,
       planLabel: planDetails.label,
       amountCents: planDetails.cents,
@@ -81,8 +81,9 @@ export async function POST(req: NextRequest) {
       dedupeKey: `signup:${signup.id}:${plan}`,
       to: email,
       content: {
-        subject: `Activate your ${planDetails.label} membership — Zelle ${(planDetails.cents / 100).toFixed(2)}`,
+        subject,
         html,
+        text,
       },
       tags: [
         { name: "type", value: "membership_invoice" },

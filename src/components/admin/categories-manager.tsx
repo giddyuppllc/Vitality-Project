@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ExternalLink, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, ExternalLink, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ImageUpload } from '@/components/admin/image-upload'
@@ -18,6 +18,8 @@ export interface AdminCategory {
   image: string | null
   productCount: number
   childCount: number
+  sortOrder?: number
+  hidden?: boolean
 }
 
 const toSlug = (s: string) => slugify(s).replace(/_/g, '-').replace(/^-+|-+$/g, '')
@@ -151,6 +153,36 @@ export function CategoriesManager({ categories }: { categories: AdminCategory[] 
     return null
   }
 
+  const [ordering, setOrdering] = useState(false)
+  /** Move a category up/down: the list is renumbered 10, 20, 30… and only changed rows are saved. */
+  const moveRow = async (i: number, dir: -1 | 1) => {
+    const j = i + dir
+    if (j < 0 || j >= categories.length) return
+    const next = [...categories]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    setOrdering(true)
+    setRowError(null)
+    for (const [idx, c] of next.entries()) {
+      const want = (idx + 1) * 10
+      if (c.sortOrder === want) continue
+      const r = await adminRequest<{ error?: string }>(`/api/admin/categories/${c.id}`, { method: 'PATCH', body: JSON.stringify({ sortOrder: want }) })
+      if (r.authLost) requestReauth()
+      if (!r.ok) {
+        setRowError({ id: c.id, message: r.data.error ?? 'Could not save the order' })
+        break
+      }
+    }
+    setOrdering(false)
+    router.refresh()
+  }
+  const toggleHidden = async (c: AdminCategory) => {
+    setRowError(null)
+    const r = await adminRequest<{ error?: string }>(`/api/admin/categories/${c.id}`, { method: 'PATCH', body: JSON.stringify({ hidden: !c.hidden }) })
+    if (r.authLost) requestReauth()
+    if (!r.ok) return setRowError({ id: c.id, message: r.data.error ?? 'Could not save' })
+    router.refresh()
+  }
+
   const remove = async (c: AdminCategory) => {
     if (!window.confirm(`Delete the category "${c.name}"? This cannot be undone.`)) return
     setDeleting(c.id)
@@ -172,10 +204,10 @@ export function CategoriesManager({ categories }: { categories: AdminCategory[] 
           <p className="text-sm text-white/40">No categories yet. Add the first one with the form.</p>
         ) : (
           <ul className="space-y-2">
-            {categories.map((c) => {
+            {categories.map((c, i) => {
               const inUse = c.productCount > 0
               return (
-                <li key={c.id} className="rounded-xl bg-white/[0.03] p-3">
+                <li key={c.id} className={`rounded-xl p-3 ${c.hidden ? 'bg-white/[0.015] opacity-70' : 'bg-white/[0.03]'}`} data-testid={`category-row-${c.slug}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0">
                       {c.image && (
@@ -183,7 +215,10 @@ export function CategoriesManager({ categories }: { categories: AdminCategory[] 
                         <img src={c.image} alt="" className="h-10 w-10 rounded-lg object-cover border border-white/10" />
                       )}
                       <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{c.name}</p>
+                        <p className="text-sm font-medium truncate">
+                          {c.name}
+                          {c.hidden && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-white/60">Hidden</span>}
+                        </p>
                         <p className="text-xs text-white/40">
                           <Link href={`/shop/${c.slug}`} target="_blank" className="hover:text-white/70 inline-flex items-center gap-1">
                             /shop/{c.slug} <ExternalLink className="w-3 h-3" />
@@ -194,6 +229,16 @@ export function CategoriesManager({ categories }: { categories: AdminCategory[] 
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
+                      <Button size="sm" variant="ghost" disabled={i === 0 || ordering} onClick={() => moveRow(i, -1)} aria-label={`Move ${c.name} up`}>
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={i === categories.length - 1 || ordering} onClick={() => moveRow(i, 1)} aria-label={`Move ${c.name} down`}>
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => toggleHidden(c)} title={c.hidden ? 'Show in the store menus again' : 'Hide from the Shop menu, footer, filters and /shop (its page still opens by link)'}>
+                        {c.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                        {c.hidden ? 'Show' : 'Hide'}
+                      </Button>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -247,6 +292,7 @@ export function CategoriesManager({ categories }: { categories: AdminCategory[] 
         />
         <p className="mt-4 text-xs text-white/40">
           A new category appears in the store&apos;s Shop menu once a product in it is active. Assign products from each product&apos;s edit page.
+          The arrows set the order categories appear in across the store; Hide keeps a category out of the menus and /shop.
         </p>
       </div>
     </div>

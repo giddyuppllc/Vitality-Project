@@ -12,26 +12,37 @@ import { SearchBar } from '@/components/store/search-bar'
 import { useAccountPortals } from '@/components/store/account-portals'
 import { portalLinks } from '@/lib/account-portals-shared'
 
-/** Fixed links above the categories; the categories come from the database (store layout). */
-const shopLinks = [
-  { href: '/products', label: 'All Products' },
-  { href: '/stacks', label: 'Stacks' },
-]
+import { contentBlock, menuGroups, menuList, MENU_CATEGORIES, type ContentMenuItem } from '@/lib/site-content-defs'
 
-const learnLinks = [
-  { href: '/what-are-peptides', label: 'The Biological Blueprint' },
-  { href: '/how-peptides-work', label: 'How Peptides Work' },
-  { href: '/peptides-benefits', label: 'Research Applications' },
-  { href: '/peptides-safety', label: 'Safety & Quality' },
-  { href: '/learn/research-hygiene', label: 'Research Hygiene' },
-  { href: '/peptides-legality', label: 'Legality' },
-]
+type NavLink = { href: string; label: string; accent?: boolean; lead?: boolean }
 
-export function Navbar({ categories = [] }: { categories?: { slug: string; name: string }[] }) {
-  const shopCategories = [
-    ...shopLinks,
-    ...categories.map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name })),
-  ]
+/**
+ * The menu's links come from admin → Page copy → Every page → Top menu (the
+ * shipped menu when not passed); "@categories" expands to the categories
+ * with something on sale (store layout).
+ */
+function buildMenu(items: ContentMenuItem[], categories: { slug: string; name: string }[]) {
+  return menuGroups(items).map(({ group, items }) => {
+    const hasCategories = items.some((i) => i.href === MENU_CATEGORIES)
+    const links: NavLink[] = items.flatMap((i, idx) =>
+      i.href === MENU_CATEGORIES
+        ? categories.map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name }))
+        : [{ href: i.href, label: i.label, accent: i.accent, lead: hasCategories && idx === 0 }],
+    )
+    return { group, links }
+  })
+}
+
+function MenuLink({ link, className, onClick }: { link: NavLink; className: string; onClick?: () => void }) {
+  return link.href.startsWith('https://') ? (
+    <a href={link.href} className={className} onClick={onClick}>{link.label}</a>
+  ) : (
+    <Link href={link.href} className={className} onClick={onClick}>{link.label}</Link>
+  )
+}
+
+export function Navbar({ categories = [], menu }: { categories?: { slug: string; name: string }[]; menu?: ContentMenuItem[] }) {
+  const entries = buildMenu(menu ?? menuList(contentBlock('site.navMenu')!.defaults, 'items'), categories)
   // Derived, not stored — see useCart.ts. Reading a stored count is what
   // pinned this badge at 0.
   const itemCount = useCartItemCount()
@@ -71,73 +82,43 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
 
           {/* Desktop nav */}
           <div className="hidden md:flex items-center gap-6">
-            {/* Shop dropdown */}
-            <div className="relative group">
-              <button type="button" aria-haspopup="true" className="flex items-center gap-1 text-sm text-white/60 hover:text-white transition-colors py-2">
-                Shop <ChevronDown className="w-3.5 h-3.5 mt-0.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />
-              </button>
-              <div className="store-menu absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                <div className="glass rounded-xl py-1.5 w-52 shadow-xl shadow-black/40">
-                  {shopCategories.map((cat) => (
-                    <Link
-                      key={cat.href}
-                      href={cat.href}
-                      className={`block px-4 py-2 text-sm transition-colors hover:bg-white/5 ${
-                        cat.label === 'All Products'
-                          ? 'text-white font-medium border-b border-white/10 mb-1'
-                          : 'text-white/60 hover:text-white'
-                      }`}
-                    >
-                      {cat.label}
-                    </Link>
-                  ))}
+            {entries.map((entry, ei) =>
+              entry.group ? (
+                <div key={`g-${entry.group}-${ei}`} className="relative group">
+                  <button type="button" aria-haspopup="true" className="flex items-center gap-1 text-sm text-white/60 hover:text-white transition-colors py-2">
+                    {entry.group} <ChevronDown className="w-3.5 h-3.5 mt-0.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />
+                  </button>
+                  <div className="store-menu absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                    <div className="glass rounded-xl py-1.5 w-56 shadow-xl shadow-black/40">
+                      {entry.links.map((link) => (
+                        <MenuLink
+                          key={link.href}
+                          link={link}
+                          className={`block px-4 py-2 text-sm transition-colors hover:bg-white/5 ${
+                            link.lead ? 'text-white font-medium border-b border-white/10 mb-1' : 'text-white/60 hover:text-white'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Learn dropdown */}
-            <div className="relative group">
-              <button type="button" aria-haspopup="true" className="flex items-center gap-1 text-sm text-white/60 hover:text-white transition-colors py-2">
-                Learn <ChevronDown className="w-3.5 h-3.5 mt-0.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />
-              </button>
-              <div className="store-menu absolute left-0 top-full pt-2 invisible group-hover:visible group-focus-within:visible opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                <div className="glass rounded-xl py-1.5 w-56 shadow-xl shadow-black/40">
-                  {learnLinks.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      className="block px-4 py-2 text-sm text-white/60 hover:text-white transition-colors hover:bg-white/5"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <Link
-              href="/membership"
-              aria-current={pathname === '/membership' ? 'page' : undefined}
-              className="store-nav-link py-2 text-sm text-brand-300 hover:text-brand-200 transition-colors font-medium flex items-center gap-1.5"
-            >
-              Membership
-            </Link>
-
-            <Link
-              href="/blog"
-              aria-current={pathname === '/blog' ? 'page' : undefined}
-              className="store-nav-link py-2 text-sm text-white/60 hover:text-white aria-[current=page]:text-white transition-colors"
-            >
-              Blog
-            </Link>
-
-            <Link
-              href="/about"
-              aria-current={pathname === '/about' ? 'page' : undefined}
-              className="store-nav-link py-2 text-sm text-white/60 hover:text-white aria-[current=page]:text-white transition-colors"
-            >
-              About
-            </Link>
+              ) : (
+                entry.links.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={pathname === link.href ? 'page' : undefined}
+                    className={
+                      link.accent
+                        ? 'store-nav-link py-2 text-sm text-brand-300 hover:text-brand-200 transition-colors font-medium flex items-center gap-1.5'
+                        : 'store-nav-link py-2 text-sm text-white/60 hover:text-white aria-[current=page]:text-white transition-colors'
+                    }
+                  >
+                    {link.label}
+                  </Link>
+                ))
+              ),
+            )}
           </div>
 
           {/* Actions */}
@@ -230,51 +211,24 @@ export function Navbar({ categories = [] }: { categories?: { slug: string; name:
       {/* Mobile nav */}
       {mobileOpen && (
         <div className="store-drop md:hidden border-t border-white/10 bg-[#0d0f22]/95 backdrop-blur-xl px-4 py-4 space-y-1 max-h-[75dvh] overflow-y-auto overscroll-contain shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]">
-          <p className="text-xs font-medium text-white/30 uppercase tracking-wider px-3 pb-1">Shop</p>
-          {shopCategories.map((cat) => (
-            <Link
-              key={cat.href}
-              href={cat.href}
-              onClick={() => setMobileOpen(false)}
-              className="block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5"
-            >
-              {cat.label}
-            </Link>
+          {entries.map((entry, ei) => (
+            <div key={`m-${entry.group}-${ei}`}>
+              {ei > 0 && (entry.group || entries[ei - 1].group) && <div className="border-t border-white/10 pt-2 mt-2" />}
+              {entry.group && <p className="text-xs font-medium text-white/30 uppercase tracking-wider px-3 pb-1">{entry.group}</p>}
+              {entry.links.map((link) => (
+                <MenuLink
+                  key={link.href}
+                  link={link}
+                  onClick={() => setMobileOpen(false)}
+                  className={
+                    link.accent
+                      ? 'px-3 py-2 text-brand-300 font-medium hover:text-brand-200 transition-colors rounded-lg hover:bg-white/5 flex items-center gap-2'
+                      : 'block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5'
+                  }
+                />
+              ))}
+            </div>
           ))}
-          <div className="border-t border-white/10 pt-2 mt-2" />
-          <p className="text-xs font-medium text-white/30 uppercase tracking-wider px-3 pb-1">Learn</p>
-          {learnLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-              className="block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5"
-            >
-              {link.label}
-            </Link>
-          ))}
-          <div className="border-t border-white/10 pt-2 mt-2" />
-          <Link
-            href="/membership"
-            onClick={() => setMobileOpen(false)}
-            className="px-3 py-2 text-brand-300 font-medium hover:text-brand-200 transition-colors rounded-lg hover:bg-white/5 flex items-center gap-2"
-          >
-            Membership
-          </Link>
-          <Link
-            href="/blog"
-            onClick={() => setMobileOpen(false)}
-            className="block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5"
-          >
-            Blog
-          </Link>
-          <Link
-            href="/about"
-            onClick={() => setMobileOpen(false)}
-            className="block px-3 py-2 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/5"
-          >
-            About
-          </Link>
           {session && (
             <>
               <div className="border-t border-white/10 pt-2 mt-2" />

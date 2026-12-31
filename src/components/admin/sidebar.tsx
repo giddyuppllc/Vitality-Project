@@ -13,7 +13,7 @@ import {
   ShieldCheck, Undo2, HelpCircle,
 } from 'lucide-react'
 import { Gift, UserPlus } from 'lucide-react'
-import { FolderTree } from 'lucide-react'
+import { FolderTree, PenLine, MailOpen } from 'lucide-react'
 import { Boxes, Layers, Download } from 'lucide-react'
 import { BrainCircuit } from 'lucide-react'
 import { signOut } from 'next-auth/react'
@@ -42,12 +42,14 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/stacks', label: 'Stacks & bundles', icon: Layers },
   { href: '/admin/pricing-health', label: 'Pricing health', icon: HeartPulse },
   { href: '/admin/membership', label: 'Membership & promos', icon: BadgePercent },
+  { href: '/admin/content', label: 'Page copy', icon: PenLine },
   { href: '/admin/support', label: 'Support', icon: MessageSquare },
 ]
 
 const MORE: NavItem[] = [
   { href: '/admin/vip', label: 'Clubhouse (.vip)', icon: Crown },
   { href: '/admin/notifications', label: 'Notifications', icon: Bell },
+  { href: '/admin/emails', label: 'Email wording', icon: MailOpen },
   { href: '/admin/fulfillments', label: 'Fulfillments', icon: Truck },
   { href: '/admin/coa', label: 'Certificates (CoA)', icon: FileText },
   { href: '/admin/blog', label: 'Blog / Research', icon: Newspaper },

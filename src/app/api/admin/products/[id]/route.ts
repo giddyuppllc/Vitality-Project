@@ -26,6 +26,9 @@ const updateSchema = z.object({
   featured: z.boolean().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).optional(),
   tags: z.array(z.string()).optional(),
+  /** Search title/description; null or blank = the name / short description. */
+  seoTitle: z.string().trim().max(70).nullable().optional().transform((v) => (v === '' ? null : v)),
+  seoDesc: z.string().trim().max(170).nullable().optional().transform((v) => (v === '' ? null : v)),
   /**
    * The value of each changed field as the form showed it when opened. If the
    * row holds something else now, the save is refused (409) rather than

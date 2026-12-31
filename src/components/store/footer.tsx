@@ -1,8 +1,13 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { NewsletterSignup } from './newsletter-signup'
+import { contentBlock, menuGroups, menuList, MENU_CATEGORIES, str, type ContentMenuItem, type ContentValues } from '@/lib/site-content-defs'
 
-export function Footer({ categories = [] }: { categories?: { slug: string; name: string }[] }) {
+/** `copy` = the Page copy → Footer block (the shipped copy when not passed). */
+export function Footer({ categories = [], copy, menu }: { categories?: { slug: string; name: string }[]; copy?: ContentValues; menu?: ContentMenuItem[] }) {
+  const c = copy ?? contentBlock('site.footer')!.defaults
+  // Link columns: Page copy → Every page → Footer links (the shipped links when not passed).
+  const columns = menuGroups(menu ?? menuList(contentBlock('site.footerMenu')!.defaults, 'items'))
   return (
     <footer className="border-t border-white/10 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -10,10 +15,8 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
         <div className="glass relative overflow-hidden rounded-2xl p-6 md:p-8 mb-12 flex flex-col md:flex-row md:items-center gap-6">
           <div aria-hidden="true" className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-brand-300/60 to-transparent" />
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-white mb-1">Stay in the loop</h3>
-            <p className="text-white/50 text-sm max-w-md">
-              Research updates, product drops, and members-only perks. No spam — unsubscribe anytime.
-            </p>
+            <h3 className="text-lg font-semibold text-white mb-1">{str(c, 'newsletterHeading')}</h3>
+            <p className="text-white/50 text-sm max-w-md">{str(c, 'newsletterBody')}</p>
           </div>
           <div className="md:w-96">
             <NewsletterSignup source="footer" />
@@ -31,46 +34,30 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
               className="h-20 w-auto object-contain -ml-2 mb-2"
               style={{ filter: 'invert(1) hue-rotate(180deg) brightness(1.15)' }}
             />
-            <p className="text-white/60 text-sm max-w-xs">
-              Premium quality research compounds sourced and fulfilled with complete data privacy.
-            </p>
+            <p className="text-white/60 text-sm max-w-xs">{str(c, 'tagline')}</p>
           </div>
-          <div>
-            <h4 className="font-semibold text-white/80 mb-3 text-sm">Shop</h4>
-            <ul className="store-footer-links space-y-2 text-sm text-white/60">
-              <li><Link href="/products" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">All Products</Link></li>
-              <li><Link href="/stacks" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Stacks</Link></li>
-              {categories.map((c) => (
-                <li key={c.slug}><Link href={`/products?category=${encodeURIComponent(c.slug)}`} className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">{c.name}</Link></li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-semibold text-white/80 mb-3 text-sm">Learn</h4>
-            <ul className="store-footer-links space-y-2 text-sm text-white/60">
-              <li><Link href="/what-are-peptides" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">What Are Peptides</Link></li>
-              <li><Link href="/how-peptides-work" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">How They Work</Link></li>
-              <li><Link href="/peptides-safety" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Safety & Quality</Link></li>
-              <li><Link href="/learn/research-hygiene" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Research Hygiene</Link></li>
-              <li><Link href="/blog" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Blog</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-semibold text-white/80 mb-3 text-sm">Company</h4>
-            <ul className="store-footer-links space-y-2 text-sm text-white/60">
-              <li><Link href="/about" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">About</Link></li>
-              <li><Link href="/research" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Research</Link></li>
-              <li><Link href="/coa" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Certificates of Analysis</Link></li>
-              <li><Link href="/faq" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">FAQ</Link></li>
-              <li><Link href="/contact" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Contact</Link></li>
-              <li><Link href="/track" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Track Your Order</Link></li>
-              <li><Link href="/shipping" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Shipping Policy</Link></li>
-              <li><Link href="/affiliate" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Affiliates</Link></li>
-              <li><Link href="/wholesale" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Wholesale</Link></li>
-              <li><Link href="/privacy" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Privacy Policy</Link></li>
-              <li><Link href="/terms" className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">Terms of Service</Link></li>
-            </ul>
-          </div>
+          {columns.map((col, ci) => (
+            <div key={`${col.group}-${ci}`}>
+              <h4 className="font-semibold text-white/80 mb-3 text-sm">{col.group || 'Links'}</h4>
+              <ul className="store-footer-links space-y-2 text-sm text-white/60">
+                {col.items.flatMap((it) =>
+                  it.href === MENU_CATEGORIES
+                    ? categories.map((c) => (
+                        <li key={`c-${c.slug}`}><Link href={`/products?category=${encodeURIComponent(c.slug)}`} className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">{c.name}</Link></li>
+                      ))
+                    : [
+                        <li key={it.href + it.label}>
+                          {it.href.startsWith('https://') ? (
+                            <a href={it.href} className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">{it.label}</a>
+                          ) : (
+                            <Link href={it.href} className="inline-block hover:text-white hover:translate-x-0.5 transition-all duration-200">{it.label}</Link>
+                          )}
+                        </li>,
+                      ],
+                )}
+              </ul>
+            </div>
+          ))}
         </div>
 
         {/* RUO Legal Block */}
@@ -83,7 +70,7 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
           </div>
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
             <p className="text-white/60 text-xs">© {new Date().getFullYear()} The Vitality Project. All rights reserved.</p>
-            <p className="text-white/60 text-xs">Private infrastructure. No third-party data sharing.</p>
+            {str(c, 'bottomRight') && <p className="text-white/60 text-xs">{str(c, 'bottomRight')}</p>}
           </div>
         </div>
       </div>

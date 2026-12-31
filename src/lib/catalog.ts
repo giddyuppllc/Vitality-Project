@@ -139,7 +139,8 @@ function snapshot(): Promise<Snapshot> {
       // would be a second round trip after the reviews). Name only.
       const [products, categories, variants, images, reviewRows, reviewers, coas] = await Promise.all([
         prisma.product.findMany({ where: { status: 'ACTIVE' }, select: PUBLIC_PRODUCT_FIELDS, orderBy: { name: 'asc' } }),
-        prisma.category.findMany({ orderBy: { name: 'asc' } }),
+        // Admin order (/admin/categories), then by name.
+        prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
         prisma.productVariant.findMany({ where: active, select: VARIANT_FIELDS, orderBy: [{ price: 'asc' }, { id: 'asc' }] }),
         prisma.productImage.findMany({ where: active, select: IMAGE_FIELDS, orderBy: [{ position: 'asc' }, { id: 'asc' }] }),
         prisma.review.findMany({ where: shownReviews, select: REVIEW_FIELDS, orderBy: { createdAt: 'desc' } }),
@@ -427,7 +428,9 @@ export async function getProductList(q: ProductListQuery): Promise<CardProductRo
 export async function getActiveCategories(): Promise<Category[]> {
   const s = await snapshot()
   const used = new Set(s.products.map((p) => p.categoryId))
-  return s.categories.filter((c) => used.has(c.id)).map((c) => ({ ...c }))
+  // Hidden categories (admin switch) stay out of menus, filters and /shop;
+  // their own page still opens by link.
+  return s.categories.filter((c) => used.has(c.id) && !c.hidden).map((c) => ({ ...c }))
 }
 
 /**
@@ -448,7 +451,7 @@ export async function getShopCategoryCards(): Promise<Array<Pick<Category, 'id' 
   const counts = new Map<string, number>()
   for (const p of s.products) if (p.categoryId) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1)
   return s.categories
-    .filter((c) => counts.has(c.id))
+    .filter((c) => counts.has(c.id) && !c.hidden)
     .map((c) => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, image: c.image, productCount: counts.get(c.id)! }))
 }
 
