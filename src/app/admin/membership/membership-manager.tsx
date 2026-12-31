@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CalendarClock, Gift, Layers, Plus, Save, Trash2, Users, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Gift, Layers, PenLine, Plus, Save, Trash2, Users, X } from 'lucide-react'
+import { ContentBlocksList } from '@/components/admin/content-block-editor'
+import { CONTENT_BLOCKS, type ContentValues } from '@/lib/site-content-defs'
 import { DEFAULT_TIER_PERKS, PAID_TIERS, TIER_LABEL_MAX, TIER_PERKS_MAX, TIER_TAGLINE_MAX, type PaidTier, type TIER_BENEFITS, type TierBenefit, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { isoToLocalInput, localInputToIso } from '@/lib/datetime-local'
 
-type Tab = 'tiers' | 'promos' | 'bulk'
+type Tab = 'tiers' | 'promos' | 'bulk' | 'copy'
 type Kind = 'PERCENT_OFF' | 'FIXED_PRICE' | 'BONUS_POINTS' | 'GRANT' | 'FREE_SHIPPING'
 type Audience = 'EVERYONE' | 'MEMBERS' | 'TIERS'
 
@@ -98,6 +100,8 @@ export function MembershipManager(props: {
   members: Record<PaidTier, number>
   initialPromotions: PromoRow[]
   products: ProductOption[]
+  /** The membership page's copy blocks (Page copy tab). */
+  pageCopy?: Array<{ id: string; values: ContentValues; edited: string[] }>
   initialTab: Tab
 }) {
   const [tab, setTab] = useState<Tab>(props.initialTab)
@@ -106,6 +110,7 @@ export function MembershipManager(props: {
     { id: 'tiers', label: 'Tiers', icon: Layers },
     { id: 'promos', label: 'Promotions', icon: Gift },
     { id: 'bulk', label: 'Bulk adjust', icon: Users },
+    { id: 'copy', label: 'Page copy', icon: PenLine },
   ]
   const go = (t: Tab) => {
     setTab(t)
@@ -126,6 +131,19 @@ export function MembershipManager(props: {
       {tab === 'tiers' && <TiersTab tiers={tiers} setTiers={setTiers} defaults={props.defaults} members={props.members} />}
       {tab === 'promos' && <PromosTab initial={props.initialPromotions} products={props.products} tiers={tiers} members={props.members} />}
       {tab === 'bulk' && <BulkTab tiers={tiers} members={props.members} />}
+      {tab === 'copy' && (
+        <div className="space-y-4">
+          <p className="text-sm text-white/45 max-w-3xl">
+            The membership page&apos;s words and photo, the ribbon and badge on the plan cards, and the join box. The plan names,
+            prices, taglines and perks come from the Tiers tab. The terms &amp; rules at the bottom of the page stay fixed.
+          </p>
+          <ContentBlocksList
+            blocks={CONTENT_BLOCKS.filter((b) => b.id.startsWith('membership.'))}
+            data={props.pageCopy ?? []}
+            optionLabels={{ CLUB: tiers.CLUB.label, PLUS: tiers.PLUS.label, PREMIUM: tiers.PREMIUM.label }}
+          />
+        </div>
+      )}
     </div>
   )
 }

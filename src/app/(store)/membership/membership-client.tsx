@@ -9,6 +9,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { membershipClaims, PAID_TIERS, tierShortName, type PaidTier, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { formatPrice } from '@/lib/utils'
+import { cards, contentBlock, defaultMembershipContent, fillTokens, list, str, type ContentValues, type MembershipContent } from '@/lib/site-content-defs'
+const PERK_ICONS = [Zap, Package, Shield, Star]
 
 /**
  * Every figure on this page comes from the LIVE tier values (defaults in
@@ -20,7 +22,10 @@ const PLAN_ID: Record<PaidTier, string> = { CLUB: 'club', PLUS: 'plus', PREMIUM:
 const dollars = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : formatPrice(cents))
 const joinAnd = (xs: string[]) => xs.join(' and ')
 
-export function buildPlans(tiers: TierBenefitsMap) {
+export function buildPlans(tiers: TierBenefitsMap, copy: ContentValues = contentBlock('membership.plans')!.defaults) {
+  const popularTier = str(copy, 'popularTier')
+  const badge = (t: PaidTier) => str(copy, `badge${t}`) || null
+  const voucherNote = str(copy, 'voucherNote') || undefined
   const club = tiers.CLUB
   const plus = tiers.PLUS
   const premium = tiers.PREMIUM
@@ -35,9 +40,9 @@ export function buildPlans(tiers: TierBenefitsMap) {
     {
       tier: 'CLUB' as const,
       name: club.label,
-      savings: null as string | null,
+      savings: badge('CLUB'),
       desc: club.tagline,
-      popular: false,
+      popular: popularTier === 'CLUB',
       features: [
         `${club.label} tier pricing with participating partners`,
         ...vouchers(club.freePeptideCreditsPerPeriod),
@@ -48,9 +53,9 @@ export function buildPlans(tiers: TierBenefitsMap) {
     {
       tier: 'PLUS' as const,
       name: plus.label,
-      savings: null,
+      savings: badge('PLUS'),
       desc: plus.tagline,
-      popular: true,
+      popular: popularTier === 'PLUS',
       features: [
         `Everything in ${club.label}`,
         ...vouchers(plus.freePeptideCreditsPerPeriod),
@@ -61,12 +66,12 @@ export function buildPlans(tiers: TierBenefitsMap) {
     {
       tier: 'PREMIUM' as const,
       name: premium.label,
-      savings: 'Fully coached',
+      savings: badge('PREMIUM'),
       desc: premium.tagline,
-      popular: false,
+      popular: popularTier === 'PREMIUM',
       features: [
         `Everything in ${club.label} and ${plus.label}`,
-        ...vouchers(premium.freePeptideCreditsPerPeriod, 'some restrictions apply'),
+        ...vouchers(premium.freePeptideCreditsPerPeriod, voucherNote),
         ...supplies(premium.freeBacAndSyringes, plus.freeBacAndSyringes || club.freeBacAndSyringes),
         ...premium.perks,
       ],
@@ -108,24 +113,30 @@ export function buildTerms(tiers: TierBenefitsMap) {
 
 type Plans = ReturnType<typeof buildPlans>
 
-export function MembershipClient({ tiers }: { tiers: TierBenefitsMap }) {
+export function MembershipClient({ tiers, content }: { tiers: TierBenefitsMap; content?: MembershipContent }) {
   return (
     <Suspense fallback={<div className="max-w-6xl mx-auto px-4 py-16 text-white/40">Loading…</div>}>
-      <MembershipPageInner tiers={tiers} />
+      <MembershipPageInner tiers={tiers} content={content ?? defaultMembershipContent()} />
     </Suspense>
   )
 }
 
-function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
-  const plans: Plans = buildPlans(tiers)
+function MembershipPageInner({ tiers, content }: { tiers: TierBenefitsMap; content: MembershipContent }) {
+  const plans: Plans = buildPlans(tiers, content['membership.plans'])
   const terms = buildTerms(tiers)
   const claims = membershipClaims(tiers)
-  const perks = [
-    { icon: Zap, title: 'Tier Pricing', desc: 'Your level’s pricing with participating partners on every order, every month. Each level adds more on top.' },
-    { icon: Package, title: 'Free Shipping', desc: `${claims.freeShippingTiers} include free shipping.` },
-    { icon: Shield, title: 'First Access', desc: "New compounds and stacks drop to members first. The public waits. You don't." },
-    { icon: Star, title: 'Monthly Live Q&A', desc: 'Bring your questions to Kevin Bay, health advocate and professional sports trainer, live every month.' },
-  ]
+  // {token}s in the admin-edited copy, filled from the live tier values.
+  const vars = { freeShippingTiers: claims.freeShippingTiers, suppliesTiers: terms.supplies, bottomLine: terms.bottom }
+  const t = (block: keyof MembershipContent, key: string) => fillTokens(str(content[block], key), vars)
+  const hero = content['membership.hero']
+  const included = list(hero, 'included').map((x) => fillTokens(x, vars))
+  const perks = cards(content['membership.perks'], 'cards').map((c, i) => ({
+    icon: PERK_ICONS[i % PERK_ICONS.length],
+    title: fillTokens(c.title, vars),
+    desc: fillTokens(c.desc, vars),
+  }))
+  const plansCopy = content['membership.plans']
+  const popularLabel = str(plansCopy, 'popularLabel')
   const PLAN_TO_TIER: Record<string, PaidTier> = Object.fromEntries(plans.map((p) => [p.id, p.tier]))
   const defaultPlan = plans.find((p) => p.id === 'plus')?.id ?? plans[0]?.id ?? 'plus'
   const router = useRouter()
@@ -237,27 +248,31 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
       )}
       {/* Header */}
       <div className="text-center mb-16">
-        <div className="inline-flex items-center gap-2 glass-subtle rounded-full px-4 py-1.5 text-sm text-brand-300 mb-6">
-          <Sparkles className="w-3.5 h-3.5" />
-          Memberships — Live now
-        </div>
+        {t('membership.hero', 'kicker') && (
+          <div className="inline-flex items-center gap-2 glass-subtle rounded-full px-4 py-1.5 text-sm text-brand-300 mb-6">
+            <Sparkles className="w-3.5 h-3.5" />
+            {t('membership.hero', 'kicker')}
+          </div>
+        )}
         <h1 className="text-4xl sm:text-5xl font-bold mb-4 leading-tight">
-          Vitalize Your <span className="text-gradient">Project</span>
+          {t('membership.hero', 'title')}
+          {t('membership.hero', 'titleHighlight') && <> <span className="text-gradient">{t('membership.hero', 'titleHighlight')}</span></>}
         </h1>
         <p className="text-xl text-white/50 max-w-2xl mx-auto leading-relaxed mb-6">
-          Three levels, one community. Members unlock tier pricing with participating partners, the VP Classroom, live time with Kevin and a network that grows with you.
+          {t('membership.hero', 'intro')}
         </p>
-        <div className="glass-subtle rounded-2xl p-5 max-w-xl mx-auto">
-          <h3 className="font-semibold text-white mb-3 text-sm uppercase tracking-wider">What's included</h3>
-          <div className="grid grid-cols-2 gap-3 text-sm text-white/60">
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Tier pricing with partners</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Free shipping with {claims.freeShippingTiers}</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Member-exclusive supplies</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Early access to new drops</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> VP Classroom courses</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Priority customer support</div>
+        {included.length > 0 && (
+          <div className="glass-subtle rounded-2xl p-5 max-w-xl mx-auto" data-testid="membership-included">
+            {t('membership.hero', 'includedHeading') && (
+              <h3 className="font-semibold text-white mb-3 text-sm uppercase tracking-wider">{t('membership.hero', 'includedHeading')}</h3>
+            )}
+            <div className="grid grid-cols-2 gap-3 text-sm text-white/60">
+              {included.map((item, i) => (
+                <div key={i} className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> {item}</div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Plans */}
@@ -274,9 +289,9 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
                 : ''
             }`}
           >
-            {plan.popular && (
+            {plan.popular && popularLabel && (
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand-500 text-white text-xs font-bold px-3 py-1 rounded-full">
-                Most Popular
+                {popularLabel}
               </div>
             )}
             {plan.savings && (
@@ -312,11 +327,9 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
       {/* Signup CTA */}
       <div className="max-w-lg mx-auto mb-20">
         <div className="glass rounded-3xl p-8">
-          <h2 className="text-2xl font-bold text-center mb-2">Join now</h2>
+          <h2 className="text-2xl font-bold text-center mb-2">{t('membership.plans', 'joinHeading')}</h2>
           <p className="text-center text-white/40 text-sm mb-6">
-            {session?.user
-              ? "You're signed in — pick a plan above and tap join. We'll email Zelle instructions and activate you the moment funds clear."
-              : "Choose a plan above, then create an account (30 seconds) and we'll email Zelle instructions to activate your membership."}
+            {session?.user ? t('membership.plans', 'joinSignedIn') : t('membership.plans', 'joinSignedOut')}
           </p>
 
           {error && (
@@ -329,9 +342,9 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
             <Sparkles className="w-5 h-5" />
             Join as {plans.find(p => p.id === selectedPlan)?.name} Member
           </Button>
-          <p className="text-xs text-white/25 text-center mt-4">
-            Pay via Zelle. Membership activates as soon as funds clear.
-          </p>
+          {t('membership.plans', 'joinFootnote') && (
+            <p className="text-xs text-white/25 text-center mt-4">{t('membership.plans', 'joinFootnote')}</p>
+          )}
         </div>
       </div>
 
@@ -339,26 +352,25 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
       {terms.supplies && <div className="glass rounded-3xl overflow-hidden mb-16 grid grid-cols-1 sm:grid-cols-[0.9fr_1.1fr] items-center" data-testid="member-supplies">
         <div className="relative aspect-square sm:aspect-auto sm:h-full min-h-[260px] bg-[#0b1020]">
           <Image
-            src="/images/products/vp-member-supply.webp"
-            alt="A Vitality Project member supply vial"
+            src={str(content['membership.supplies'], 'image')}
+            alt={t('membership.supplies', 'imageAlt')}
             fill
             sizes="(min-width: 640px) 40vw, 100vw"
             className="object-cover object-center scale-125"
           />
         </div>
         <div className="p-8 sm:p-10">
-          <p className="text-xs uppercase tracking-[0.2em] text-brand-300 mb-3">Included with {terms.supplies}</p>
-          <h2 className="text-2xl font-bold mb-3">Member-exclusive supplies and promos</h2>
-          <p className="text-white/55 leading-relaxed">
-            The essentials members reach for, set aside for members only and added to your orders, plus promos that never reach
-            the public store. Your level decides what comes with it.
-          </p>
+          {t('membership.supplies', 'kicker') && (
+            <p className="text-xs uppercase tracking-[0.2em] text-brand-300 mb-3">{t('membership.supplies', 'kicker')}</p>
+          )}
+          <h2 className="text-2xl font-bold mb-3">{t('membership.supplies', 'heading')}</h2>
+          <p className="text-white/55 leading-relaxed whitespace-pre-line">{t('membership.supplies', 'body')}</p>
         </div>
       </div>}
 
       {/* Perks Grid */}
-      <div className="mb-16">
-        <h2 className="text-2xl font-bold text-center mb-8">What Members Get</h2>
+      {perks.length > 0 && <div className="mb-16" data-testid="membership-perks">
+        <h2 className="text-2xl font-bold text-center mb-8">{t('membership.perks', 'heading')}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {perks.map((perk) => (
             <div key={perk.title} className="glass rounded-2xl p-6">
@@ -370,13 +382,13 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* Bottom CTA */}
       <div className="glass rounded-3xl p-10 text-center">
-        <h2 className="text-2xl font-bold mb-3">Pick your plan and join in 60 seconds.</h2>
-        <p className="text-white/40 mb-6 max-w-md mx-auto">
-          {terms.bottom}
+        <h2 className="text-2xl font-bold mb-3">{t('membership.bottom', 'heading')}</h2>
+        <p className="text-white/40 mb-6 max-w-md mx-auto whitespace-pre-line">
+          {t('membership.bottom', 'body')}
         </p>
         {/* One <button>, not a <button> wrapping <Button>: nested buttons are
             invalid HTML, the browser re-parents them, and React threw
@@ -388,7 +400,7 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
           }
         >
           <Sparkles className="w-5 h-5" />
-          Choose a plan
+          {t('membership.bottom', 'button')}
         </Button>
       </div>
 

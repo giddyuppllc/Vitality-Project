@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ImageUpload } from '@/components/admin/image-upload'
 import { parseMoneyToCents } from '@/lib/money'
 import { CategorySelect } from '@/components/admin/category-select'
 
@@ -170,7 +171,7 @@ export default function NewProductPage() {
 
         <div className="glass rounded-2xl p-6 space-y-4">
           <h2 className="font-semibold">Image</h2>
-          <Input label="Image URL" {...f('imageUrl')} placeholder="https://..." />
+          <ImageUpload label="Card photo (upload, or paste a link)" value={form.imageUrl || null} onChange={(url) => setForm((x) => ({ ...x, imageUrl: url ?? '' }))} />
           <Input label="Image Alt Text" {...f('imageAlt')} placeholder="Product image description" />
         </div>
 

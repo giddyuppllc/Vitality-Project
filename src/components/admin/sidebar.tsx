@@ -13,7 +13,7 @@ import {
   ShieldCheck, Undo2, HelpCircle,
 } from 'lucide-react'
 import { Gift, UserPlus } from 'lucide-react'
-import { FolderTree } from 'lucide-react'
+import { FolderTree, PenLine } from 'lucide-react'
 import { Boxes, Layers, Download } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
@@ -41,6 +41,7 @@ const PRIMARY: NavItem[] = [
   { href: '/admin/stacks', label: 'Stacks & bundles', icon: Layers },
   { href: '/admin/pricing-health', label: 'Pricing health', icon: HeartPulse },
   { href: '/admin/membership', label: 'Membership & promos', icon: BadgePercent },
+  { href: '/admin/content', label: 'Page copy', icon: PenLine },
   { href: '/admin/support', label: 'Support', icon: MessageSquare },
 ]
 

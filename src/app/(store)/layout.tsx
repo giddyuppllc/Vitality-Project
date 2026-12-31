@@ -13,6 +13,8 @@ import { MemberPricingProvider } from '@/components/store/member-pricing'
 import { getShopNavCategories } from '@/lib/catalog'
 import { StoreMotion } from '@/components/store/store-motion'
 import { PromoBanner } from '@/components/store/promo-banner'
+import { AnnouncementBar } from '@/components/store/announcement-bar'
+import { getContent } from '@/lib/site-content'
 import './store.css'
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +24,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   }
   // The Shop menu and footer list the categories with something on sale,
   // from the cached catalogue snapshot (no per-request query).
-  const shopCategories = await getShopNavCategories()
+  const [shopCategories, footerCopy] = await Promise.all([getShopNavCategories(), getContent('site.footer').catch(() => undefined)])
 
   // Members see their price next to the struck-through regular price on
   // every card and product page; checkout charges the same (lib/pricing).
@@ -48,9 +50,10 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         />
         <Navbar categories={shopCategories} />
         {!isTenantRequest && <PromoBanner />}
+        {!isTenantRequest && <AnnouncementBar />}
       </header>
       <main id="main" className="store-main flex-1">{children}</main>
-      <Footer categories={shopCategories} />
+      <Footer categories={shopCategories} copy={footerCopy} />
       <AiChat />
       <SessionSync />
       <StoreMotion />

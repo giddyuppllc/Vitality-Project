@@ -7,6 +7,7 @@ import { Providers } from './providers'
 import { VitalityVeinsLazy } from '@/components/vitality-veins-lazy'
 import { ServiceWorkerRegistration } from '@/components/service-worker-registration'
 import { ExitIntentModal } from '@/components/store/exit-intent-modal'
+import { getContent } from '@/lib/site-content'
 import { SITE_HEADER } from '@/lib/vip/host'
 import { TierLabelsProvider } from '@/components/tier-labels'
 import { getTierLabels } from '@/lib/tier-benefits'
@@ -87,6 +88,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     process.env.NEXT_PHASE === 'phase-production-build'
       ? DEFAULT_TIER_LABELS
       : await getTierLabels().catch(() => DEFAULT_TIER_LABELS)
+  // Newsletter pop-up copy (Page copy → Every page); the shipped copy on error.
+  const exitIntentCopy = await getContent('site.exitIntent').catch(() => undefined)
   if (site === 'vip') {
     return (
       <html lang="en" className="dark">
@@ -168,7 +171,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Providers>
             <VitalityVeinsLazy />
             {children}
-            <ExitIntentModal />
+            <ExitIntentModal copy={exitIntentCopy} />
           </Providers>
         </TierLabelsProvider>
         <ServiceWorkerRegistration />

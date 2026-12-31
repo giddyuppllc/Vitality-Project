@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ImageUpload } from '@/components/admin/image-upload'
 import { Plus, Trash2 } from 'lucide-react'
 
 interface RelatedLink {
@@ -154,11 +155,7 @@ export function PostForm({ initial }: { initial?: Partial<PostFormValues> }) {
         <Input label="Author (optional)" value={v.authorName} onChange={(e) => set('authorName', e.target.value)} />
       </div>
 
-      <Input
-        label="Cover image URL (optional)"
-        value={v.coverImage}
-        onChange={(e) => set('coverImage', e.target.value)}
-      />
+      <ImageUpload label="Cover image (optional)" value={v.coverImage || null} onChange={(url) => set('coverImage', url ?? '')} />
 
       <div>
         <label className="text-sm font-medium text-white/70 mb-1.5 block">Content (HTML)</label>

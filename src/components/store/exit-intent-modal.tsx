@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Mail, X, Sparkles, Check, Loader2 } from 'lucide-react'
+import { contentBlock, str, type ContentValues } from '@/lib/site-content-defs'
 
 const STORAGE_KEY = 'vp:exit-intent-shown'
 const STORAGE_DAYS = 30
@@ -18,7 +19,10 @@ const STORAGE_DAYS = 30
  * via localStorage. Skipped entirely if the visitor is already a
  * subscriber (cookie set by the confirmation flow).
  */
-export function ExitIntentModal() {
+export function ExitIntentModal({ copy }: { copy?: ContentValues } = {}) {
+  // Page copy → Every page → Newsletter pop-up (the shipped copy when not passed).
+  const c = copy ?? contentBlock('site.exitIntent')!.defaults
+  const off = str(c, 'enabled') === 'off'
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,7 +30,7 @@ export function ExitIntentModal() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || off) return
 
     // Already shown recently?
     try {
@@ -78,7 +82,7 @@ export function ExitIntentModal() {
       if (mobileTimer) clearTimeout(mobileTimer)
       clearTimeout(armMobile)
     }
-  }, [])
+  }, [off])
 
   const dismiss = () => {
     try { localStorage.setItem(STORAGE_KEY, String(Date.now())) } catch { /* ignore */ }
@@ -107,7 +111,7 @@ export function ExitIntentModal() {
     }
   }
 
-  if (!open) return null
+  if (!open || off) return null
 
   return (
     <div
@@ -131,10 +135,8 @@ export function ExitIntentModal() {
             <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto mb-4">
               <Check className="w-8 h-8 text-emerald-400" />
             </div>
-            <h3 className="text-xl font-bold mb-2">You're on the list</h3>
-            <p className="text-white/50 text-sm mb-6">
-              Check your inbox for a confirmation link. We'll let you know the second drop-shipping is live.
-            </p>
+            <h3 className="text-xl font-bold mb-2">{str(c, 'doneHeading')}</h3>
+            <p className="text-white/50 text-sm mb-6 whitespace-pre-line">{str(c, 'doneBody')}</p>
             <button
               onClick={dismiss}
               className="px-6 py-2.5 bg-brand-500 hover:bg-brand-400 text-white font-semibold rounded-xl"
@@ -147,10 +149,8 @@ export function ExitIntentModal() {
             <div className="w-14 h-14 rounded-full bg-brand-500/20 border border-brand-500/40 flex items-center justify-center mx-auto mb-5">
               <Sparkles className="w-7 h-7 text-brand-300" />
             </div>
-            <h3 className="text-2xl font-bold mb-2">Don't miss launch day</h3>
-            <p className="text-white/50 text-sm mb-6">
-              Drop a line and we'll email you the moment ordering opens — plus member-only pricing on your first stack.
-            </p>
+            <h3 className="text-2xl font-bold mb-2">{str(c, 'heading')}</h3>
+            <p className="text-white/50 text-sm mb-6 whitespace-pre-line">{str(c, 'body')}</p>
 
             <form onSubmit={submit} className="space-y-3">
               <div className="relative">
@@ -172,12 +172,10 @@ export function ExitIntentModal() {
                 className="w-full py-3 bg-brand-500 hover:bg-brand-400 text-white font-semibold rounded-xl disabled:opacity-60 inline-flex items-center justify-center gap-2"
               >
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-                Notify me
+                {str(c, 'button')}
               </button>
             </form>
-            <p className="text-[11px] text-white/30 mt-4">
-              No spam, unsubscribe anytime.
-            </p>
+            {str(c, 'footnote') && <p className="text-[11px] text-white/30 mt-4">{str(c, 'footnote')}</p>}
           </>
         )}
       </div>

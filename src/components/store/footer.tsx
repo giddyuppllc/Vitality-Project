@@ -1,8 +1,11 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { NewsletterSignup } from './newsletter-signup'
+import { contentBlock, str, type ContentValues } from '@/lib/site-content-defs'
 
-export function Footer({ categories = [] }: { categories?: { slug: string; name: string }[] }) {
+/** `copy` = the Page copy → Footer block (the shipped copy when not passed). */
+export function Footer({ categories = [], copy }: { categories?: { slug: string; name: string }[]; copy?: ContentValues }) {
+  const c = copy ?? contentBlock('site.footer')!.defaults
   return (
     <footer className="border-t border-white/10 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -10,10 +13,8 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
         <div className="glass relative overflow-hidden rounded-2xl p-6 md:p-8 mb-12 flex flex-col md:flex-row md:items-center gap-6">
           <div aria-hidden="true" className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-brand-300/60 to-transparent" />
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-white mb-1">Stay in the loop</h3>
-            <p className="text-white/50 text-sm max-w-md">
-              Research updates, product drops, and members-only perks. No spam — unsubscribe anytime.
-            </p>
+            <h3 className="text-lg font-semibold text-white mb-1">{str(c, 'newsletterHeading')}</h3>
+            <p className="text-white/50 text-sm max-w-md">{str(c, 'newsletterBody')}</p>
           </div>
           <div className="md:w-96">
             <NewsletterSignup source="footer" />
@@ -31,9 +32,7 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
               className="h-20 w-auto object-contain -ml-2 mb-2"
               style={{ filter: 'invert(1) hue-rotate(180deg) brightness(1.15)' }}
             />
-            <p className="text-white/60 text-sm max-w-xs">
-              Premium quality research compounds sourced and fulfilled with complete data privacy.
-            </p>
+            <p className="text-white/60 text-sm max-w-xs">{str(c, 'tagline')}</p>
           </div>
           <div>
             <h4 className="font-semibold text-white/80 mb-3 text-sm">Shop</h4>
@@ -83,7 +82,7 @@ export function Footer({ categories = [] }: { categories?: { slug: string; name:
           </div>
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
             <p className="text-white/60 text-xs">© {new Date().getFullYear()} The Vitality Project. All rights reserved.</p>
-            <p className="text-white/60 text-xs">Private infrastructure. No third-party data sharing.</p>
+            {str(c, 'bottomRight') && <p className="text-white/60 text-xs">{str(c, 'bottomRight')}</p>}
           </div>
         </div>
       </div>
