@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('counts') === '1') return NextResponse.json(await listCategoriesWithCounts())
   const categories = await prisma.category.findMany({
     select: { id: true, name: true, slug: true },
-    orderBy: { name: 'asc' },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   })
   return NextResponse.json(categories)
 }

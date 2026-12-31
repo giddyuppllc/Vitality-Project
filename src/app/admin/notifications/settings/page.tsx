@@ -66,7 +66,8 @@ export default async function NotificationSettingsPage() {
         <p className="text-white/40 mt-1 text-sm max-w-3xl">
           Every automated message the store sends. Switch any one off and it stops at once — nothing is queued. Customer
           marketing emails also respect each customer&apos;s own choices in their account. Each message is sent at most once
-          per event; a failed send is retried automatically (up to 3 tries) and raises an alert in the bell.
+          per event; a failed send is retried automatically (up to 3 tries) and raises an alert in the bell. To change what
+          an email says, use <a href="/admin/emails" className="underline">Email wording</a>.
         </p>
       </div>
 

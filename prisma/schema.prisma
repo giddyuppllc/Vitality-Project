@@ -361,6 +361,9 @@ model Category {
   children    Category[] @relation("CategoryTree")
   products    Product[]
   createdAt   DateTime   @default(now())
+  /// Store order (lower first, then name) and hide-from-menus switch (admin: /admin/categories).
+  sortOrder   Int        @default(0)
+  hidden      Boolean    @default(false)
 
   @@map("categories")
 }

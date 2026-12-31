@@ -7,6 +7,7 @@
 import type { ZelleIdentity } from '@/lib/zelle'
 import { DEFAULT_TIER_LABELS, tierShortName, type TierLabels } from '@/lib/membership-tiers'
 import { siteConfigSnapshot, type BankDetails } from '@/lib/site-settings'
+import { emailCopy } from '@/lib/email-copy'
 
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL || 'https://vitalityproject.global'
@@ -124,6 +125,28 @@ function divider(): string {
 function box(inner: string): string {
   return `<div style="background-color:#1a1a26;border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:18px;margin:16px 0;">${inner}</div>`
 }
+
+const WHITE_STRONG = 'color:#ffffff;'
+const lightP = (html: string) => `<p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">${html}</p>`
+const lightNote = (html: string) => `<p style="font:13px/1.6 -apple-system,sans-serif;color:#64748b;margin:0 0 8px;">${html}</p>`
+const lightH1 = (html: string) => `<h1 style="font:600 20px/1.3 -apple-system,sans-serif;color:#0f172a;margin:0 0 12px;">${html}</h1>`
+const lightSignoff = (html: string) => (html ? `<p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">${html}</p>` : '')
+const lightShell = (body: string) =>
+  `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`
+/** The Zelle send-to box (data, never editable copy). */
+function lightZelleBox(zelle: ZelleIdentity, memo: string, amount: string): string {
+  return `<div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
+      <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
+      ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ''}
+      <p style="font:600 15px/1.4 -apple-system,sans-serif;color:#0f172a;margin:0 0 4px;">${escapeHtml(zelle.primary)}</p>
+      ${zelle.altHandle ? `<p style="font:14px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 8px;">or ${escapeHtml(zelle.altHandle)}</p>` : ''}
+      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Memo / note:</strong> ${escapeHtml(memo)}</p>
+      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Amount:</strong> ${escapeHtml(amount)}</p>
+    </div>`
+}
+const zelleTextLine = (zelle: ZelleIdentity) => `${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''}`
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const greetingOf = (name: string | null | undefined) => (name ? `Hi ${name.split(' ')[0]}` : 'Hi')
 
 // ──────────────────────────────────────────────────────────────────────────
 // Template: Admin Message — generic wrapper for one-off outbound from admin
@@ -261,9 +284,10 @@ export function orderConfirmation(args: {
     .filter(Boolean)
     .join('<br/>')
 
+  const c = emailCopy('order.confirmed', { customerName, orderNumber, total: formatMoney(total) }, WHITE_STRONG)
   const body = `
-    ${h1(`Order confirmed, ${escapeHtml(customerName)}`)}
-    ${p(`Thanks for your order. We're preparing it for fulfillment now and will email you tracking info as soon as it ships.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${box(`
       <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px;">Order</div>
       <div style="font-size:18px;font-weight:700;color:#ffffff;">#${escapeHtml(orderNumber)}</div>
@@ -283,8 +307,8 @@ export function orderConfirmation(args: {
     ${divider()}
     <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Shipping to</div>
     <p style="margin:0 0 14px 0;font-size:14px;line-height:1.55;color:#d1d5db;">${addressHtml}</p>
-    ${button('View order', `${APP_URL}/account/orders`)}
-    ${p(`If you have any questions about your order, just reply to this email — a real human reads it.`)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
+    ${c.paras('closing', p)}
     ${divider()}
     <div style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:14px 16px;margin:8px 0 0;">
       <p style="margin:0 0 6px 0;font-size:13px;font-weight:700;color:#ffffff;">All sales are final — no refunds</p>
@@ -292,7 +316,9 @@ export function orderConfirmation(args: {
     </div>
   `
 
-  const text = `Order confirmed, ${customerName}
+  const text = `${c.plain('heading')}
+
+${c.text('intro')}
 
 Order #${orderNumber}
 
@@ -307,7 +333,7 @@ ${shippingAddress.line1}${shippingAddress.line2 ? '\n' + shippingAddress.line2 :
 ${shippingAddress.city}, ${shippingAddress.state} ${shippingAddress.zip}
 ${shippingAddress.country || 'US'}
 
-View your order: ${APP_URL}/account/orders
+${c.plain('button')}: ${APP_URL}/account/orders
 
 ALL SALES ARE FINAL — NO REFUNDS
 We do not issue refunds under any circumstances, including shipping
@@ -315,12 +341,12 @@ delays. The only remedy we offer is a replacement product when the
 original arrives with damaged packaging — contact us within 7 days of
 delivery with photos.
 
-— The Vitality Project
+${c.plain('signoff')}
 `
 
   return {
-    subject: `Order confirmed — #${orderNumber}`,
-    html: wrap(body, { preheader: `Your order #${orderNumber} is confirmed.` }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -336,8 +362,8 @@ export function orderShipped(args: {
   trackingUrl?: string | null
   carrier?: string | null
 }) {
-  const { orderNumber, customerName, trackingNumber, trackingUrl, carrier } =
-    args
+  const { orderNumber, customerName, trackingNumber, trackingUrl, carrier } = args
+  const c = emailCopy('order.shipped', { customerName, orderNumber, carrier: carrier ?? '' }, WHITE_STRONG)
 
   const trackingBlock = trackingNumber
     ? box(`
@@ -347,25 +373,25 @@ export function orderShipped(args: {
     : ''
 
   const body = `
-    ${h1(`Your order is on its way, ${escapeHtml(customerName)}`)}
-    ${p(`Order <strong style="color:#ffffff;">#${escapeHtml(orderNumber)}</strong> just shipped.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${trackingBlock}
-    ${trackingUrl ? button('Track shipment', trackingUrl) : button('View order', `${APP_URL}/account/orders`)}
-    ${p(`Delivery usually takes 2–5 business days within the US.`)}
+    ${trackingUrl ? button(c.plain('trackButton'), trackingUrl) : button(c.plain('button'), `${APP_URL}/account/orders`)}
+    ${c.paras('closing', p)}
   `
 
-  const text = `Your order is on its way, ${customerName}
+  const text = `${c.plain('heading')}
 
-Order #${orderNumber} just shipped.
+${c.text('intro')}
 ${carrier ? `Carrier: ${carrier}\n` : ''}${trackingNumber ? `Tracking: ${trackingNumber}\n` : ''}${trackingUrl ? `Track: ${trackingUrl}\n` : ''}
-Delivery usually takes 2–5 business days.
+${c.text('closing')}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
 
   return {
-    subject: `Shipped — Order #${orderNumber}`,
-    html: wrap(body, { preheader: `Order #${orderNumber} is on its way.` }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -379,29 +405,27 @@ export function orderDelivered(args: {
   customerName: string
 }) {
   const { orderNumber, customerName } = args
+  const c = emailCopy('order.delivered', { customerName, orderNumber }, WHITE_STRONG)
 
   const body = `
-    ${h1(`Delivered, ${escapeHtml(customerName)}`)}
-    ${p(`Order <strong style="color:#ffffff;">#${escapeHtml(orderNumber)}</strong> has been delivered.`)}
-    ${p(`Store your research compounds properly (most require refrigeration once reconstituted) and record your lot number for your research log.`)}
-    ${button('Leave a review', `${APP_URL}/account/orders`)}
-    ${p(`Anything off with your order? Just reply — we'll make it right.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
+    ${c.paras('closing', p)}
   `
 
-  const text = `Delivered, ${customerName}
+  const text = `${c.plain('heading')}
 
-Order #${orderNumber} has been delivered.
+${c.text('intro')}
 
-Store your research compounds properly and record your lot number.
+${c.plain('button')}: ${APP_URL}/account/orders
 
-Leave a review: ${APP_URL}/account/orders
-
-— The Vitality Project
+${c.plain('signoff')}
 `
 
   return {
-    subject: `Delivered — Order #${orderNumber}`,
-    html: wrap(body, { preheader: `Order #${orderNumber} has arrived.` }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -416,28 +440,24 @@ export function orderRefunded(args: {
   amount: number // cents
 }) {
   const { orderNumber, customerName, amount } = args
+  const c = emailCopy('order.refunded', { customerName, orderNumber, amount: formatMoney(amount) }, WHITE_STRONG)
 
   const body = `
-    ${h1(`Refund issued, ${escapeHtml(customerName)}`)}
-    ${p(`We've processed a refund of <strong style="color:#ffffff;">${formatMoney(amount)}</strong> against order <strong style="color:#ffffff;">#${escapeHtml(orderNumber)}</strong>.`)}
-    ${p(`Refunds typically appear on your statement within 5–10 business days, depending on your bank.`)}
-    ${button('View order', `${APP_URL}/account/orders`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
   `
 
-  const text = `Refund issued, ${customerName}
+  const text = `${c.plain('heading')}
 
-We've processed a refund of ${formatMoney(amount)} against order #${orderNumber}.
+${c.text('intro')}
 
-Refunds appear on your statement within 5–10 business days.
-
-— The Vitality Project
+${c.plain('signoff')}
 `
 
   return {
-    subject: `Refund processed — #${orderNumber}`,
-    html: wrap(body, {
-      preheader: `A refund of ${formatMoney(amount)} has been issued.`,
-    }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -448,34 +468,33 @@ Refunds appear on your statement within 5–10 business days.
 
 export function passwordReset(args: { name: string; resetUrl: string }) {
   const { name, resetUrl } = args
+  const c = emailCopy('account.passwordReset', { name }, WHITE_STRONG)
 
   const body = `
-    ${h1(`Reset your password`)}
-    ${p(`Hi ${escapeHtml(name)}, we received a request to reset the password on your Vitality Project account.`)}
-    ${button('Reset password', resetUrl)}
-    ${p(`This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email — your password won't change.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), resetUrl)}
+    ${c.paras('closing', p)}
     <p style="font-size:12px;color:#6b7280;margin-top:18px;word-break:break-all;">
       Or paste this link in your browser:<br/>
       <span style="color:#8193f8;">${escapeHtml(resetUrl)}</span>
     </p>
   `
 
-  const text = `Reset your password
+  const text = `${c.plain('heading')}
 
-Hi ${name},
-
-Click the link below to reset your password. This link expires in 1 hour.
+${c.text('intro')}
 
 ${resetUrl}
 
-If you didn't request a reset, just ignore this email.
+${c.text('closing')}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
 
   return {
-    subject: 'Reset your Vitality Project password',
-    html: wrap(body, { preheader: 'Reset your password (link expires in 1 hour).' }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -486,32 +505,33 @@ If you didn't request a reset, just ignore this email.
 
 export function emailVerification(args: { name: string; verifyUrl: string }) {
   const { name, verifyUrl } = args
+  const c = emailCopy('account.verifyEmail', { name }, WHITE_STRONG)
 
   const body = `
-    ${h1(`Confirm your email`)}
-    ${p(`Hi ${escapeHtml(name)}, please confirm your email address to finish setting up your Vitality Project account.`)}
-    ${button('Verify email', verifyUrl)}
-    ${p(`This link expires in 24 hours. If you didn't create an account, you can ignore this message.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), verifyUrl)}
+    ${c.paras('closing', p)}
     <p style="font-size:12px;color:#6b7280;margin-top:18px;word-break:break-all;">
       Or paste this link in your browser:<br/>
       <span style="color:#8193f8;">${escapeHtml(verifyUrl)}</span>
     </p>
   `
 
-  const text = `Confirm your email
+  const text = `${c.plain('heading')}
 
-Hi ${name},
-
-Click the link below to verify your email. Link expires in 24 hours.
+${c.text('intro')}
 
 ${verifyUrl}
 
-— The Vitality Project
+${c.text('closing')}
+
+${c.plain('signoff')}
 `
 
   return {
-    subject: 'Confirm your email — The Vitality Project',
-    html: wrap(body, { preheader: 'Verify your email to finish signup.' }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -522,38 +542,40 @@ ${verifyUrl}
 
 export function welcomeEmail(args: { name: string }) {
   const { name } = args
+  const c = emailCopy('account.welcome', { name }, WHITE_STRONG)
+  const boxLines = c.text('boxLines').split('\n').map((l) => l.trim()).filter(Boolean)
 
   const body = `
-    ${h1(`Welcome, ${escapeHtml(name)}`)}
-    ${p(`You're in. The Vitality Project supplies research-grade peptides to scientists, clinicians, and serious longevity researchers — all shipped from our licensed Florida partner facilities.`)}
-    ${box(`
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${
+      boxLines.length || c.has('boxTitle')
+        ? box(`
       <div style="font-size:13px;color:#9ca3af;line-height:1.6;">
-        <strong style="color:#ffffff;">A few things worth knowing:</strong><br/>
-        · Every vial ships with a batch-specific CoA<br/>
-        · Peptides are stored and shipped refrigerated<br/>
-        · Orders over $200 ship free within the US
+        ${c.has('boxTitle') ? `<strong style="color:#ffffff;">${c.inline('boxTitle')}</strong><br/>` : ''}
+        ${boxLines.map((l) => escapeHtml(l)).join('<br/>')}
       </div>
-    `)}
-    ${button('Browse the catalog', `${APP_URL}/products`)}
-    ${p(`Questions? Reply to this email — a real human reads it.`)}
+    `)
+        : ''
+    }
+    ${button(c.plain('button'), `${APP_URL}/products`)}
+    ${c.paras('closing', p)}
   `
 
-  const text = `Welcome, ${name}
+  const text = `${c.plain('heading')}
 
-You're in. The Vitality Project supplies research-grade peptides to scientists, clinicians, and longevity researchers.
+${c.text('intro')}
 
-· Every vial ships with a batch-specific CoA
-· Peptides are stored and shipped refrigerated
-· Orders over $200 ship free within the US
+${boxLines.join('\n')}
 
-Browse: ${APP_URL}/products
+${c.plain('button')}: ${APP_URL}/products
 
-— The Vitality Project
-`
+${c.plain('signoff')}
+`.replace(/\n{3,}/g, '\n\n')
 
   return {
-    subject: 'Welcome to The Vitality Project',
-    html: wrap(body, { preheader: "You're in. Here's what to expect." }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -743,33 +765,38 @@ export function membershipActivated(args: {
   const benefitsHtml = lines.map((l) => escapeHtml(l)).join('<br/>')
   const benefitsText = lines.join('\n')
 
+  const c = emailCopy(
+    'membership.activated',
+    { name, plan, creditsWord: peptideCredits === 1 ? 'credit' : 'credits', isAre: peptideCredits === 1 ? 'is' : 'are' },
+    WHITE_STRONG,
+  )
   const body = `
-    ${h1(`Membership activated, ${escapeHtml(name)}`)}
-    ${p(`Your <strong style="color:#ffffff;">${escapeHtml(plan)}</strong> membership is now live.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${box(`
       <div style="font-size:13px;color:#d1d5db;line-height:1.7;">
-        <strong style="color:#ffffff;">Your member benefits:</strong><br/>
+        <strong style="color:#ffffff;">${c.inline('benefitsTitle')}</strong><br/>
         ${benefitsHtml}
       </div>
     `)}
-    ${peptideCredits > 0 ? p(`Your free peptide credit${peptideCredits === 1 ? '' : 's'} for this month ${peptideCredits === 1 ? 'is' : 'are'} ready now — add any peptide to your cart and the price drops to $0 at checkout. Credits reset every month, so use them while they're fresh.`) : ''}
-    ${button('Start shopping', `${APP_URL}/products`)}
+    ${peptideCredits > 0 ? c.paras('credits', p) : ''}
+    ${button(c.plain('button'), `${APP_URL}/products`)}
   `
 
-  const text = `Membership activated, ${name}
+  const text = `${c.plain('heading')}
 
-Your ${plan} membership is now live.
+${c.text('intro')}
 
 ${benefitsText}
-${peptideCredits > 0 ? `\nYour ${peptideCredits} free peptide credit${peptideCredits === 1 ? '' : 's'} for this month ${peptideCredits === 1 ? 'is' : 'are'} ready — add any peptide to your cart and it's free at checkout. Credits reset monthly.\n` : ''}
-Start: ${APP_URL}/products
+${peptideCredits > 0 ? `\n${c.text('credits')}\n` : ''}
+${c.plain('button')}: ${APP_URL}/products
 
-— The Vitality Project
+${c.plain('signoff')}
 `
 
   return {
-    subject: 'Your Vitality Project membership is active',
-    html: wrap(body, { preheader: `Your ${plan} membership is live.` }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -785,35 +812,38 @@ export function membershipCycleCredits(args: {
   const { name, planLabel, peptideCredits, includesSupplies } = args
   const pep = `${peptideCredits} free peptide${peptideCredits === 1 ? '' : 's'}`
 
+  const c = emailCopy('membership.cycleCredits', { name, plan: planLabel, vouchers: pep }, WHITE_STRONG)
   const body = `
-    ${h1(`Your ${escapeHtml(planLabel)} credits just refreshed`)}
-    ${p(`Hi ${escapeHtml(name)}, your payment cleared and this month's member credits are loaded.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${box(`
       <div style="font-size:13px;color:#d1d5db;line-height:1.7;">
-        <strong style="color:#ffffff;">Ready to use this cycle:</strong><br/>
+        <strong style="color:#ffffff;">${c.inline('boxTitle')}</strong><br/>
         ${escapeHtml(`· ${pep} — add any peptide to your cart, it's $0 at checkout`)}<br/>
         ${includesSupplies ? '· Free BAC water + syringes, auto-added to your order<br/>' : ''}
       </div>
     `)}
-    ${p(`Heads up: credits are use-it-or-lose-it — they reset at your next renewal, so grab them this month.`)}
-    ${button('Redeem your credits', `${APP_URL}/products`)}
+    ${c.paras('note', p)}
+    ${button(c.plain('button'), `${APP_URL}/products`)}
   `
 
-  const text = `Your ${planLabel} credits just refreshed, ${name}
+  const text = `${c.plain('heading')}
 
-This month's member credits are loaded:
+${c.text('intro')}
+
+${c.plain('boxTitle')}
 · ${pep} — add any peptide to your cart, it's free at checkout${includesSupplies ? '\n· Free BAC water + syringes, auto-added to your order' : ''}
 
-Credits are use-it-or-lose-it and reset at your next renewal, so use them this month.
+${c.text('note')}
 
-Redeem: ${APP_URL}/products
+${c.plain('button')}: ${APP_URL}/products
 
-— The Vitality Project
-`
+${c.plain('signoff')}
+`.replace(/\n{3,}/g, '\n\n')
 
   return {
-    subject: `Your ${planLabel} peptide credits are ready`,
-    html: wrap(body, { preheader: `${pep} waiting to use this month.` }),
+    subject: c.plain('subject'),
+    html: wrap(body, { preheader: c.plain('preheader') }),
     text,
   }
 }
@@ -830,30 +860,33 @@ export function membershipCancelled(args: {
     ? coverageEndsAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
     : null
 
+  const c = emailCopy('membership.cancelled', { name, plan: planLabel, endsOn: endStr ?? '' }, WHITE_STRONG)
   const body = `
-    ${h1(`Your ${escapeHtml(planLabel)} membership is cancelled`)}
-    ${p(`Hi ${escapeHtml(name)}, we've cancelled your membership — no further charges.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${box(`
       <div style="font-size:13px;color:#d1d5db;line-height:1.7;">
         ${endStr ? `Your member benefits and any unused credits stay active until <strong style="color:#ffffff;">${escapeHtml(endStr)}</strong>.` : 'Your membership has ended.'}<br/>
         After that your account stays open at standard pricing.
       </div>
     `)}
-    ${p(`Changed your mind? You can rejoin anytime and pick up the same benefits.`)}
-    ${button('Rejoin', `${APP_URL}/membership`)}
+    ${c.paras('rejoin', p)}
+    ${button(c.plain('button'), `${APP_URL}/membership`)}
   `
 
-  const text = `Your ${planLabel} membership is cancelled, ${name}
+  const text = `${c.plain('heading')}
 
-No further charges.${endStr ? ` Your benefits and any unused credits stay active until ${endStr}.` : ''}
+${c.text('intro')}${endStr ? ` Your benefits and any unused credits stay active until ${endStr}.` : ''}
 
-Rejoin anytime: ${APP_URL}/membership
+${c.text('rejoin')}
 
-— The Vitality Project
-`
+${c.plain('button')}: ${APP_URL}/membership
+
+${c.plain('signoff')}
+`.replace(/\n{3,}/g, '\n\n')
 
   return {
-    subject: `Your ${planLabel} membership is cancelled`,
+    subject: c.plain('subject'),
     html: wrap(body, { preheader: endStr ? `Benefits active until ${endStr}.` : 'Membership ended.' }),
     text,
   }
@@ -1438,9 +1471,11 @@ export function zelleOrderInstructions(args: {
     .filter(Boolean)
     .join('<br/>')
 
+  // Wording: admin → Emails → Order placed: Zelle instructions (lib/email-copy-defs).
+  const c = emailCopy('zelle.instructions', { customerName, orderNumber, total: formatMoney(total), zelleTo: zelleEmail }, WHITE_STRONG)
   const body = `
-    ${h1(`Order received, ${escapeHtml(customerName)}`)}
-    ${p(`We've reserved your items. The next step is yours: send payment via Zelle and we'll ship as soon as the funds arrive (usually same day).`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
 
     <div style="background:linear-gradient(180deg,rgba(98,112,242,0.16),rgba(98,112,242,0.06));border:1px solid rgba(98,112,242,0.45);border-radius:14px;padding:20px;margin:14px 0 18px;">
       ${
@@ -1463,7 +1498,7 @@ export function zelleOrderInstructions(args: {
       <div style="font-size:24px;font-weight:700;color:#ffffff;">${formatMoney(total)}</div>
     </div>
 
-    ${p(`<strong style="color:#ffffff;">Important:</strong> include the order number <strong style="color:#ffffff;">#${escapeHtml(orderNumber)}</strong> in the Zelle memo so we can match your payment to this order. Without it, fulfillment is delayed.`)}
+    ${c.paras('memoNote', p)}
 
     ${box(`
       <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px;">Order</div>
@@ -1486,9 +1521,9 @@ export function zelleOrderInstructions(args: {
     ${divider()}
     <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Shipping to</div>
     <p style="margin:0 0 14px 0;font-size:14px;line-height:1.55;color:#d1d5db;">${addressHtml}</p>
-    ${button('View order', `${APP_URL}/account/orders`)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
 
-    ${p(`Questions? Reply to this email — a real human reads it.`)}
+    ${c.paras('closing', p)}
 
     ${divider()}
     <div style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:14px 16px;margin:8px 0 0;">
@@ -1497,9 +1532,9 @@ export function zelleOrderInstructions(args: {
     </div>
   `
 
-  const text = `Order received, ${customerName}
+  const text = `${c.plain('heading')}
 
-We've reserved your items. Send payment via Zelle to complete your order:
+${c.text('intro')}
 
   Send Zelle to:  ${zelleEmail}
   Memo / note:    #${orderNumber}    (REQUIRED — without this we can't match your payment)
@@ -1518,15 +1553,17 @@ ${shippingAddress.line1}
 ${shippingAddress.line2 ? shippingAddress.line2 + '\n' : ''}${shippingAddress.city}, ${shippingAddress.state} ${shippingAddress.zip}
 ${shippingAddress.country || 'US'}
 
-We ship as soon as Zelle funds arrive — usually same day. Reply with any questions.
+${c.text('memoNote')}
 
-— The Vitality Project
-`
+${c.text('closing')}
+
+${c.plain('signoff')}
+`.replace(/\n{3,}/g, '\n\n')
 
   return {
-    subject: `Send Zelle to complete order #${orderNumber} — ${formatMoney(total)}`,
+    subject: c.plain('subject'),
     html: wrap(body, {
-      preheader: `Send ${formatMoney(total)} via Zelle to ${zelleEmail} — memo #${orderNumber}`,
+      preheader: c.plain('preheader'),
     }),
     text,
   }
@@ -1652,36 +1689,34 @@ export function zellePaymentConfirmed(args: {
   const { orderNumber, customerName, total } = args
   if (args.wholesale) return wholesalePaymentConfirmed({ orderNumber, customerName })
 
+  const c = emailCopy('zelle.paymentConfirmed', { customerName, orderNumber, total: formatMoney(total) }, WHITE_STRONG)
   const body = `
-    ${h1(`Payment received — fulfilling now`)}
-    ${p(`Hey ${escapeHtml(customerName)}, we received your Zelle payment of <strong style="color:#ffffff;">${formatMoney(total)}</strong> for order <strong style="color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">#${escapeHtml(orderNumber)}</strong>. Your order is moving into fulfillment now.`)}
-    ${p(`We'll email tracking info as soon as it ships.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${box(`
       <div style="font-size:12px;color:#9ca3af;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px;">Order</div>
       <div style="font-size:18px;font-weight:700;color:#ffffff;">#${escapeHtml(orderNumber)}</div>
       <div style="font-size:13px;color:#9ca3af;margin-top:10px;">Status: <span style="color:#34d399;font-weight:700;">Paid · Processing</span></div>
     `)}
-    ${button('View order', `${APP_URL}/account/orders`)}
-    ${p(`Reply with any questions.`)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
+    ${c.paras('closing', p)}
   `
 
-  const text = `Payment received — fulfilling now
+  const text = `${c.plain('heading')}
 
-Hey ${customerName},
+${c.text('intro')}
 
-We received your Zelle payment of ${formatMoney(total)} for order #${orderNumber}. Your order is moving into fulfillment.
+${c.plain('button')}: ${APP_URL}/account/orders
 
-We'll email tracking info as soon as it ships.
+${c.text('closing')}
 
-View order: ${APP_URL}/account/orders
-
-— The Vitality Project
-`
+${c.plain('signoff')}
+`.replace(/\n{3,}/g, '\n\n')
 
   return {
-    subject: `Payment received — order #${orderNumber} is being fulfilled`,
+    subject: c.plain('subject'),
     html: wrap(body, {
-      preheader: `We got your Zelle for ${formatMoney(total)} — order #${orderNumber} is moving`,
+      preheader: c.plain('preheader'),
     }),
     text,
   }
@@ -1693,53 +1728,54 @@ View order: ${APP_URL}/account/orders
 // Returns RAW HTML (not wrapped in subject/text shell) for direct
 // `sendEmail({ html })` use from the cron route.
 // ──────────────────────────────────────────────────────────────────────
-export function paymentReminder(args: {
+export function paymentReminderEmail(args: {
   name: string | null
   orderNumber: string
   amountCents: number
   ageDays: number
   zelle: ZelleIdentity
-}): string {
-  const { name, orderNumber, amountCents, ageDays, zelle } = args
-  const greeting = name ? `Hi ${name.split(" ")[0]}` : "Hi"
-  const amount = `$${(amountCents / 100).toFixed(2)}`
-
+}): { subject: string; html: string; text: string } {
+  const { orderNumber, amountCents, ageDays, zelle } = args
+  const amount = formatMoney(amountCents)
+  const c = emailCopy('order.paymentReminder', {
+    greeting: greetingOf(args.name),
+    orderNumber,
+    amount,
+    ageText: plural(ageDays, 'day'),
+    zelleTo: zelle.primary,
+  })
   const body = `
-    <h1 style="font:600 20px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;margin:0 0 12px;">A quick reminder about your order</h1>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">${greeting},</p>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">
-      Just a friendly heads-up — your order
-      <strong>#${orderNumber}</strong> placed ${ageDays} day${ageDays === 1 ? "" : "s"} ago is still
-      waiting on Zelle payment of <strong>${amount}</strong>. Once funds arrive
-      we ship the same day, so getting it sent now is the fastest path.
-    </p>
-    <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
-      <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
-      ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ""}
-      <p style="font:600 15px/1.4 -apple-system,sans-serif;color:#0f172a;margin:0 0 4px;">${escapeHtml(zelle.primary)}</p>
-      ${zelle.altHandle ? `<p style="font:14px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 8px;">or ${escapeHtml(zelle.altHandle)}</p>` : ""}
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;">
-        <strong>Memo / note:</strong> ${orderNumber}
-      </p>
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;">
-        <strong>Amount:</strong> ${amount}
-      </p>
-    </div>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#64748b;margin:0 0 8px;">
-      Already sent it? Ignore this email — we'll catch up to the deposit
-      and get your order moving. Replies come straight to our team if
-      anything's off.
-    </p>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">— The Vitality Project</p>
+    ${lightH1(c.inline('heading'))}
+    ${lightP(c.inline('greeting'))}
+    ${c.paras('intro', lightP)}
+    ${lightZelleBox(zelle, orderNumber, amount)}
+    ${c.paras('closing', lightNote)}
+    ${lightSignoff(c.inline('signoff'))}
   `
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`
+  const text = `${c.plain('greeting')}
+
+${c.text('intro')}
+
+Zelle to: ${zelleTextLine(zelle)}
+Memo: ${orderNumber}
+Amount: ${amount}
+
+${c.text('closing')}
+
+${c.plain('signoff')}`.replace(/\n{3,}/g, '\n\n')
+  return { subject: c.plain('subject'), html: lightShell(body), text }
+}
+
+/** The reminder's HTML only (older callers). */
+export function paymentReminder(args: Parameters<typeof paymentReminderEmail>[0]): string {
+  return paymentReminderEmail(args).html
 }
 
 // ──────────────────────────────────────────────────────────────────────
 // Membership invoice — sent when a user signs up for CLUB / PLUS /
 // PREMIUM. Tells them how to Zelle the first month so we activate.
 // ──────────────────────────────────────────────────────────────────────
-export function membershipInvoice(args: {
+export function membershipInvoiceEmail(args: {
   name: string | null
   planLabel: string
   amountCents: number
@@ -1747,37 +1783,45 @@ export function membershipInvoice(args: {
   zelle: ZelleIdentity
   /** Live tier names (getTierLabels()); the built-in names when omitted. */
   tierNames?: TierLabels
-}): string {
-  const { name, planLabel, amountCents, invoiceNumber, zelle } = args
+  /** A monthly renewal invoice rather than a new signup. */
+  renewal?: boolean
+}): { subject: string; html: string; text: string } {
+  const { planLabel, amountCents, invoiceNumber, zelle } = args
   const names = args.tierNames ?? DEFAULT_TIER_LABELS
-  const upper = `${escapeHtml(tierShortName('PLUS', names.PLUS))} + ${escapeHtml(tierShortName('PREMIUM', names.PREMIUM))}`
-  const greeting = name ? `Hi ${name.split(" ")[0]}` : "Hi"
-  const amount = `$${(amountCents / 100).toFixed(2)}`
-
+  const amount = formatMoney(amountCents)
+  const c = emailCopy(args.renewal ? 'membership.renewalInvoice' : 'membership.invoice', {
+    greeting: greetingOf(args.name),
+    plan: planLabel,
+    amount,
+    invoiceNumber,
+    zelleTo: zelle.primary,
+    upperTiers: `${tierShortName('PLUS', names.PLUS)} + ${tierShortName('PREMIUM', names.PREMIUM)}`,
+  })
   const body = `
-    <h1 style="font:600 20px/1.3 -apple-system,sans-serif;color:#0f172a;margin:0 0 12px;">Welcome to ${planLabel}</h1>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">${greeting},</p>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">
-      Thanks for joining The Vitality Project. To activate your <strong>${planLabel}</strong>
-      membership, send <strong>${amount}</strong> via Zelle. Membership turns on the
-      moment funds arrive — usually same day.
-    </p>
-    <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
-      <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
-      ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ""}
-      <p style="font:600 15px/1.4 -apple-system,sans-serif;color:#0f172a;margin:0 0 4px;">${escapeHtml(zelle.primary)}</p>
-      ${zelle.altHandle ? `<p style="font:14px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 8px;">or ${escapeHtml(zelle.altHandle)}</p>` : ""}
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Memo / note:</strong> ${invoiceNumber}</p>
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Amount:</strong> ${amount}</p>
-    </div>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#64748b;margin:0 0 8px;">
-      Once your membership is active you'll get the discount on every order,
-      free bac water + syringes (${upper}), and 1–3 free peptides per
-      cycle (${upper}). Cancel anytime by replying to this email.
-    </p>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">— The Vitality Project</p>
+    ${lightH1(c.inline('heading'))}
+    ${lightP(c.inline('greeting'))}
+    ${c.paras('intro', lightP)}
+    ${lightZelleBox(zelle, invoiceNumber, amount)}
+    ${c.paras('closing', lightNote)}
+    ${lightSignoff(c.inline('signoff'))}
   `
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`
+  const text = `${c.plain('greeting')}
+
+${c.text('intro')}
+
+Zelle to: ${zelleTextLine(zelle)}
+Memo: ${invoiceNumber}
+Amount: ${amount}
+
+${c.text('closing')}
+
+${c.plain('signoff')}`.replace(/\n{3,}/g, '\n\n')
+  return { subject: c.plain('subject'), html: lightShell(body), text }
+}
+
+/** The invoice's HTML only (older callers). */
+export function membershipInvoice(args: Parameters<typeof membershipInvoiceEmail>[0]): string {
+  return membershipInvoiceEmail(args).html
 }
 
 // ─── Membership signup reminder ──────────────────────────────────────────────
@@ -1792,45 +1836,37 @@ export function membershipSignupReminder(args: {
   daysWaiting: number
   zelle: ZelleIdentity
 }) {
-  const { name, planLabel, amountCents, invoiceNumber, signedUpAt, daysWaiting, zelle } = args
-  const greeting = name ? `Hi ${name.split(' ')[0]}` : 'Hi'
-  const amount = `$${(amountCents / 100).toFixed(2)}`
-  const signedUpStr = signedUpAt.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
+  const { planLabel, amountCents, invoiceNumber, signedUpAt, daysWaiting, zelle } = args
+  const amount = formatMoney(amountCents)
+  const c = emailCopy('membership.signupReminder', {
+    greeting: greetingOf(args.name),
+    plan: planLabel,
+    amount,
+    invoiceNumber,
+    zelleTo: zelle.primary,
+    signedUpOn: signedUpAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    daysWaiting: plural(daysWaiting, 'day'),
   })
-  const subject = `Reminder: activate your ${planLabel} membership (${amount} via Zelle)`
-  const text = `${greeting},
+  const text = `${c.plain('greeting')}
 
-Just a nudge — your ${planLabel} membership signup from ${signedUpStr} is still waiting on payment. Send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''} with memo ${invoiceNumber} and we'll activate the moment funds clear.
+${c.text('intro')}
 
-It's been ${daysWaiting} day${daysWaiting === 1 ? '' : 's'} since you signed up. If you no longer want the membership, just ignore this — we'll auto-close pending signups after 14 days.
+Zelle to: ${zelleTextLine(zelle)}
+Memo: ${invoiceNumber}
+Amount: ${amount}
 
-— The Vitality Project`
+${c.text('closing')}
 
+${c.plain('signoff')}`.replace(/\n{3,}/g, '\n\n')
   const body = `
-    <h1 style="font:600 20px/1.3 -apple-system,sans-serif;color:#0f172a;margin:0 0 12px;">Activate your ${escapeHtml(planLabel)} membership</h1>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">${escapeHtml(greeting)},</p>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">
-      Quick nudge — your <strong>${escapeHtml(planLabel)}</strong> signup from <strong>${escapeHtml(signedUpStr)}</strong>
-      is still waiting on payment. Send <strong>${amount}</strong> via Zelle and we'll activate it the moment funds clear.
-    </p>
-    <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
-      <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
-      ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ''}
-      <p style="font:600 15px/1.4 -apple-system,sans-serif;color:#0f172a;margin:0 0 4px;">${escapeHtml(zelle.primary)}</p>
-      ${zelle.altHandle ? `<p style="font:14px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 8px;">or ${escapeHtml(zelle.altHandle)}</p>` : ''}
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Memo / note:</strong> ${escapeHtml(invoiceNumber)}</p>
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Amount:</strong> ${amount}</p>
-    </div>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#64748b;margin:0 0 8px;">
-      It's been <strong>${daysWaiting} day${daysWaiting === 1 ? '' : 's'}</strong> since you signed up. If you no longer want the membership, just ignore this — pending signups auto-close after 14 days.
-    </p>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">— The Vitality Project</p>
+    ${lightH1(c.inline('heading'))}
+    ${lightP(c.inline('greeting'))}
+    ${c.paras('intro', lightP)}
+    ${lightZelleBox(zelle, invoiceNumber, amount)}
+    ${c.paras('closing', lightNote)}
+    ${lightSignoff(c.inline('signoff'))}
   `
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`
-  return { subject, html, text }
+  return { subject: c.plain('subject'), html: lightShell(body), text }
 }
 
 // ─── Affiliate apply: confirmation to applicant ──────────────────────────────
@@ -1914,48 +1950,35 @@ export function membershipRenewalOverdue(args: {
   daysLeftInGrace: number
   zelle: ZelleIdentity
 }) {
-  const { name, planLabel, amountCents, invoiceNumber, daysOverdue, daysLeftInGrace, zelle } = args
-  const greeting = name ? `Hi ${name.split(' ')[0]}` : 'Hi'
-  const amount = `$${(amountCents / 100).toFixed(2)}`
-  const dayWord = daysLeftInGrace === 1 ? 'day' : 'days'
-  const subject = `Your ${planLabel} renewal is overdue (${amount} via Zelle)`
+  const { planLabel, amountCents, invoiceNumber, daysOverdue, daysLeftInGrace, zelle } = args
+  const amount = formatMoney(amountCents)
+  const c = emailCopy('membership.renewalOverdue', {
+    greeting: greetingOf(args.name),
+    plan: planLabel,
+    amount,
+    invoiceNumber,
+    zelleTo: zelle.primary,
+    daysOverdue: plural(daysOverdue, 'day'),
+    daysLeft: plural(daysLeftInGrace, 'day'),
+  })
+  const text = `${c.plain('greeting')}
 
-  const text = `${greeting},
+${c.text('intro')}
 
-Your ${planLabel} renewal is ${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} past due. Your benefits are still on — the discount, free shipping and this cycle's peptide credits all keep working for another ${daysLeftInGrace} ${dayWord}.
+To keep them, send ${amount} via Zelle to ${zelleTextLine(zelle)} with memo ${invoiceNumber}.
 
-To keep them, send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''} with memo ${invoiceNumber}.
+${c.text('closing')}
 
-If the payment is already on its way, ignore this — it can take a day or two to land and we will pick it up.
-
-— The Vitality Project`
-
+${c.plain('signoff')}`.replace(/\n{3,}/g, '\n\n')
   const body = `
-    <h1 style="font:600 20px/1.3 -apple-system,sans-serif;color:#0f172a;margin:0 0 12px;">Your ${escapeHtml(planLabel)} renewal is overdue</h1>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">${escapeHtml(greeting)},</p>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">
-      Your <strong>${escapeHtml(planLabel)}</strong> renewal is <strong>${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'}</strong> past due.
-      Nothing has changed yet — your discount, free shipping and this cycle's peptide credits
-      all keep working for another <strong>${daysLeftInGrace} ${dayWord}</strong>.
-    </p>
-    <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
-      <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
-      ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ''}
-      <p style="font:600 15px/1.4 -apple-system,sans-serif;color:#0f172a;margin:0 0 4px;">${escapeHtml(zelle.primary)}</p>
-      ${zelle.altHandle ? `<p style="font:14px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 8px;">or ${escapeHtml(zelle.altHandle)}</p>` : ''}
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Memo / note:</strong> ${escapeHtml(invoiceNumber)}</p>
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Amount:</strong> ${amount}</p>
-    </div>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#64748b;margin:0 0 8px;">
-      Already sent it? Ignore this — Zelle can take a day or two to land and we will pick it up.
-    </p>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">— The Vitality Project</p>
+    ${lightH1(c.inline('heading'))}
+    ${lightP(c.inline('greeting'))}
+    ${c.paras('intro', lightP)}
+    ${lightZelleBox(zelle, invoiceNumber, amount)}
+    ${c.paras('closing', lightNote)}
+    ${lightSignoff(c.inline('signoff'))}
   `
-  return {
-    subject,
-    html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`,
-    text,
-  }
+  return { subject: c.plain('subject'), html: lightShell(body), text }
 }
 
 // ─── Membership benefits paused ──────────────────────────────────────────────
@@ -1970,45 +1993,31 @@ export function membershipSuspended(args: {
   daysOverdue: number
   zelle: ZelleIdentity
 }) {
-  const { name, planLabel, amountCents, invoiceNumber, daysOverdue, zelle } = args
-  const greeting = name ? `Hi ${name.split(' ')[0]}` : 'Hi'
-  const amount = `$${(amountCents / 100).toFixed(2)}`
-  const subject = `Your ${planLabel} benefits are paused`
+  const { planLabel, amountCents, invoiceNumber, daysOverdue, zelle } = args
+  const amount = formatMoney(amountCents)
+  const c = emailCopy('membership.suspended', {
+    greeting: greetingOf(args.name),
+    plan: planLabel,
+    amount,
+    invoiceNumber,
+    zelleTo: zelle.primary,
+    daysOverdue: plural(daysOverdue, 'day'),
+  })
+  const text = `${c.plain('greeting')}
 
-  const text = `${greeting},
+${c.text('intro')}
 
-Your ${planLabel} renewal has been unpaid for ${daysOverdue} days, so your member benefits are paused for now.
+Send ${amount} via Zelle to ${zelleTextLine(zelle)} with memo ${invoiceNumber}.
 
-Your membership has not been cancelled and nothing has been lost — your tier and history are exactly where you left them. Send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''} with memo ${invoiceNumber} and everything switches back on with a fresh cycle of credits.
-
-— The Vitality Project`
-
+${c.plain('signoff')}`.replace(/\n{3,}/g, '\n\n')
   const body = `
-    <h1 style="font:600 20px/1.3 -apple-system,sans-serif;color:#0f172a;margin:0 0 12px;">Your ${escapeHtml(planLabel)} benefits are paused</h1>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">${escapeHtml(greeting)},</p>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">
-      Your renewal has been unpaid for <strong>${daysOverdue} days</strong>, so your member
-      discount, free shipping and peptide credits are paused for now.
-    </p>
-    <p style="font:14px/1.6 -apple-system,sans-serif;color:#334155;margin:0 0 14px;">
-      Your membership has <strong>not</strong> been cancelled — your tier and history are exactly
-      where you left them. Send the renewal and everything switches back on with a fresh cycle.
-    </p>
-    <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin:0 0 14px;">
-      <p style="font:12px/1.4 -apple-system,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;margin:0 0 6px;">Zelle to</p>
-      ${zelle.displayName ? `<p style="font:13px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 2px;">${escapeHtml(zelle.displayName)}</p>` : ''}
-      <p style="font:600 15px/1.4 -apple-system,sans-serif;color:#0f172a;margin:0 0 4px;">${escapeHtml(zelle.primary)}</p>
-      ${zelle.altHandle ? `<p style="font:14px/1.4 -apple-system,sans-serif;color:#475569;margin:0 0 8px;">or ${escapeHtml(zelle.altHandle)}</p>` : ''}
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Memo / note:</strong> ${escapeHtml(invoiceNumber)}</p>
-      <p style="font:13px/1.4 -apple-system,sans-serif;color:#334155;margin:6px 0 0;"><strong>Amount:</strong> ${amount}</p>
-    </div>
-    <p style="font:13px/1.6 -apple-system,sans-serif;color:#94a3b8;margin:18px 0 0;">— The Vitality Project</p>
+    ${lightH1(c.inline('heading'))}
+    ${lightP(c.inline('greeting'))}
+    ${c.paras('intro', lightP)}
+    ${lightZelleBox(zelle, invoiceNumber, amount)}
+    ${lightSignoff(c.inline('signoff'))}
   `
-  return {
-    subject,
-    html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;"><div style="max-width:560px;margin:0 auto;background:#ffffff;padding:28px 32px;border-radius:14px;border:1px solid #e2e8f0;">${body}</div></body></html>`,
-    text,
-  }
+  return { subject: c.plain('subject'), html: lightShell(body), text }
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -2445,72 +2454,73 @@ If you didn't make this change, reply to this email right away.
 
 /** Order auto-cancelled because the Zelle payment never arrived. */
 export function orderExpired(args: { orderNumber: string; customerName: string; days: number; creditReturnedCents: number }) {
+  const c = emailCopy('order.expired', { customerName: args.customerName, orderNumber: args.orderNumber, days: plural(args.days, 'day') }, WHITE_STRONG)
   const credit =
     args.creditReturnedCents > 0
       ? p(`The <strong style="color:#ffffff;">${formatMoney(args.creditReturnedCents)}</strong> of store credit you applied has been returned to your account.`)
       : ''
   const body = `
-    ${h1(`Order #${escapeHtml(args.orderNumber)} was cancelled`)}
-    ${p(`Hi ${escapeHtml(args.customerName)}, we didn't receive payment for order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> within ${args.days} days, so it has been cancelled and the items released.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${credit}
-    ${p(`Still want it? Place a new order any time — and if you already sent the payment, reply to this email with the Zelle confirmation and we'll sort it out right away.`)}
-    ${button('Shop again', `${APP_URL}/products`)}
+    ${c.paras('closing', p)}
+    ${button(c.plain('button'), `${APP_URL}/products`)}
     ${supportLine()}
   `
-  const text = `Order #${args.orderNumber} was cancelled
+  const text = `${c.plain('heading')}
 
-Hi ${args.customerName}, we didn't receive payment for order #${args.orderNumber} within ${args.days} days, so it has been cancelled.
+${c.text('intro')}
 ${args.creditReturnedCents > 0 ? `\nThe ${formatMoney(args.creditReturnedCents)} of store credit you applied has been returned to your account.\n` : ''}
-If you already sent the payment, reply with the Zelle confirmation and we'll sort it out.
+${c.text('closing')}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `Order #${args.orderNumber} was cancelled — payment not received`, html: wrap(body, { preheader: `Order #${args.orderNumber} was cancelled.` }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader') }), text }
 }
 
 /** Paid order moved to processing (off by default). */
 export function orderProcessing(args: { orderNumber: string; customerName: string }) {
+  const c = emailCopy('order.processing', { customerName: args.customerName, orderNumber: args.orderNumber }, WHITE_STRONG)
   const body = `
-    ${h1(`We're preparing your order`)}
-    ${p(`Hi ${escapeHtml(args.customerName)}, order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> is being packed. We'll email tracking as soon as it ships.`)}
-    ${button('View order', `${APP_URL}/account/orders`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
     ${supportLine()}
   `
-  const text = `We're preparing your order
+  const text = `${c.plain('heading')}
 
-Hi ${args.customerName}, order #${args.orderNumber} is being packed. We'll email tracking as soon as it ships.
+${c.text('intro')}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `We’re preparing order #${args.orderNumber}`, html: wrap(body, { preheader: `Order #${args.orderNumber} is being packed.` }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader') }), text }
 }
 
 /** Order cancelled by the store. */
 export function orderCancelled(args: { orderNumber: string; customerName: string; wasPaid: boolean; creditReturnedCents: number }) {
-  const money = args.wasPaid
-    ? p(`If a payment was made, any refund is handled separately and you'll get a refund confirmation by email.`)
-    : ''
+  const c = emailCopy('order.cancelled', { customerName: args.customerName, orderNumber: args.orderNumber }, WHITE_STRONG)
+  const money = args.wasPaid ? c.paras('paidNote', p) : ''
   const credit =
     args.creditReturnedCents > 0
       ? p(`The <strong style="color:#ffffff;">${formatMoney(args.creditReturnedCents)}</strong> of store credit applied to this order has been returned to your account.`)
       : ''
   const body = `
-    ${h1(`Order #${escapeHtml(args.orderNumber)} has been cancelled`)}
-    ${p(`Hi ${escapeHtml(args.customerName)}, order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> has been cancelled.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${credit}
     ${money}
-    ${p(`If you didn't expect this, reply to this email and we'll look into it.`)}
-    ${button('View your orders', `${APP_URL}/account/orders`)}
+    ${c.paras('closing', p)}
+    ${button(c.plain('button'), `${APP_URL}/account/orders`)}
   `
-  const text = `Order #${args.orderNumber} has been cancelled
+  const text = `${c.plain('heading')}
 
-Hi ${args.customerName}, order #${args.orderNumber} has been cancelled.
-${args.creditReturnedCents > 0 ? `The ${formatMoney(args.creditReturnedCents)} of store credit has been returned to your account.\n` : ''}${args.wasPaid ? 'If a payment was made, any refund is handled separately and confirmed by email.\n' : ''}
-If you didn't expect this, reply to this email.
+${c.text('intro')}
+${args.creditReturnedCents > 0 ? `The ${formatMoney(args.creditReturnedCents)} of store credit has been returned to your account.\n` : ''}${args.wasPaid && c.has('paidNote') ? `${c.text('paidNote')}\n` : ''}
+${c.text('closing')}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `Order #${args.orderNumber} has been cancelled`, html: wrap(body, { preheader: `Order #${args.orderNumber} was cancelled.` }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader') }), text }
 }
 
 /**
@@ -2519,92 +2529,96 @@ If you didn't expect this, reply to this email.
  */
 export function restockAlert(args: { productName: string; sizeName: string | null; productUrl: string; cancelUrl: string }) {
   const label = args.sizeName ? `${args.productName} (${args.sizeName})` : args.productName
+  const c = emailCopy('stock.restockAlert', { product: label }, WHITE_STRONG)
   const body = `
-    ${h1(`${escapeHtml(label)} is back in stock`)}
-    ${p(`You asked us to email you when ${escapeHtml(label)} was available again. It is now.`)}
-    ${button('View product', args.productUrl)}
-    ${p(`Stock on research compounds moves quickly — we can't hold items.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), args.productUrl)}
+    ${c.paras('closing', p)}
     <p style="margin:14px 0 0 0;font-size:12px;color:#6b7280;">This is the only email you'll get for this request. Didn't ask for it? <a href="${args.cancelUrl}" style="color:#8193f8;text-decoration:underline;">Remove this request</a>.</p>
   `
-  const text = `${label} is back in stock
+  const text = `${c.plain('heading')}
 
-You asked us to email you when ${label} was available again. It is now: ${args.productUrl}
+${c.text('intro')} ${args.productUrl}
 
 This is the only email you'll get for this request. Didn't ask for it? Remove it: ${args.cancelUrl}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `${label} is back in stock`, html: wrap(body, { preheader: `You asked to hear when ${label} was back.` }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader') }), text }
 }
 
 /** Marketing: a wishlisted product is available again. */
 export function backInStock(args: { name: string; productName: string; productUrl: string }) {
+  const c = emailCopy('stock.backInStock', { name: args.name, product: args.productName }, WHITE_STRONG)
   const body = `
-    ${h1(`${escapeHtml(args.productName)} is back in stock`)}
-    ${p(`Hi ${escapeHtml(args.name)}, an item on your wishlist is available again.`)}
-    ${button('View product', args.productUrl)}
-    ${p(`Stock on research compounds moves quickly — we can't hold items.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${button(c.plain('button'), args.productUrl)}
+    ${c.paras('closing', p)}
     ${marketingFooterLine()}
   `
-  const text = `${args.productName} is back in stock
+  const text = `${c.plain('heading')}
 
-Hi ${args.name}, an item on your wishlist is available again: ${args.productUrl}
+${c.text('intro')} ${args.productUrl}
 
 Turn these emails off: ${APP_URL}/account/notifications
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `${args.productName} is back in stock`, html: wrap(body, { preheader: 'An item on your wishlist is available again.', includeMarketingFooter: true }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader'), includeMarketingFooter: true }), text }
 }
 
 /** Marketing: ask for a review after delivery. */
 export function reviewRequest(args: { name: string; orderNumber: string; products: Array<{ name: string; url: string }> }) {
+  const c = emailCopy('order.reviewRequest', { name: args.name, orderNumber: args.orderNumber }, WHITE_STRONG)
   const list = args.products
     .slice(0, 5)
     .map((pr) => `<li style="margin:0 0 6px 0;"><a href="${pr.url}#reviews" style="color:#8193f8;">${escapeHtml(pr.name)}</a></li>`)
     .join('')
   const body = `
-    ${h1('How did your order go?')}
-    ${p(`Hi ${escapeHtml(args.name)}, your order <strong style="color:#ffffff;">#${escapeHtml(args.orderNumber)}</strong> should have arrived. A short review of the product quality, packaging and delivery helps other researchers choose.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     <ul style="margin:0 0 14px 18px;padding:0;color:#d1d5db;font-size:15px;line-height:1.6;">${list}</ul>
-    ${button('Leave a review', args.products[0]?.url ? `${args.products[0].url}#reviews` : `${APP_URL}/account/orders`)}
-    ${p(`Something not right? Reply to this email and we'll make it right.`)}
+    ${button(c.plain('button'), args.products[0]?.url ? `${args.products[0].url}#reviews` : `${APP_URL}/account/orders`)}
+    ${c.paras('closing', p)}
     ${marketingFooterLine()}
   `
-  const text = `How did your order go?
+  const text = `${c.plain('heading')}
 
-Hi ${args.name}, your order #${args.orderNumber} should have arrived. A short review helps other researchers choose:
+${c.text('intro')}
 ${args.products.slice(0, 5).map((pr) => `  ${pr.name}: ${pr.url}#reviews`).join('\n')}
 
 Turn these emails off: ${APP_URL}/account/notifications
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `How did order #${args.orderNumber} go?`, html: wrap(body, { preheader: 'A quick review helps other researchers.', includeMarketingFooter: true }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader'), includeMarketingFooter: true }), text }
 }
 
 /** Membership: an active member's plan switched after paying the new invoice. */
 export function membershipTierChanged(args: { name: string; fromPlan: string; toPlan: string; peptideCredits: number }) {
-  const credits =
-    args.peptideCredits > 0
-      ? p(`This cycle includes <strong style="color:#ffffff;">${args.peptideCredits} free peptide credit${args.peptideCredits === 1 ? '' : 's'}</strong>.`)
-      : ''
+  const c = emailCopy(
+    'membership.tierChanged',
+    { name: args.name, fromPlan: args.fromPlan, toPlan: args.toPlan, vouchers: plural(args.peptideCredits, 'free peptide credit') },
+    WHITE_STRONG,
+  )
   const body = `
-    ${h1(`You're now on ${escapeHtml(args.toPlan)}`)}
-    ${p(`Hi ${escapeHtml(args.name)}, your payment came through and your membership has moved from ${escapeHtml(args.fromPlan)} to <strong style="color:#ffffff;">${escapeHtml(args.toPlan)}</strong>. The new benefits apply from today.`)}
-    ${credits}
-    ${button('View membership', `${APP_URL}/account/membership`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
+    ${args.peptideCredits > 0 ? c.paras('credits', p) : ''}
+    ${button(c.plain('button'), `${APP_URL}/account/membership`)}
     ${supportLine()}
   `
-  const text = `You're now on ${args.toPlan}
+  const text = `${c.plain('heading')}
 
-Hi ${args.name}, your membership has moved from ${args.fromPlan} to ${args.toPlan}. The new benefits apply from today.
-${args.peptideCredits > 0 ? `This cycle includes ${args.peptideCredits} free peptide credit${args.peptideCredits === 1 ? '' : 's'}.\n` : ''}
+${c.text('intro')}
+${args.peptideCredits > 0 ? `${c.text('credits')}\n` : ''}
 ${APP_URL}/account/membership
 
 — The Vitality Project
 `
-  return { subject: `You’re now on ${args.toPlan}`, html: wrap(body, { preheader: 'Your plan change is live.' }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader') }), text }
 }
 
 /** Wholesale: acknowledgement to the business that asked. */
@@ -2812,24 +2826,26 @@ export function giftCodeIssued(args: { amountCents: number; code: string; expire
   const amount = formatMoney(args.amountCents)
   const expiry = args.expiresAt ? args.expiresAt.toUTCString().slice(0, 16) : null
   const redeemUrl = `${APP_URL}/account/credits#gift-code`
+  const c = emailCopy('gift.codeIssued', { amount, expiresOn: expiry ?? '' }, WHITE_STRONG)
   const body = `
-    ${h1(`You have a ${escapeHtml(amount)} gift code`)}
-    ${p(`The Vitality Project sent you a gift code worth <strong style="color:#ffffff;">${escapeHtml(amount)}</strong> in store credit.`)}
+    ${h1(c.plain('heading'))}
+    ${c.paras('intro', p)}
     ${args.note ? p(escapeHtml(args.note)) : ''}
     ${box(`<p style="margin:0;font-size:20px;letter-spacing:2px;font-family:monospace;color:#ffffff;text-align:center;">${escapeHtml(args.code)}</p>`)}
-    ${p(`Sign in (or create an account with this email address), open <strong style="color:#ffffff;">Account → Credits &amp; Rewards</strong> and enter the code. The credit is applied at checkout.${expiry ? ` Redeem it by ${escapeHtml(expiry)}.` : ''}`)}
-    ${button('Redeem my code', redeemUrl)}
+    ${c.paras('howTo', p)}
+    ${expiry ? p(`Redeem it by ${escapeHtml(expiry)}.`) : ''}
+    ${button(c.plain('button'), redeemUrl)}
     ${supportLine()}
   `
-  const text = `You have a ${amount} gift code
+  const text = `${c.plain('heading')}
 
-The Vitality Project sent you a gift code worth ${amount} in store credit.
+${c.text('intro')}
 ${args.note ? `\n${args.note}\n` : ''}
 Code: ${args.code}
 
-Sign in, open Account → Credits & Rewards and enter the code: ${redeemUrl}${expiry ? `\nRedeem it by ${expiry}.` : ''}
+${c.text('howTo')} ${redeemUrl}${expiry ? `\nRedeem it by ${expiry}.` : ''}
 
-— The Vitality Project
+${c.plain('signoff')}
 `
-  return { subject: `Your ${amount} gift code from The Vitality Project`, html: wrap(body, { preheader: `${amount} in store credit for you.` }), text }
+  return { subject: c.plain('subject'), html: wrap(body, { preheader: c.plain('preheader') }), text }
 }

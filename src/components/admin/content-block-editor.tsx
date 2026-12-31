@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, ExternalLink, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { ImageUpload } from '@/components/admin/image-upload'
-import type { ContentBlock, ContentCard, ContentField, ContentValues } from '@/lib/site-content-defs'
+import type { ContentBlock, ContentCard, ContentField, ContentMenuItem, ContentQA, ContentSection, ContentValues } from '@/lib/site-content-defs'
 
 const inputCls =
   'w-full px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-base sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-brand-400'
@@ -74,6 +74,86 @@ function FieldInput({
           {items.length < field.maxItems && (
             <button type="button" className={`${btn} bg-white/[0.05] hover:bg-white/10 text-white/70`} onClick={() => onChange([...items, ''])}>
               <Plus className="w-4 h-4" /> Add item
+            </button>
+          )}
+        </div>
+      )
+    }
+    case 'qa': {
+      const items = (value as ContentQA[]) ?? []
+      const set = (i: number, patch: Partial<ContentQA>) => onChange(items.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+      return (
+        <div className="space-y-3">
+          {items.map((c, i) => (
+            <div key={i} className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-white/40">Question {i + 1}</span>
+                <RowTools i={i} n={items.length} label={`question ${i + 1}`} onMove={(d) => onChange(move(items, i, d))} onRemove={() => onChange(items.filter((_, j) => j !== i))} />
+              </div>
+              <input className={inputCls} value={c.group} maxLength={60} placeholder="Group heading, e.g. Payment" aria-label={`Question ${i + 1} group`} onChange={(e) => set(i, { group: e.target.value })} />
+              <input className={inputCls} value={c.q} maxLength={field.qMax} placeholder="Question" aria-label={`Question ${i + 1}`} onChange={(e) => set(i, { q: e.target.value })} />
+              <textarea className={`${inputCls} min-h-[80px]`} value={c.a} maxLength={field.aMax} placeholder="Answer" aria-label={`Answer ${i + 1}`} onChange={(e) => set(i, { a: e.target.value })} />
+            </div>
+          ))}
+          {items.length < field.maxItems && (
+            <button type="button" className={`${btn} bg-white/[0.05] hover:bg-white/10 text-white/70`}
+              onClick={() => onChange([...items, { group: items[items.length - 1]?.group ?? '', q: '', a: '' }])}>
+              <Plus className="w-4 h-4" /> Add question
+            </button>
+          )}
+        </div>
+      )
+    }
+    case 'menu': {
+      const items = (value as ContentMenuItem[]) ?? []
+      const set = (i: number, patch: Partial<ContentMenuItem>) => onChange(items.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+      return (
+        <div className="space-y-2">
+          <div className="hidden sm:grid grid-cols-[1fr_1fr_0.7fr_auto] gap-2 text-[11px] text-white/35 px-1">
+            <span>Label</span><span>Goes to</span><span>Dropdown / column</span><span />
+          </div>
+          {items.map((c, i) => (
+            <div key={i} className={`rounded-xl border border-white/10 p-2 ${c.hidden ? 'bg-white/[0.01] opacity-60' : 'bg-white/[0.02]'}`}>
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_0.7fr_auto] gap-2 items-center">
+                <input className={inputCls} value={c.label} maxLength={40} placeholder="Label" aria-label={`Link ${i + 1} label`} onChange={(e) => set(i, { label: e.target.value })} />
+                <input className={inputCls} value={c.href} maxLength={300} placeholder="/page, https://… or @categories" aria-label={`Link ${i + 1} target`} onChange={(e) => set(i, { href: e.target.value })} />
+                <input className={inputCls} value={c.group} maxLength={30} placeholder="(none)" aria-label={`Link ${i + 1} group`} onChange={(e) => set(i, { group: e.target.value })} />
+                <RowTools i={i} n={items.length} label={`link ${i + 1}`} onMove={(d) => onChange(move(items, i, d))} onRemove={() => onChange(items.filter((_, j) => j !== i))} />
+              </div>
+              <div className="flex gap-4 mt-2 px-1 text-xs text-white/55">
+                <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!c.hidden} onChange={(e) => set(i, { hidden: !e.target.checked })} /> Shown</label>
+                {field.withAccent && (
+                  <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!!c.accent} onChange={(e) => set(i, { accent: e.target.checked })} /> Highlighted</label>
+                )}
+              </div>
+            </div>
+          ))}
+          {items.length < field.maxItems && (
+            <button type="button" className={`${btn} bg-white/[0.05] hover:bg-white/10 text-white/70`} onClick={() => onChange([...items, { label: '', href: '', group: '' }])}>
+              <Plus className="w-4 h-4" /> Add link
+            </button>
+          )}
+        </div>
+      )
+    }
+    case 'sections': {
+      const items = (value as ContentSection[]) ?? []
+      const set = (i: number, patch: Partial<ContentSection>) => onChange(items.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+      return (
+        <div className="space-y-3">
+          {items.map((c, i) => (
+            <div key={i} className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-white/40">Section {i + 1}</span>
+                <RowTools i={i} n={items.length} label={`section ${i + 1}`} onMove={(d) => onChange(move(items, i, d))} onRemove={() => onChange(items.filter((_, j) => j !== i))} />
+              </div>
+              <input className={inputCls} value={c.heading} maxLength={field.headingMax} placeholder="Heading" aria-label={`Section ${i + 1} heading`} onChange={(e) => set(i, { heading: e.target.value })} />
+              <textarea className={`${inputCls} min-h-[140px]`} value={c.body} maxLength={field.bodyMax} placeholder="Text" aria-label={`Section ${i + 1} text`} onChange={(e) => set(i, { body: e.target.value })} />
+            </div>
+          ))}
+          {items.length < field.maxItems && (
+            <button type="button" className={`${btn} bg-white/[0.05] hover:bg-white/10 text-white/70`} onClick={() => onChange([...items, { heading: '', body: '' }])}>
+              <Plus className="w-4 h-4" /> Add section
             </button>
           )}
         </div>
@@ -185,7 +265,7 @@ export function ContentBlockEditor({
       )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {block.fields.map((f) => {
-          const wide = f.kind === 'list' || f.kind === 'cards' || f.kind === 'textarea'
+          const wide = f.kind === 'list' || f.kind === 'cards' || f.kind === 'textarea' || f.kind === 'qa' || f.kind === 'sections' || f.kind === 'menu'
           return (
             <div key={f.key} className={wide ? 'lg:col-span-2' : ''}>
               {f.kind !== 'image' && (

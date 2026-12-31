@@ -13,7 +13,7 @@ import {
   ShieldCheck, Undo2, HelpCircle,
 } from 'lucide-react'
 import { Gift, UserPlus } from 'lucide-react'
-import { FolderTree, PenLine } from 'lucide-react'
+import { FolderTree, PenLine, MailOpen } from 'lucide-react'
 import { Boxes, Layers, Download } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { NotificationBell } from '@/components/admin/notification-bell'
@@ -48,6 +48,7 @@ const PRIMARY: NavItem[] = [
 const MORE: NavItem[] = [
   { href: '/admin/vip', label: 'Clubhouse (.vip)', icon: Crown },
   { href: '/admin/notifications', label: 'Notifications', icon: Bell },
+  { href: '/admin/emails', label: 'Email wording', icon: MailOpen },
   { href: '/admin/fulfillments', label: 'Fulfillments', icon: Truck },
   { href: '/admin/coa', label: 'Certificates (CoA)', icon: FileText },
   { href: '/admin/blog', label: 'Blog / Research', icon: Newspaper },

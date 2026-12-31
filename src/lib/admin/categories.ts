@@ -38,6 +38,10 @@ export const createCategorySchema = z.object({
   slug: slugField.optional(),
   description: z.string().trim().max(2000).nullish(),
   image: imageField,
+  /** Store order: lower first, then by name. */
+  sortOrder: z.number().int().min(-1000).max(1000).optional(),
+  /** Hidden from the Shop menu, footer, filters and /shop (its page still opens by link). */
+  hidden: z.boolean().optional(),
 })
 
 export const updateCategorySchema = z.object({
@@ -45,6 +49,8 @@ export const updateCategorySchema = z.object({
   slug: slugField.optional(),
   description: z.string().trim().max(2000).nullish(),
   image: imageField,
+  sortOrder: z.number().int().min(-1000).max(1000).optional(),
+  hidden: z.boolean().optional(),
   confirmSlugChange: z.boolean().optional(),
 })
 
@@ -73,9 +79,11 @@ export async function listCategoriesWithCounts() {
       slug: true,
       description: true,
       image: true,
+      sortOrder: true,
+      hidden: true,
       _count: { select: { products: true, children: true } },
     },
-    orderBy: { name: 'asc' },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   })
   return rows.map(({ _count, ...c }) => ({ ...c, productCount: _count.products, childCount: _count.children }))
 }
@@ -89,7 +97,7 @@ export async function createCategory(input: z.infer<typeof createCategorySchema>
   const taken = await clash(name, slug)
   if (taken) return { error: taken }
   const row = await prisma.category.create({
-    data: { name, slug, description: input.description || null, image: input.image || null },
+    data: { name, slug, description: input.description || null, image: input.image || null, sortOrder: input.sortOrder ?? 0, hidden: input.hidden ?? false },
   })
   return { row }
 }
@@ -98,7 +106,9 @@ export async function updateCategory(id: string, input: z.infer<typeof updateCat
   const before = await prisma.category.findUnique({ where: { id } })
   if (!before) return { error: { status: 404, error: 'Category not found' } as CategoryError }
 
-  const data: { name?: string; slug?: string; description?: string | null; image?: string | null } = {}
+  const data: { name?: string; slug?: string; description?: string | null; image?: string | null; sortOrder?: number; hidden?: boolean } = {}
+  if (input.sortOrder !== undefined && input.sortOrder !== before.sortOrder) data.sortOrder = input.sortOrder
+  if (input.hidden !== undefined && input.hidden !== before.hidden) data.hidden = input.hidden
   if (input.name !== undefined && input.name !== before.name) data.name = input.name
   if (input.slug !== undefined && input.slug !== '' && input.slug !== before.slug) data.slug = input.slug
   if (input.description !== undefined && (input.description || null) !== before.description) data.description = input.description || null

@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
-import { membershipInvoice } from '@/lib/email-templates'
+import { membershipInvoiceEmail } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { generateOrderNumber } from '@/lib/utils'
 import { setProductStatus } from '@/lib/products'
@@ -221,7 +221,8 @@ export async function POST(req: NextRequest) {
     const zelle = await getZelleIdentity()
     void (async () => {
       try {
-        const html = membershipInvoice({
+        // Wording: admin → Emails → Membership invoice (new signup).
+        const { subject, html, text } = membershipInvoiceEmail({
           name: session.user.name ?? null,
           planLabel: planName,
           amountCents: benefits.monthlyPriceCents,
@@ -229,23 +230,12 @@ export async function POST(req: NextRequest) {
           zelle,
           tierNames,
         })
-        const amount = `$${(benefits.monthlyPriceCents / 100).toFixed(2)}`
-        const text = `Hi ${session.user.name?.split(' ')[0] ?? 'there'},
-
-Thanks for joining The Vitality Project. To activate your ${planName} membership, send ${amount} via Zelle to ${zelle.primary}${zelle.altHandle ? ` (or ${zelle.altHandle})` : ''}.
-
-Memo: ${order.orderNumber}
-Amount: ${amount}
-
-Membership turns on the moment funds arrive — usually same day.
-
-— The Vitality Project`
         await notifyEmail({
           key: 'membership.invoice',
           dedupeKey: order.id,
           to: session.user.email,
           userId: session.user.id,
-          content: { subject: `Activate your ${planName} membership — Zelle ${amount}`, html, text },
+          content: { subject, html, text },
         })
       } catch (err) {
         console.error('[membership/subscribe] email send failed:', err)

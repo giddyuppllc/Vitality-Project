@@ -21,7 +21,7 @@ see it but not change it.
 | Products: slug | Not editable after create | Changing it breaks shared links and needs a redirect | Not fixed: needs a redirect table first |
 | Products: per-size member price | `/admin/pricing` grid (with bulk markup) | Not on the product page's sizes editor | Not fixed (editable today, just on another screen) |
 | Products: bulk actions | Status, feature, unfeature, archive, CSV export | No bulk category or tag change, no CSV import | Not fixed |
-| Categories | Name, slug (warns on change), description, image upload, delete | No display order (the shop sorts by name), no hide switch, no parent/subcategory UI (`parentId` exists) | Not fixed: needs a `sortOrder` field on the shared Category model |
+| Categories | Name, slug (warns on change), description, image upload, delete | No display order, no hide switch, no parent/subcategory UI (`parentId` exists) | **Order and hide fixed (round 2):** up/down arrows and Hide/Show on /admin/categories. These add two fields to Category (`sortOrder Int @default(0)`, `hidden Boolean @default(false)`). The store menus, filters and /shop follow the order and skip hidden categories; a hidden category's page still opens by link. Subcategories are not done |
 | Stacks | Everything: names, copy, image upload, components, pricing mode, order, active, SEO | Card colour choices are a fixed list | Fine as is |
 | Volume tiers (`/admin/stacks` → Volume tiers) | Up to 6 tiers {count, %}, which categories count, "Members get these too" | The stacks/supplies exclusions and the tier label wording are in code | Not fixed (low impact) |
 | Discount codes | Full create/edit/delete: types, minimums, limits, dates, product/category/tier limits, members-only, stackable | None | n/a |
@@ -29,10 +29,12 @@ see it but not change it.
 | Promotions | Full CRUD, including banner text | Banner style is fixed | Fine as is |
 | Shipping zones/rates | Full CRUD, a "free above" amount per rate | Which tiers ship free is a tier setting (editable) | n/a |
 | Tax | Per-state overrides, B2B exemption (Settings) | Built-in state rates live in code; admin overrides them | Fine as is |
-| Payment details (Settings) | Zelle name, tag/email and phone; ACH; wire | The checkout, confirmation and email wording around them is hard-coded ("usually same day") | Not fixed: see emails |
-| Transactional emails | On/off per notice, stuck-order days, sent log | No subject or body editing for any of the ~56 templates (`src/lib/email-templates.ts`) | **Not fixed. Top remaining gap.** Needs an override layer per template (subject plus intro/outro blocks) with tokens |
-| Legal and info pages (FAQ, terms, privacy, shipping, about, contact, education pages) | Nothing | All hard-coded TSX | Not fixed. Legal text is deliberately left in code. A FAQ and about-page editor is the next candidate (same content-block engine, with a list-of-Q&A field) |
-| Navbar and footer link lists | Category links only | Fixed link lists | Not fixed: needs a menu editor (a cards field with href would work) |
+| Payment details (Settings) | Zelle name, tag/email and phone; ACH; wire | The email wording around them was hard-coded; checkout/confirmation page wording still is | **Emails fixed (round 2).** Checkout and confirmation page wording is not |
+| Transactional emails | On/off per notice, stuck-order days, sent log | No subject or body editing | **Fixed (round 2) for 26 customer/member emails**, listed below. `/admin/emails` edits the subject, preview line, heading, paragraphs, buttons and sign-off, with the merge fields listed and checked on save. It shows a live preview from the real template and has a send-test-to-me button and reset. The RUO footer, address, unsubscribe line, no-refunds notice and data blocks (Zelle box, items, tracking, links) stay in code. Not converted yet: admin/staff alerts, wholesale, affiliate, support-ticket, abandoned-cart, invite and account-security emails |
+| Legal pages (terms, privacy, shipping policy) | Nothing | Hard-coded TSX | Left in code on purpose (legal text) |
+| FAQ, About, Contact, Research | Nothing | All hard-coded TSX | **Fixed (round 2):** Page copy → Info pages. The FAQ is a Q&A list (group, question, answer); About and Research are title/intro/sections. Contact covers the words around the form. Search title/description are editable too. Rich text supports paragraphs, `- ` bullets, `**bold**` and `[link](/path)`; the RUO notices stay in code |
+| Education pages (what-are-peptides and 7 more) | Nothing | All hard-coded TSX | **Fixed (round 2):** Page copy → Education pages, same article layout. Disclaimers stay in code |
+| Navbar and footer link lists | Category links only | Fixed link lists | **Fixed (round 2):** Page copy → Every page → Top menu / Footer links. Each link has a label, a link (checked like the others), order, show/hide, a dropdown or column group, and a highlight (top menu only). `@categories` inserts the live category links |
 | Blog | Full CRUD, publish/draft, related links | Cover image was URL only; no SEO fields; the body is raw HTML | **Cover upload fixed.** SEO fields need a Post schema change; no rich-text editor |
 | CoAs | Full CRUD with file upload | None | n/a |
 | Product page trust badges, no-refunds notice, US-only notice | Nothing | Hard-coded | Not fixed (compliance or policy text; low weekly need) |
@@ -55,3 +57,32 @@ see it but not change it.
   select options. Stored rows are re-validated on read, so a hand-edited row can never break a page.
 - Adding a block means adding its definition to `CONTENT_BLOCKS` and reading it on the page. The
   editor appears automatically.
+
+## Editable emails (round 2)
+
+- Wording definitions (merge fields, slots, original text) live in `src/lib/email-copy-defs.ts`.
+- Saved edits go in `site_settings` as `emailcopy:<id>`, holding the changed slots only.
+- The templates read a process snapshot (`src/lib/email-copy.ts`). A save refreshes it at once; it also
+  refreshes in the background when it is more than 60 s old.
+- Preview renders the real template through `src/lib/email-copy-preview.ts`, with every value a
+  `[Field name]` label and amounts at $0.00. Unsaved edits are applied through AsyncLocalStorage, so
+  they never reach a real email.
+- The test send goes only to the signed-in admin's address, at most one every 10 s, and is audited.
+- APIs: `GET /api/admin/emails`; `PUT` and `DELETE /api/admin/emails/[id]`; `POST
+  /api/admin/emails/[id]/preview` and `/test`. Audit actions: `email.copy.update`, `email.copy.reset`,
+  `email.copy.test`.
+- Emails covered:
+  - Payment: Zelle instructions, payment received, unpaid-order reminder.
+  - Membership: invoice, renewal invoice, signup reminder, activated, monthly vouchers, cancelled,
+    renewal overdue, benefits paused, plan changed.
+  - Orders: confirmed, packing, shipped, delivered, refunded, cancelled, unpaid-cancelled, review
+    request.
+  - Account: welcome, password reset, confirm email.
+  - Stock & gifts: restock alert, wishlist back in stock, gift code.
+- The original wording is kept as-is. Some of it now conflicts with the store's current offer and
+  should be reviewed by the owner:
+  - The welcome email says peptides are "stored and shipped refrigerated" and "Orders over $200 ship
+    free".
+  - The membership invoice says "free bac water + syringes" and "1–3 free peptides per cycle".
+  - The renewal invoice now has its own heading ("Your … membership renews soon"). Before, it reused
+    the signup email's "Welcome to …".

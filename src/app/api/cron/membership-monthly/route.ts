@@ -2,7 +2,7 @@ import { renewalAmount } from '@/lib/admin/member-price-change'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { notifyEmail } from '@/lib/notify'
-import { membershipInvoice } from '@/lib/email-templates'
+import { membershipInvoiceEmail } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
 import { findMembershipVariant, tierPlanName } from '@/lib/membership-tiers'
@@ -191,30 +191,23 @@ async function doRun() {
         data: { pendingInvoiceOrderId: order.id, ...(promote ?? {}) },
       })
 
-      const html = membershipInvoice({
+      // Wording: admin → Emails → Membership renewal invoice.
+      const { subject, html, text } = membershipInvoiceEmail({
         name: m.user.name,
         planLabel,
         amountCents,
         invoiceNumber: orderNumber,
         zelle,
         tierNames,
+        renewal: true,
       })
-      const amountStr = `$${(amountCents / 100).toFixed(2)}`
-      const text = `Hi ${m.user.name?.split(' ')[0] ?? 'there'},
-
-Your monthly ${planLabel} membership renews soon. Send ${amountStr} via Zelle to keep benefits active.
-
-Memo: ${orderNumber}
-Amount: ${amountStr}
-
-— The Vitality Project`
 
       await notifyEmail({
         key: 'membership.renewal_invoice',
         dedupeKey: `${m.id}:${orderNumber}`,
         to: m.user.email,
         userId: m.userId,
-        content: { subject: `${planLabel} renewal — ${amountStr} via Zelle (memo ${orderNumber})`, html, text },
+        content: { subject, html, text },
       })
 
       invoiced += 1

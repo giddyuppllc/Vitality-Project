@@ -12,8 +12,22 @@
  * review, not from a form.
  */
 
+import { INFO_BLOCKS } from '@/lib/site-content-info'
+import { LEARN_BLOCKS } from '@/lib/site-content-learn'
+
 export type ContentCard = { title: string; desc: string; href?: string; image?: string }
-export type ContentValue = string | string[] | ContentCard[]
+/** One question and answer; `group` is the heading it is listed under. */
+export type ContentQA = { group: string; q: string; a: string }
+/** One section of an article: a heading and its text (rich-text markup, see RichText). */
+export type ContentSection = { heading: string; body: string }
+/**
+ * One menu link. `group` = the dropdown (navbar) or column (footer) it sits
+ * in; empty = a link of its own. href `@categories` stands for the shop's
+ * category links (from the catalogue). Hidden links stay saved but not shown.
+ */
+export type ContentMenuItem = { label: string; href: string; group: string; hidden?: boolean; accent?: boolean }
+export const MENU_CATEGORIES = '@categories'
+export type ContentValue = string | string[] | ContentCard[] | ContentQA[] | ContentSection[] | ContentMenuItem[]
 export type ContentValues = Record<string, ContentValue>
 
 interface FieldBase {
@@ -33,6 +47,12 @@ export type ContentField =
   | (FieldBase & { kind: 'list'; maxItems: number; itemMax: number })
   /** An ordered list of cards (title + text, optionally a link and an image). */
   | (FieldBase & { kind: 'cards'; maxItems: number; titleMax: number; descMax: number; withHref?: boolean; withImage?: boolean })
+  /** An ordered list of questions and answers, each under a group heading. */
+  | (FieldBase & { kind: 'qa'; maxItems: number; qMax: number; aMax: number })
+  /** An ordered list of article sections (heading + text). */
+  | (FieldBase & { kind: 'sections'; maxItems: number; headingMax: number; bodyMax: number })
+  /** An ordered list of menu links (label, link, dropdown/column, show/hide). */
+  | (FieldBase & { kind: 'menu'; maxItems: number; withAccent?: boolean })
 
 export interface ContentBlock {
   id: string
@@ -405,6 +425,64 @@ export const CONTENT_BLOCKS: ContentBlock[] = [
       doneBody: "Check your inbox for a confirmation link. We'll let you know the second drop-shipping is live.",
     },
   },
+  {
+    id: 'site.navMenu',
+    page: 'Every page',
+    path: '/',
+    title: 'Top menu',
+    description:
+      'The links in the menu bar. Links with the same group make a dropdown; a link with no group sits on the bar itself. Order here is the order on the site. The link “@categories” stands for the shop’s categories.',
+    fields: [{ key: 'items', label: 'Links', kind: 'menu', maxItems: 40, withAccent: true }],
+    defaults: {
+      items: [
+        { label: 'All Products', href: '/products', group: 'Shop' },
+        { label: 'Stacks', href: '/stacks', group: 'Shop' },
+        { label: 'Categories', href: '@categories', group: 'Shop' },
+        { label: 'The Biological Blueprint', href: '/what-are-peptides', group: 'Learn' },
+        { label: 'How Peptides Work', href: '/how-peptides-work', group: 'Learn' },
+        { label: 'Research Applications', href: '/peptides-benefits', group: 'Learn' },
+        { label: 'Safety & Quality', href: '/peptides-safety', group: 'Learn' },
+        { label: 'Research Hygiene', href: '/learn/research-hygiene', group: 'Learn' },
+        { label: 'Legality', href: '/peptides-legality', group: 'Learn' },
+        { label: 'Membership', href: '/membership', group: '', accent: true },
+        { label: 'Blog', href: '/blog', group: '' },
+        { label: 'About', href: '/about', group: '' },
+      ],
+    },
+  },
+  {
+    id: 'site.footerMenu',
+    page: 'Every page',
+    path: '/',
+    title: 'Footer links',
+    description: 'The link columns in the footer. The group is the column heading. “@categories” stands for the shop’s categories.',
+    fields: [{ key: 'items', label: 'Links', kind: 'menu', maxItems: 60 }],
+    defaults: {
+      items: [
+        { label: 'All Products', href: '/products', group: 'Shop' },
+        { label: 'Stacks', href: '/stacks', group: 'Shop' },
+        { label: 'Categories', href: '@categories', group: 'Shop' },
+        { label: 'What Are Peptides', href: '/what-are-peptides', group: 'Learn' },
+        { label: 'How They Work', href: '/how-peptides-work', group: 'Learn' },
+        { label: 'Safety & Quality', href: '/peptides-safety', group: 'Learn' },
+        { label: 'Research Hygiene', href: '/learn/research-hygiene', group: 'Learn' },
+        { label: 'Blog', href: '/blog', group: 'Learn' },
+        { label: 'About', href: '/about', group: 'Company' },
+        { label: 'Research', href: '/research', group: 'Company' },
+        { label: 'Certificates of Analysis', href: '/coa', group: 'Company' },
+        { label: 'FAQ', href: '/faq', group: 'Company' },
+        { label: 'Contact', href: '/contact', group: 'Company' },
+        { label: 'Track Your Order', href: '/track', group: 'Company' },
+        { label: 'Shipping Policy', href: '/shipping', group: 'Company' },
+        { label: 'Affiliates', href: '/affiliate', group: 'Company' },
+        { label: 'Wholesale', href: '/wholesale', group: 'Company' },
+        { label: 'Privacy Policy', href: '/privacy', group: 'Company' },
+        { label: 'Terms of Service', href: '/terms', group: 'Company' },
+      ],
+    },
+  },
+  ...INFO_BLOCKS,
+  ...LEARN_BLOCKS,
 ]
 
 export const CONTENT_BLOCK_IDS = CONTENT_BLOCKS.map((b) => b.id)
@@ -421,6 +499,19 @@ const LINK_RE = /^(\/(?!\/)[^\s]*|https:\/\/[^\s]+)$/
 /** A link the store may render: a same-site path or an https:// URL. */
 export function validLink(v: string): boolean {
   return LINK_RE.test(v) && v.length <= 300
+}
+
+/**
+ * Rich-text markup for article sections and answers (rendered by
+ * components/store/rich-text): a blank line starts a paragraph, lines starting
+ * "- " are a bullet list, **bold**, and [link text](/path or https://…).
+ */
+export const RICH_LINK_RE = /\[([^\]]+)\]\(([^)\s]+)\)/g
+
+/** The first link target in `text` that is not allowed, or null. */
+export function badRichLink(text: string): string | null {
+  for (const m of text.matchAll(RICH_LINK_RE)) if (!validLink(m[2])) return m[2]
+  return null
 }
 
 /** Fill `{token}`s from `vars`; unknown tokens are left as written. */
@@ -477,6 +568,72 @@ export function cleanContent(block: ContentBlock, input: unknown): { ok: true; v
         const long = lines.find((x) => x.length > f.itemMax)
         if (long) return { ok: false, error: `${name}: each item at most ${f.itemMax} characters (“${long.slice(0, 30)}…”).` }
         out[f.key] = lines
+        break
+      }
+      case 'qa': {
+        if (!Array.isArray(v)) return { ok: false, error: `${name}: must be a list of questions.` }
+        const items: ContentQA[] = []
+        for (const [i, c] of (v as unknown[]).entries()) {
+          if (!c || typeof c !== 'object') return { ok: false, error: `${name}: question ${i + 1} is not valid.` }
+          const r = c as Record<string, unknown>
+          const one = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : '')
+          const item: ContentQA = { group: one(r.group), q: one(r.q), a: typeof r.a === 'string' ? r.a.replace(/\r\n/g, '\n').trim() : '' }
+          if (!item.q && !item.a) continue
+          if (!item.q || !item.a) return { ok: false, error: `${name}: question ${i + 1} needs both a question and an answer.` }
+          if (item.group.length > 60) return { ok: false, error: `${name}: question ${i + 1} group heading at most 60 characters.` }
+          if (item.q.length > f.qMax) return { ok: false, error: `${name}: question ${i + 1} at most ${f.qMax} characters.` }
+          if (item.a.length > f.aMax) return { ok: false, error: `${name}: answer ${i + 1} at most ${f.aMax} characters.` }
+          const bad = badRichLink(item.a)
+          if (bad) return { ok: false, error: `${name}: answer ${i + 1} has a link that is not a site path or https:// address (${bad}).` }
+          items.push(item)
+        }
+        if (items.length > f.maxItems) return { ok: false, error: `${name}: at most ${f.maxItems} questions.` }
+        out[f.key] = items
+        break
+      }
+      case 'menu': {
+        if (!Array.isArray(v)) return { ok: false, error: `${name}: must be a list of links.` }
+        const items: ContentMenuItem[] = []
+        for (const [i, c] of (v as unknown[]).entries()) {
+          if (!c || typeof c !== 'object') return { ok: false, error: `${name}: link ${i + 1} is not valid.` }
+          const r = c as Record<string, unknown>
+          const one = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : '')
+          const item: ContentMenuItem = { label: one(r.label), href: one(r.href), group: one(r.group) }
+          if (!item.label && !item.href) continue
+          if (item.href !== MENU_CATEGORIES && !item.label) return { ok: false, error: `${name}: link ${i + 1} needs a label.` }
+          if (item.label.length > 40) return { ok: false, error: `${name}: link ${i + 1} label at most 40 characters.` }
+          if (item.group.length > 30) return { ok: false, error: `${name}: link ${i + 1} group at most 30 characters.` }
+          if (item.href !== MENU_CATEGORIES && !validLink(item.href)) {
+            return { ok: false, error: `${name}: link ${i + 1} must go to a path on this site (starting with /) or an https:// address.` }
+          }
+          if (r.hidden === true) item.hidden = true
+          if (f.withAccent && r.accent === true) item.accent = true
+          items.push(item)
+        }
+        if (items.length > f.maxItems) return { ok: false, error: `${name}: at most ${f.maxItems} links.` }
+        out[f.key] = items
+        break
+      }
+      case 'sections': {
+        if (!Array.isArray(v)) return { ok: false, error: `${name}: must be a list of sections.` }
+        const items: ContentSection[] = []
+        for (const [i, c] of (v as unknown[]).entries()) {
+          if (!c || typeof c !== 'object') return { ok: false, error: `${name}: section ${i + 1} is not valid.` }
+          const r = c as Record<string, unknown>
+          const item: ContentSection = {
+            heading: typeof r.heading === 'string' ? r.heading.replace(/\s+/g, ' ').trim() : '',
+            body: typeof r.body === 'string' ? r.body.replace(/\r\n/g, '\n').trim() : '',
+          }
+          if (!item.heading && !item.body) continue
+          if (!item.body) return { ok: false, error: `${name}: section ${i + 1} needs some text.` }
+          if (item.heading.length > f.headingMax) return { ok: false, error: `${name}: section ${i + 1} heading at most ${f.headingMax} characters.` }
+          if (item.body.length > f.bodyMax) return { ok: false, error: `${name}: section ${i + 1} text at most ${f.bodyMax} characters.` }
+          const bad = badRichLink(item.body)
+          if (bad) return { ok: false, error: `${name}: section ${i + 1} has a link that is not a site path or https:// address (${bad}).` }
+          items.push(item)
+        }
+        if (items.length > f.maxItems) return { ok: false, error: `${name}: at most ${f.maxItems} sections.` }
+        out[f.key] = items
         break
       }
       case 'cards': {
@@ -556,4 +713,23 @@ export type MembershipContent = Record<(typeof MEMBERSHIP_BLOCKS)[number], Conte
 /** The shipped membership copy, for callers that pass no content. */
 export function defaultMembershipContent(): MembershipContent {
   return Object.fromEntries(MEMBERSHIP_BLOCKS.map((id) => [id, { ...contentBlock(id)!.defaults }])) as MembershipContent
+}
+export const qaList = (v: ContentValues, k: string): ContentQA[] =>
+  Array.isArray(v[k]) ? (v[k] as unknown[]).filter((x): x is ContentQA => !!x && typeof x === 'object' && 'q' in x) : []
+export const sectionList = (v: ContentValues, k: string): ContentSection[] =>
+  Array.isArray(v[k]) ? (v[k] as unknown[]).filter((x): x is ContentSection => !!x && typeof x === 'object' && 'body' in x) : []
+export const menuList = (v: ContentValues, k: string): ContentMenuItem[] =>
+  Array.isArray(v[k]) ? (v[k] as unknown[]).filter((x): x is ContentMenuItem => !!x && typeof x === 'object' && 'href' in x) : []
+
+/** Visible links grouped in order of first appearance: [{ group, items }] ('' = links of their own). */
+export function menuGroups(items: ContentMenuItem[]): Array<{ group: string; items: ContentMenuItem[] }> {
+  const out: Array<{ group: string; items: ContentMenuItem[] }> = []
+  for (const it of items) {
+    if (it.hidden) continue
+    // Each ungrouped link is its own entry (so its place in the order is kept).
+    const g = it.group ? out.find((x) => x.group === it.group) : undefined
+    if (g) g.items.push(it)
+    else out.push({ group: it.group, items: [it] })
+  }
+  return out
 }

@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyEmail } from "@/lib/notify";
-import { paymentReminder } from "@/lib/email-templates";
+import { paymentReminderEmail } from "@/lib/email-templates";
 import { getZelleIdentity } from "@/lib/zelle";
 import { trackCronRun } from "@/lib/cron-tracker";
 
@@ -108,7 +108,7 @@ async function doRun() {
     }
 
     try {
-      const html = paymentReminder({
+      const { subject, html, text } = paymentReminderEmail({
         name: order.shippingAddress?.name ?? null,
         orderNumber: order.orderNumber,
         amountCents: order.total,
@@ -120,7 +120,7 @@ async function doRun() {
         key: "order.payment_reminder",
         dedupeKey: order.id,
         to: order.email,
-        content: { subject: `Reminder — Zelle payment for order ${order.orderNumber}`, html },
+        content: { subject, html, text },
         tags: [{ name: "type", value: "payment_reminder" }],
       });
 
