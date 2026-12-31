@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 /** Server-safe pieces for the nutrition pages. */
 
 export const NUTRITION_WELLNESS_NOTE =
-  'Nutrition plans and targets here are general wellness coaching, not medical or dietary advice, and are not meant to diagnose, treat or manage any condition. If you have a medical condition, food allergy or take medication, check with a qualified health professional before changing how you eat.'
+  'Nutrition plans and targets here are general wellness coaching, not medical or dietary advice. If you have a medical condition or a food allergy, or take medication, check with a qualified health professional before changing how you eat.'
 
 export function NutritionNote() {
   return <p className="mt-8 text-xs leading-relaxed text-white/45">{NUTRITION_WELLNESS_NOTE}</p>
