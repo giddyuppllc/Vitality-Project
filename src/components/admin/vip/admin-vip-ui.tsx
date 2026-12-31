@@ -20,6 +20,7 @@ export function VipAdminTabs() {
     { href: '/admin/vip/classroom', label: 'Classroom' },
     { href: '/admin/vip/events', label: 'Events' },
     { href: '/admin/vip/library', label: 'Library' },
+    { href: '/admin/vip/knowledge', label: 'Knowledge' },
     { href: '/admin/vip/supplies', label: 'Supplies' },
     { href: '/admin/vip/fitness', label: 'Fitness' },
     { href: '/admin/vip/rewards', label: 'Rewards' },

@@ -13,6 +13,8 @@ import { GLOBAL_LINKS } from '@/lib/vip/links'
 import { VIP_COPY, tierName } from '@/lib/vip/copy'
 import { cn } from '@/lib/utils'
 import { getTierLabels } from '@/lib/tier-benefits'
+import { videosFor } from '@/lib/vip/knowledge/videos'
+import { VideoEmbeds } from '@/components/vip/knowledge/video-grid'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Lesson' }
@@ -26,9 +28,11 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   if (!data) notFound()
   const { lesson, allowed, minTier, completed, prev, next, position, resources, note, moduleQuiz } = data
   const course = lesson.module.course
-  const [outline] = await Promise.all([
+  const [outline, , libraryVideos] = await Promise.all([
     getCourse(course.slug, viewer.userId, viewer.accessTier, opts),
     allowed ? recordResume(viewer.userId, course.id, lesson.id) : null,
+    // Library videos the team attached to this lesson (/admin/vip/knowledge/videos).
+    allowed ? videosFor('LESSON', lesson.id, viewer) : [],
   ])
   const video = allowed ? videoEmbed(lesson.videoUrl) : null
 
@@ -89,6 +93,11 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
                 </a>
               )}
               <div className="vip-prose mt-5" dangerouslySetInnerHTML={{ __html: renderLessonMarkdown(lesson.body) }} />
+              {libraryVideos.length > 0 && (
+                <div className="mt-7">
+                  <VideoEmbeds videos={libraryVideos} />
+                </div>
+              )}
 
               {resources.length > 0 && (
                 <section className="mt-7" aria-labelledby="res-h">

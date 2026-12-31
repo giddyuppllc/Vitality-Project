@@ -67,6 +67,13 @@ import * as eventJoin from '@/app/api/vip/events/[id]/join/route'
 import * as adminFiles from '@/app/api/admin/vip/files/route'
 import * as adminLibrary from '@/app/api/admin/vip/library/route'
 import * as adminSupplies from '@/app/api/admin/vip/supplies/route'
+import * as vipVideoStream from '@/app/api/vip/videos/[id]/stream/route'
+import * as adminKnSynopses from '@/app/api/admin/vip/knowledge/synopses/route'
+import * as adminKnTopics from '@/app/api/admin/vip/knowledge/topics/route'
+import * as adminKnVideos from '@/app/api/admin/vip/knowledge/videos/route'
+import * as adminKnUploads from '@/app/api/admin/vip/knowledge/uploads/route'
+import * as adminKnChunk from '@/app/api/admin/vip/knowledge/uploads/[id]/route'
+import * as adminKnStream from '@/app/api/admin/vip/knowledge/videos/[id]/stream/route'
 import * as fitPrefs from '@/app/api/vip/fitness/prefs/route'
 import * as fitProgram from '@/app/api/vip/fitness/programs/[id]/route'
 import * as fitWorkouts from '@/app/api/vip/fitness/workouts/route'
@@ -222,6 +229,7 @@ const CASES: Case[] = [
   { name: 'GET /events/:id/questions', gate: 'member', run: () => h(eventQuestions.GET)(req('/api/vip/events/missing/questions'), ctx({ id: 'missing' })) },
   { name: 'POST /events/:id/questions', gate: 'member', run: () => h(eventQuestions.POST)(req('/api/vip/events/missing/questions', { body: { body: 'gate question?' } }), ctx({ id: 'missing' })) },
   { name: 'DELETE /events/:id/questions', gate: 'member', run: () => h(eventQuestions.DELETE)(req('/api/vip/events/missing/questions', { method: 'DELETE', body: { questionId: 'missing' } }), ctx({ id: 'missing' })) },
+  { name: 'GET /videos/:id/stream', gate: 'member', run: () => h(vipVideoStream.GET)(req('/api/vip/videos/missingvideo00/stream'), ctx({ id: 'missingvideo00' })) },
 ]
 
 const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
@@ -273,6 +281,13 @@ const ADMIN_CASES: { name: string; run: () => Promise<Response> }[] = [
   { name: 'GET levels', run: () => h(adminLevels.GET)(req('/api/admin/vip/levels'), ctx({})) },
   { name: 'PUT levels', run: () => h(adminLevels.PUT)(req('/api/admin/vip/levels', { method: 'PUT', body: { teamLine: 'PREMIUM' } }), ctx({})) },
   { name: 'PUT notifications', run: () => h(adminNotifications.PUT)(req('/api/admin/vip/notifications', { method: 'PUT', body: { changes: [{ key: 'event.announced', channel: 'email', on: true }] } }), ctx({})) },
+  { name: 'POST knowledge synopses', run: () => h(adminKnSynopses.POST)(req('/api/admin/vip/knowledge/synopses', { body: { op: 'delete', productId: 'x' } }), ctx({})) },
+  { name: 'POST knowledge topics', run: () => h(adminKnTopics.POST)(req('/api/admin/vip/knowledge/topics', { body: { op: 'delete', id: 'x' } }), ctx({})) },
+  { name: 'POST knowledge videos', run: () => h(adminKnVideos.POST)(req('/api/admin/vip/knowledge/videos', { body: { op: 'delete', id: 'x' } }), ctx({})) },
+  { name: 'POST knowledge uploads', run: () => h(adminKnUploads.POST)(req('/api/admin/vip/knowledge/uploads', { body: { op: 'abort', uploadId: 'x' } }), ctx({})) },
+  { name: 'GET knowledge uploads', run: () => h(adminKnUploads.GET)(req('/api/admin/vip/knowledge/uploads?id=x'), ctx({})) },
+  { name: 'PUT knowledge upload chunk', run: () => h(adminKnChunk.PUT)(req('/api/admin/vip/knowledge/uploads/x?offset=0', { method: 'PUT', body: 'zz' }), ctx({ id: 'x' })) },
+  { name: 'GET knowledge video preview', run: () => h(adminKnStream.GET)(req('/api/admin/vip/knowledge/videos/x/stream'), ctx({ id: 'x' })) },
 ]
 
 let users: Record<string, { id: string; email: string; role: string }>
@@ -334,6 +349,7 @@ describe('members-only gating — every clubhouse API', () => {
         'invites/route.ts', 'posts/[id]/poll/route.ts',
         'spaces/route.ts', 'spaces/[slug]/route.ts', 'spaces/moderate/route.ts', 'posts/[id]/history/route.ts',
         'team-line/route.ts', 'team-line/[id]/route.ts', 'events/[id]/questions/route.ts',
+        'videos/[id]/stream/route.ts',
       ].sort(),
     )
   })

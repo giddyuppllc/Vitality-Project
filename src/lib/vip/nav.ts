@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Apple, BookOpen, Bookmark, CalendarDays, Compass, Crown, Dumbbell, FlaskConical, Gift, Handshake, HeartPulse, Home, Library, MessageCircle, MessageSquareHeart, MessagesSquare,
   PackageCheck, Settings, ShieldCheck, UserRound, Users,
+  Clapperboard, Microscope,
 } from 'lucide-react'
 
 /**
@@ -85,6 +86,8 @@ export const VIP_NAV: VipNavItem[] = [
   { key: 'saved', href: '/saved', label: 'Saved', icon: Bookmark, section: 'community', community: true, hint: 'Posts you bookmarked' },
   { key: 'library', href: '/library', label: 'Library', icon: Library, section: 'learn', hint: 'Guides, PDFs and replays' },
   { key: 'peptides', href: '/peptides', label: 'Peptide library', icon: FlaskConical, section: 'learn', hint: 'Research library and member prices' },
+  { key: 'research', href: '/research', label: 'Research topics', icon: Microscope, section: 'learn', hint: 'Explainers on what research is looking at' },
+  { key: 'videos', href: '/videos', label: 'Videos', icon: Clapperboard, section: 'learn', hint: 'Explainers and training sessions' },
   { key: 'hygiene', href: '/research-hygiene', label: 'Research hygiene', icon: ShieldCheck, section: 'learn', public: true, hint: 'Clean technique and safe disposal guides' },
   { key: 'health', href: '/fitness/health', label: 'Health', icon: HeartPulse, section: 'explore', hint: 'Check-ins, measurements and photos' },
   { key: 'lifestyle', href: '/fitness/lifestyle', label: 'Lifestyle', icon: Apple, section: 'explore', hint: 'Nutrition, recovery, sleep and mindset' },
