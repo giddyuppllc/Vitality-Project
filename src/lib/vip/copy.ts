@@ -225,17 +225,19 @@ export const VIP_COPY = {
  */
 export function tierBullets(
   tier: PaidTier,
-  a: { monthlyCreditCents: number; discountPct: number; freeShipping: boolean },
+  a: { monthlyCreditCents: number; discountPct: number; freeShipping: boolean; vouchers?: number },
   names: TierLabels,
   inclusions: Record<PaidTier, Array<{ label: string }>>,
 ): string[] {
   const credit = a.monthlyCreditCents > 0 ? `${usd(a.monthlyCreditCents)} store credit on the 1st of every month` : null
-  const store = `${a.discountPct}% member pricing${a.freeShipping ? ' and free shipping' : ''} at vitalityproject.global`
+  const store = `${names[tier]} tier pricing with participating partners${a.freeShipping ? ', plus free shipping' : ''} at vitalityproject.global`
+  const n = a.vouchers ?? 0
+  const vouchers = n > 0 ? `${n} free product voucher${n === 1 ? '' : 's'} every month at vitalityproject.global` : null
   const opens = inclusions[tier].map((i) => i.label)
   const lists: Record<PaidTier, Array<string | null>> = {
-    CLUB: ['The full Clubhouse community and member directory', ...opens, credit, store],
-    PLUS: [`Everything in ${names.CLUB}`, ...opens, credit, store],
-    PREMIUM: [`Everything in ${names.PLUS}`, ...opens, credit, store],
+    CLUB: ['The full Clubhouse community and member directory', ...opens, credit, store, vouchers],
+    PLUS: [`Everything in ${names.CLUB}`, ...opens, credit, store, vouchers],
+    PREMIUM: [`Everything in ${names.PLUS}`, ...opens, credit, store, vouchers],
   }
   return lists[tier].filter((x): x is string => !!x)
 }

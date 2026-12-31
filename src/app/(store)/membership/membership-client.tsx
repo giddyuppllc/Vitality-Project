@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { Sparkles, Check, Zap, Shield, Package, Star, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { membershipClaims, PAID_TIERS, tierShortName, type PaidTier, type TierBenefitsMap } from '@/lib/membership-tiers'
 import { formatPrice } from '@/lib/utils'
 
@@ -23,46 +24,50 @@ export function buildPlans(tiers: TierBenefitsMap) {
   const club = tiers.CLUB
   const plus = tiers.PLUS
   const premium = tiers.PREMIUM
-  const peptides = (n: number, word: string) => (n > 0 ? [`${n} free ${n === 1 ? word : `${word}s`} every month`] : [])
+  // "1 free product voucher every month"; the top tier carries the note that
+  // vouchers exclude stacks and supplies (the terms below spell it out).
+  const vouchers = (n: number, note?: string) =>
+    n > 0 ? [`${n} free product voucher${n === 1 ? '' : 's'} every month${note ? `, ${note}` : ''}`] : []
+  // Supplies are listed once, on the first tier that includes them; higher
+  // tiers carry them through "Everything in …".
+  const supplies = (has: boolean, below: boolean) => (has && !below ? ['Member-exclusive supplies and promos'] : [])
   const all = [
     {
       tier: 'CLUB' as const,
       name: club.label,
       savings: null as string | null,
-      desc: 'Like Costco for peptides — base membership',
+      desc: club.tagline,
       popular: false,
       features: [
-        `${club.permanentDiscountPct}% permanent discount on every order`,
-        ...peptides(club.freePeptideCreditsPerPeriod, 'peptide'),
-        ...(club.freeBacAndSyringes ? ['BAC water + syringes included'] : []),
+        `${club.label} tier pricing with participating partners`,
+        ...vouchers(club.freePeptideCreditsPerPeriod),
+        ...supplies(club.freeBacAndSyringes, false),
         ...club.perks,
       ],
     },
     {
       tier: 'PLUS' as const,
       name: plus.label,
-      savings: 'Save more',
-      desc: 'Subscription box — peptides delivered with perks',
+      savings: 'Most popular',
+      desc: plus.tagline,
       popular: true,
       features: [
         `Everything in ${club.label}`,
-        `${plus.permanentDiscountPct}% permanent discount`,
-        ...peptides(plus.freePeptideCreditsPerPeriod, 'peptide coupon'),
-        ...(plus.freeBacAndSyringes ? ['BAC water + syringes included'] : []),
+        ...vouchers(plus.freePeptideCreditsPerPeriod),
+        ...supplies(plus.freeBacAndSyringes, club.freeBacAndSyringes),
         ...plus.perks,
       ],
     },
     {
       tier: 'PREMIUM' as const,
       name: premium.label,
-      savings: 'Best value',
-      desc: 'White-glove tier — everything you need, no friction',
+      savings: 'Fully coached',
+      desc: premium.tagline,
       popular: false,
       features: [
-        `Everything in ${plus.label}`,
-        `${premium.permanentDiscountPct}% permanent discount`,
-        ...peptides(premium.freePeptideCreditsPerPeriod, 'peptide'),
-        ...(premium.freeBacAndSyringes ? ['BAC water + syringes free with every order'] : []),
+        `Everything in ${club.label} and ${plus.label}`,
+        ...vouchers(premium.freePeptideCreditsPerPeriod, 'some restrictions apply'),
+        ...supplies(premium.freeBacAndSyringes, plus.freeBacAndSyringes || club.freeBacAndSyringes),
         ...premium.perks,
       ],
     },
@@ -79,25 +84,21 @@ export function buildTerms(tiers: TierBenefitsMap) {
   const bac = open.filter((t) => tiers[t].freeBacAndSyringes)
   const ship = open.filter((t) => tiers[t].freeShipping)
   const SHORT = (t: PaidTier) => tierShortName(t, tiers[t].label)
-  const counts = credits.map((t) => tiers[t].freePeptideCreditsPerPeriod)
-  const lo = Math.min(...counts)
-  const hi = Math.max(...counts)
   return {
-    discounts: open.map((t) => `${SHORT(t)} ${tiers[t].permanentDiscountPct}%`).join(', '),
     credits: credits
       .map((t, i) => {
         const n = tiers[t].freePeptideCreditsPerPeriod
-        return i === 0 ? `${SHORT(t)} includes ${n} free peptide credit${n === 1 ? '' : 's'} per paid cycle` : `${SHORT(t)} includes ${n}`
+        return i === 0
+          ? `${SHORT(t)} includes ${n} free product voucher${n === 1 ? '' : 's'} per paid cycle`
+          : `${SHORT(t)} includes ${n}`
       })
       .join('; '),
     supplies: joinAnd(bac.map((t) => SHORT(t))),
     shipping: joinAnd(ship.map((t) => SHORT(t))),
     bottom: [
-      'Discounts on every order.',
-      bac.length ? `Free bac water + syringes on ${SHORT(bac[0])}.` : '',
-      credits.length
-        ? `${lo === hi ? lo : `${lo}–${hi}`} free peptide${hi === 1 ? '' : 's'} each cycle on ${credits.map((t) => SHORT(t)).join(' / ')}.`
-        : '',
+      'Tier pricing on every order.',
+      bac.length ? `Member-exclusive supplies from ${SHORT(bac[0])} up.` : '',
+      credits.length ? `Free product vouchers every month on ${joinAnd(credits.map((t) => SHORT(t)))}.` : '',
       'Cancel anytime.',
     ]
       .filter(Boolean)
@@ -120,10 +121,10 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
   const terms = buildTerms(tiers)
   const claims = membershipClaims(tiers)
   const perks = [
-    { icon: Zap, title: 'Member Pricing', desc: `Up to ${claims.maxDiscountPct}% off every single order, every month. The more you commit, the more you save.` },
+    { icon: Zap, title: 'Tier Pricing', desc: 'Your level’s pricing with participating partners on every order, every month. Each level adds more on top.' },
     { icon: Package, title: 'Free Shipping', desc: `${claims.freeShippingTiers} include free shipping.` },
     { icon: Shield, title: 'First Access', desc: "New compounds and stacks drop to members first. The public waits. You don't." },
-    { icon: Star, title: 'Member-Only Products', desc: 'Exclusive formulations and stack configurations only available to active members.' },
+    { icon: Star, title: 'Monthly Live Q&A', desc: 'Bring your questions to Kevin Bay, health advocate and professional sports trainer, live every month.' },
   ]
   const PLAN_TO_TIER: Record<string, PaidTier> = Object.fromEntries(plans.map((p) => [p.id, p.tier]))
   const defaultPlan = plans.find((p) => p.id === 'plus')?.id ?? plans[0]?.id ?? 'plus'
@@ -244,16 +245,16 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
           Vitalize Your <span className="text-gradient">Project</span>
         </h1>
         <p className="text-xl text-white/50 max-w-2xl mx-auto leading-relaxed mb-6">
-          Pay less. Get more. Every month. Members unlock exclusive discounts, priority access to new products, and benefits you won't find anywhere else.
+          Three levels, one community. Members unlock tier pricing with participating partners, the VP Classroom, live time with Kevin and a network that grows with you.
         </p>
         <div className="glass-subtle rounded-2xl p-5 max-w-xl mx-auto">
           <h3 className="font-semibold text-white mb-3 text-sm uppercase tracking-wider">What's included</h3>
           <div className="grid grid-cols-2 gap-3 text-sm text-white/60">
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Up to {claims.maxDiscountPct}% off every order</div>
+            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Tier pricing with partners</div>
             <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Free shipping with {claims.freeShippingTiers}</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Member-only products</div>
+            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Member-exclusive supplies</div>
             <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Early access to new drops</div>
-            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Exclusive stacks & bundles</div>
+            <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> VP Classroom courses</div>
             <div className="flex items-center gap-2"><Check className="w-4 h-4 text-brand-400 shrink-0" /> Priority customer support</div>
           </div>
         </div>
@@ -334,6 +335,27 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
         </div>
       </div>
 
+      {/* Member-exclusive supplies: shown, not spelled out */}
+      {terms.supplies && <div className="glass rounded-3xl overflow-hidden mb-16 grid grid-cols-1 sm:grid-cols-[0.9fr_1.1fr] items-center" data-testid="member-supplies">
+        <div className="relative aspect-square sm:aspect-auto sm:h-full min-h-[260px] bg-[#0b1020]">
+          <Image
+            src="/images/products/vp-member-supply.webp"
+            alt="A Vitality Project member supply vial"
+            fill
+            sizes="(min-width: 640px) 40vw, 100vw"
+            className="object-cover object-center scale-125"
+          />
+        </div>
+        <div className="p-8 sm:p-10">
+          <p className="text-xs uppercase tracking-[0.2em] text-brand-300 mb-3">Included with {terms.supplies}</p>
+          <h2 className="text-2xl font-bold mb-3">Member-exclusive supplies and promos</h2>
+          <p className="text-white/55 leading-relaxed">
+            The essentials members reach for, set aside for members only and added to your orders, plus promos that never reach
+            the public store. Your level decides what comes with it.
+          </p>
+        </div>
+      </div>}
+
       {/* Perks Grid */}
       <div className="mb-16">
         <h2 className="text-2xl font-bold text-center mb-8">What Members Get</h2>
@@ -381,17 +403,17 @@ function MembershipPageInner({ tiers }: { tiers: TierBenefitsMap }) {
             to include with your payment.
           </li>
           <li>
-            <strong className="text-white/70">Member discount.</strong> Your tier discount ({terms.discounts}) applies automatically to every order while your membership is
-            active.
+            <strong className="text-white/70">Tier pricing.</strong> Your level’s pricing applies automatically to every order while
+            your membership is active. Volume and stack savings are for retail shoppers and do not add on top of tier pricing.
           </li>
           {terms.credits && <li>
-            <strong className="text-white/70">Free peptide credits.</strong> {terms.credits}. A credit makes any single peptide free
-            at checkout (excludes stacks, supplies, and sample packs). Credits are use-it-or-lose-it —
-            they reset at each renewal, do not roll over, and have no cash value.
+            <strong className="text-white/70">Free product vouchers.</strong> {terms.credits}. A voucher makes any single peptide
+            free at checkout; vouchers do not apply to stacks, supplies or sample packs. Vouchers are use-it-or-lose-it: they
+            reset at each renewal, do not roll over, and have no cash value.
           </li>}
           {terms.supplies && <li>
-            <strong className="text-white/70">Free supplies.</strong> {terms.supplies} members get
-            free bacteriostatic water + syringes auto-added to every order.
+            <strong className="text-white/70">Member supplies.</strong> {terms.supplies} members get member-exclusive supplies
+            added to every order at no charge.
           </li>}
           {terms.shipping && <li>
             <strong className="text-white/70">Free shipping.</strong> {terms.shipping} include free US

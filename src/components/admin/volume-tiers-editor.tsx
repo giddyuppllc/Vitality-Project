@@ -9,6 +9,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 interface Config {
   tiers: Array<{ atLeast: number; pct: number }>
   qualifyingCategorySlugs: string[]
+  membersToo: boolean
 }
 
 /**
@@ -33,6 +34,7 @@ export function VolumeTiersEditor({
     [...config.tiers].sort((a, b) => a.atLeast - b.atLeast).map((t) => ({ atLeast: String(t.atLeast), pct: String(t.pct) })),
   )
   const [cats, setCats] = useState<string[]>(config.qualifyingCategorySlugs)
+  const [membersToo, setMembersToo] = useState<boolean>(!!config.membersToo)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -42,6 +44,7 @@ export function VolumeTiersEditor({
     const body: Config = next ?? {
       tiers: tiers.map((t) => ({ atLeast: Math.floor(Number(t.atLeast)), pct: Math.floor(Number(t.pct)) })),
       qualifyingCategorySlugs: cats,
+      membersToo,
     }
     const res = await adminFetch<{ config: Config }>('/api/admin/stacks/volume-tiers', {
       method: 'PUT',
@@ -52,6 +55,7 @@ export function VolumeTiersEditor({
     if (!res.ok) return setMsg({ ok: false, text: res.error })
     setTiers(res.data.config.tiers.map((t) => ({ atLeast: String(t.atLeast), pct: String(t.pct) })))
     setCats(res.data.config.qualifyingCategorySlugs)
+    setMembersToo(!!res.data.config.membersToo)
     setMsg({ ok: true, text: 'Saved. Carts and the stack pages use the new tiers now.' })
     router.refresh()
   }
@@ -61,10 +65,10 @@ export function VolumeTiersEditor({
   return (
     <div className="glass rounded-2xl p-6 space-y-4" data-testid="volume-tiers">
       <div>
-        <h2 className="font-semibold text-white/85">Volume tiers (every shopper)</h2>
+        <h2 className="font-semibold text-white/85">Volume tiers</h2>
         <p className="text-xs text-white/45 mt-1">
-          Buy this many qualifying items in one order, get this % off them. Members get their member pricing on top. Units in a
-          stack with its own set price do not count here.
+          Buy this many qualifying items in one order, get this % off them. Units in a stack with its own set price do not
+          count here.
         </p>
       </div>
       <div className="space-y-2">
@@ -131,12 +135,27 @@ export function VolumeTiersEditor({
         )}
         <p className="text-xs text-white/40 mt-1">{excluded.join(' and ')} never count.</p>
       </div>
+      <label className="flex items-start gap-2 text-sm text-white/75 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={membersToo}
+          onChange={(e) => setMembersToo(e.target.checked)}
+          className="w-4 h-4 mt-0.5 rounded accent-brand-500"
+          data-testid="volume-members-too"
+        />
+        <span>
+          Members get these too
+          <span className="block text-xs text-white/40">
+            Off: members pay their member price and get no volume % or stack set price on top. On: members get both.
+          </span>
+        </span>
+      </label>
       {msg && <p className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-red-400'}`} role="status">{msg.text}</p>}
       <div className="flex gap-3">
         <Button type="button" onClick={() => save()} disabled={saving}>
           <Save className="w-4 h-4" /> {saving ? 'Saving…' : 'Save tiers'}
         </Button>
-        <Button type="button" variant="ghost" disabled={saving} onClick={() => confirm('Go back to the built-in tiers (2 → 5%, 3 → 10%, 4+ → 15%) and categories?') && save(defaults)}>
+        <Button type="button" variant="ghost" disabled={saving} onClick={() => confirm('Go back to the built-in tier (3+ items → 25%, retail shoppers only) and categories?') && save(defaults)}>
           Use built-in tiers
         </Button>
       </div>

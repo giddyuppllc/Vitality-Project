@@ -45,7 +45,8 @@ export default async function MembershipPage() {
 
   const store = b
     ? [
-        b.permanentDiscountPct > 0 ? `${b.permanentDiscountPct}% member pricing on every order` : null,
+        `${b.label} tier pricing with participating partners on every order`,
+        b.freePeptideCreditsPerPeriod > 0 ? `${b.freePeptideCreditsPerPeriod} free product voucher${b.freePeptideCreditsPerPeriod === 1 ? '' : 's'} every month` : null,
         b.freeShipping ? 'Free shipping' : null,
         b.monthlyCreditCents > 0 ? `${usd(b.monthlyCreditCents)} store credit on the 1st of every month` : null,
         b.pointsMultiplierPct !== 100 ? `${b.pointsMultiplierPct / 100}× points on purchases` : null,
@@ -136,8 +137,9 @@ export default async function MembershipPage() {
                     {adds.map((l) => (
                       <li key={l} className="flex gap-2 text-white/75"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" />{l}</li>
                     ))}
-                    {hb.permanentDiscountPct > 0 && (
-                      <li className="flex gap-2 text-white/75"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" />{hb.permanentDiscountPct}% member pricing{hb.freeShipping ? ' and free shipping' : ''}</li>
+                    <li className="flex gap-2 text-white/75"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" />{hb.label} tier pricing{hb.freeShipping ? ' and free shipping' : ''}</li>
+                    {hb.freePeptideCreditsPerPeriod > 0 && (
+                      <li className="flex gap-2 text-white/75"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden="true" />{hb.freePeptideCreditsPerPeriod} free product voucher{hb.freePeptideCreditsPerPeriod === 1 ? '' : 's'} every month</li>
                     )}
                     {hb.monthlyCreditCents > 0 && (
                       <li className="flex gap-2 text-white/75"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-[#ead7a8]" aria-hidden="true" />{usd(hb.monthlyCreditCents)} store credit every month</li>

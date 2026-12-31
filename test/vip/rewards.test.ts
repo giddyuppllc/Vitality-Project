@@ -39,7 +39,7 @@ describe('monthly member rewards (store credit)', () => {
     expect(await bal(plus.id)).toBe(2000)
     expect(await bal(prem.id)).toBe(5000)
     const txn = await prisma.storeCreditTxn.findFirstOrThrow({ where: { credit: { userId: plus.id }, type: 'MEMBER_REWARD' } })
-    expect(txn.description).toBe('VIP monthly member reward (Plus, 2026-10)')
+    expect(txn.description).toBe('VIP monthly member reward (Vital Plus, 2026-10)')
     const grant = await prisma.vipRewardGrant.findFirstOrThrow({ where: { userId: plus.id } })
     expect(grant.storeCreditTxnId).toBe(txn.id)
   })

@@ -22,6 +22,7 @@ export const volumeConfigSchema = z.object({
     .max(6)
     .refine((t) => new Set(t.map((x) => x.atLeast)).size === t.length, 'Each tier needs its own item count'),
   qualifyingCategorySlugs: z.array(z.string().min(1).max(80)).max(100),
+  membersToo: z.boolean().default(false),
 })
 
 /** Tiers must rise with the count: more items never earns a smaller %. */
@@ -52,6 +53,7 @@ export async function saveVolumeConfig(c: VolumeConfig): Promise<VolumeConfig> {
   const value = JSON.stringify({
     tiers: [...c.tiers].sort((a, b) => a.atLeast - b.atLeast),
     qualifyingCategorySlugs: [...new Set(c.qualifyingCategorySlugs)].sort(),
+    membersToo: !!c.membersToo,
   })
   await prisma.siteSetting.upsert({ where: { key: VOLUME_TIERS_KEY }, update: { value }, create: { key: VOLUME_TIERS_KEY, value } })
   invalidateTags(VOLUME_TIERS_TAG)

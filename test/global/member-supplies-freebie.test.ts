@@ -42,12 +42,12 @@ describe('member supplies freebie after the store pull', () => {
     expect(free).toHaveLength(2)
   })
 
-  it('a DRAFT supply is skipped, and Club members get no freebies', async () => {
+  it('a DRAFT supply is skipped, and Vital (Club) members get the supplies too', async () => {
     await ensure('bacteriostatic-water', 'DRAFT')
     await ensure('insulin-syringes', 'ARCHIVED')
     const plus = await order('PLUS')
     expect(plus.items.filter((i) => /member freebie/.test(i.name))).toHaveLength(1)
     const club = await order('CLUB')
-    expect(club.items.filter((i) => /member freebie/.test(i.name))).toHaveLength(0)
+    expect(club.items.filter((i) => /member freebie/.test(i.name))).toHaveLength(1)
   })
 })

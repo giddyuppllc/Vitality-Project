@@ -308,9 +308,14 @@ export async function computeCartTotal(
 
   // Stack & bundle set prices, on what the shopper pays after member pricing
   // and promos (lib/stack-pricing). Units used by a set leave the volume tiers.
-  const [activeStacks, volumeConfig] = await Promise.all([getActiveStacks(), getVolumeConfig()])
+  const [activeStacks, liveVolumeConfig] = await Promise.all([getActiveStacks(), getVolumeConfig()])
+  // Members already pay member pricing, which beats the retail bundle price;
+  // unless the admin turns membersToo on, they get no volume % or stack set
+  // price on top (owner's call, 2026-12-30).
+  const bundleDealsApply = !isSubscriber || liveVolumeConfig.membersToo
+  const volumeConfig = bundleDealsApply ? liveVolumeConfig : { ...liveVolumeConfig, tiers: [] }
   const deals: StackDeal[] = activeStacks
-    .filter((s) => s.pricing !== 'VOLUME')
+    .filter((s) => bundleDealsApply && s.pricing !== 'VOLUME')
     .map((s) => ({
       id: s.id,
       slug: s.slug,

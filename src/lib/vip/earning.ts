@@ -64,9 +64,9 @@ export function earningRuleLabel(r: { key: string; label: string }, names: Recor
 
 export const EARNING_RULES = [
   { key: 'vip.points.purchaseBaseBps', group: 'Purchases', label: 'Purchase points-back — base rate', unit: 'bps', default: 500, max: 5000, help: 'Basis points of what a member pays at vitalityproject.global (500 = 5%), times the tier multiplier. Non-members always earn 1 point per $1. Once per order, when it is paid.' },
-  { key: 'vip.points.multClub', group: 'Purchases', label: 'The Club multiplier', unit: '%', default: 100, max: 1000, help: '100 = 1×.' },
+  { key: 'vip.points.multClub', group: 'Purchases', label: 'Vital multiplier', unit: '%', default: 100, max: 1000, help: '100 = 1×.' },
   { key: 'vip.points.multPlus', group: 'Purchases', label: 'Plus multiplier', unit: '%', default: 150, max: 1000, help: '150 = 1.5×.' },
-  { key: 'vip.points.multPremium', group: 'Purchases', label: 'Premium Stacks multiplier', unit: '%', default: 200, max: 1000, help: '200 = 2×.' },
+  { key: 'vip.points.multPremium', group: 'Purchases', label: 'Vital Elite multiplier', unit: '%', default: 200, max: 1000, help: '200 = 2×.' },
   { key: 'vip.points.referral', group: 'Referrals', label: 'Referral', unit: 'pts', default: 2500, max: 1_000_000, help: 'To the referrer, once, when the referred person’s first membership invoice is paid.', member: 'Refer someone who becomes a member' },
   { key: 'vip.points.lesson', group: 'Academy', label: 'Lesson completed', unit: 'pts', default: 50, max: 100_000, legacyKeys: ['vip.points.lessonComplete'], help: 'Once per member per lesson. Un-marking never takes points back; re-marking never pays twice.', member: 'Complete an Academy lesson' },
   { key: 'vip.points.quiz', group: 'Academy', label: 'Module check passed', unit: 'pts', default: 25, max: 100_000, legacyKeys: ['vip.points.quizPassed'], help: 'Once per member per quiz, on the first pass.', member: 'Pass a module check' },

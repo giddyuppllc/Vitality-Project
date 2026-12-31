@@ -22,14 +22,14 @@ export const TIER_BENEFITS = {
     monthlyPriceCents: 2500,
     permanentDiscountPct: 5,
     freePeptideCreditsPerPeriod: 0,
-    freeBacAndSyringes: false,
+    freeBacAndSyringes: true,
     freeShipping: false,
-    label: 'The Club',
+    label: 'Vital',
     /** Short form used in running copy while the name is the default. */
-    shortLabel: 'Club',
+    shortLabel: 'Vital',
     /** Invoice / email plan name while the name is the default. */
-    planName: 'Vitality Club',
-    tagline: 'Your seat in the room.',
+    planName: 'Vital Membership',
+    tagline: 'Level 1 · For the curious.',
   },
   PLUS: {
     monthlyPriceCents: 15000,
@@ -37,12 +37,12 @@ export const TIER_BENEFITS = {
     freePeptideCreditsPerPeriod: 1,
     freeBacAndSyringes: true,
     freeShipping: true,
-    label: 'Plus',
+    label: 'Vital Plus',
     /** Short form used in running copy while the name is the default. */
-    shortLabel: 'Plus',
+    shortLabel: 'Vital Plus',
     /** Invoice / email plan name while the name is the default. */
-    planName: 'Vitality Plus',
-    tagline: 'The complete foundation.',
+    planName: 'Vital Plus Membership',
+    tagline: 'Level 2 · For the ambitious.',
   },
   PREMIUM: {
     monthlyPriceCents: 25000,
@@ -50,12 +50,12 @@ export const TIER_BENEFITS = {
     freePeptideCreditsPerPeriod: 3,
     freeBacAndSyringes: true,
     freeShipping: true,
-    label: 'Premium Stacks',
+    label: 'Vital Elite',
     /** Short form used in running copy while the name is the default. */
-    shortLabel: 'Premium',
+    shortLabel: 'Vital Elite',
     /** Invoice / email plan name while the name is the default. */
-    planName: 'Vitality Premium Stacks',
-    tagline: 'The full program, coached.',
+    planName: 'Vital Elite Membership',
+    tagline: 'Level 3 · For those dedicated to success.',
   },
 } as const
 
@@ -72,6 +72,29 @@ export const FREE_SHIPPING_TIERS = Object.values(TIER_BENEFITS)
   .filter((t) => t.freeShipping)
   .map((t) => t.label)
   .join(' and ')
+
+/**
+ * The membership billing line's size per tier, found by SKU (stable) so a
+ * tier rename never orphans it. LEGACY_PLAN_NAMES are the built-in names the
+ * rows had before the 2026-12-30 rename (Club / Plus / Premium Stacks), for
+ * rows made before SKUs were set.
+ */
+export const MEMBERSHIP_TIER_SKUS = { CLUB: 'VP-MEM-CLUB', PLUS: 'VP-MEM-PLUS', PREMIUM: 'VP-MEM-PREMIUM' } as const
+export const LEGACY_PLAN_NAMES = { CLUB: 'Vitality Club', PLUS: 'Vitality Plus', PREMIUM: 'Vitality Premium Stacks' } as const
+
+/** The membership size for a tier: by SKU, then the current plan name, then the pre-rename name. */
+export function findMembershipVariant<V extends { name: string; sku?: string | null }>(
+  variants: V[],
+  tier: 'CLUB' | 'PLUS' | 'PREMIUM',
+  planName: string,
+): V | undefined {
+  return (
+    variants.find((v) => v.sku === MEMBERSHIP_TIER_SKUS[tier]) ??
+    variants.find((v) => v.name === planName) ??
+    variants.find((v) => v.name === TIER_BENEFITS[tier].planName) ??
+    variants.find((v) => v.name === LEGACY_PLAN_NAMES[tier])
+  )
+}
 
 /** The paid tiers, cheapest first. */
 export const PAID_TIERS = ['CLUB', 'PLUS', 'PREMIUM'] as const
@@ -113,9 +136,13 @@ export interface TierBenefit {
 /** The membership page's built-in perks per tier (the store copy as shipped). */
 export const DEFAULT_TIER_PERKS: Record<TierKey, string[]> = {
   NONE: [],
-  CLUB: ['First access to new product drops', 'Members-only monthly discount drops', 'Members-only newsletter', 'Priority support'],
-  PLUS: ['Free sample list — first picks of new releases', 'Access to newest research compounds', 'Peptide care package each shipment'],
-  PREMIUM: ['We roll the red tape — concierge service', 'Exclusive premium-only stacks', 'Direct line to the team'],
+  CLUB: [
+    'VP community and member directory: meet complementary businesses and build deals as your network grows',
+    'Full access to the VP Classroom: courses and FAQs',
+    'Monthly live Q&A with Kevin Bay, health advocate and professional sports trainer',
+  ],
+  PLUS: ['Plus-only promos and member drops', 'Foundations course and a custom remote training program'],
+  PREMIUM: ['Elite-only promos and first pick of partner deals', 'Coaching call with Kevin twice a month', 'Custom nutrition planning and tracking'],
 }
 export const TIER_PERKS_MAX = 12
 export const TIER_PERK_MAX_CHARS = 120

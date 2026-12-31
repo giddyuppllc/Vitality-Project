@@ -10,7 +10,7 @@ import { setProductStatus } from '@/lib/products'
 import { z } from 'zod'
 import { recordReferral } from '@/lib/vip/referrals'
 import { getTierBenefit, getTierLabels } from '@/lib/tier-benefits'
-import { TIER_BENEFITS, tierPlanName } from '@/lib/membership-tiers'
+import { MEMBERSHIP_TIER_SKUS, findMembershipVariant, tierPlanName } from '@/lib/membership-tiers'
 
 // Customer signs up for a membership tier. We create the Membership row in
 // PENDING_PAYMENT status, an unpaid Zelle invoice Order tagged as a
@@ -22,11 +22,7 @@ const subscribeSchema = z.object({
   ref: z.string().max(40).optional(),
 })
 
-const TIER_SKUS: Record<'CLUB' | 'PLUS' | 'PREMIUM', string> = {
-  CLUB: 'VP-MEM-CLUB',
-  PLUS: 'VP-MEM-PLUS',
-  PREMIUM: 'VP-MEM-PREMIUM',
-}
+const TIER_SKUS = MEMBERSHIP_TIER_SKUS
 
 const MEMBERSHIP_PRODUCT_SLUG = 'vitality-membership'
 
@@ -65,13 +61,15 @@ async function ensureMembershipVariant(tier: 'CLUB' | 'PLUS' | 'PREMIUM', planNa
   // Found by SKU (stable), not by name: the tier's name is admin-editable,
   // so a rename updates the variant's name instead of making a second one.
   // Rows made before this change are matched by their old built-in name.
-  const existingVariant =
-    (await prisma.productVariant.findFirst({ where: { productId: product.id, sku: TIER_SKUS[tier] } })) ??
-    (await prisma.productVariant.findFirst({ where: { productId: product.id, name: TIER_BENEFITS[tier].planName } }))
+  const existingVariant = findMembershipVariant(
+    await prisma.productVariant.findMany({ where: { productId: product.id } }),
+    tier,
+    planName,
+  )
   const variant = existingVariant
     ? await prisma.productVariant.update({
         where: { id: existingVariant.id },
-        data: { price: benefits.monthlyPriceCents, name: planName },
+        data: { price: benefits.monthlyPriceCents, name: planName, sku: TIER_SKUS[tier] },
       })
     : await prisma.productVariant.create({
         data: {

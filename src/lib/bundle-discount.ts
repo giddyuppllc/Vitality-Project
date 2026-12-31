@@ -1,15 +1,12 @@
 /**
  * Volume bundle discount for peptide cart items — applies to everyone.
  *
- * Tiers (counted by qualifying-item quantity, including peptides bought
- * as part of a stack which are exploded into individual line items):
- *   2  items → 5%   off the qualifying-item subtotal
- *   3  items → 10%  off
- *   4+ items → 15%  off
+ * Built-in tier (counted by qualifying-item quantity, including peptides
+ * bought as part of a stack which are exploded into individual line items):
+ *   3+ items → 25% off the qualifying-item subtotal
  *
- * Subscribers (CLUB / PLUS / PREMIUM) ALSO get their permanent member
- * discount on top of this — stacked at checkout, not double-applied
- * here. See lib/membership.ts for that.
+ * Active members get member pricing instead; the tiers apply to them only
+ * when the admin turns on VolumeConfig.membersToo (lib/pricing).
  *
  * Qualifying categories: actual peptides only.
  * Excluded: stacks-as-SKU (already bundled), supplies (consumables).
@@ -23,6 +20,7 @@ export const QUALIFYING_CATEGORY_SLUGS = [
   'sexual-health',
   'body-composition',
   'metabolism',
+  'growth-performance',
   'topicals',
   'oral',
 ] as const
@@ -58,18 +56,21 @@ export interface VolumeConfig {
   tiers: Tier[]
   /** Category slugs whose units count. */
   qualifyingCategorySlugs: string[]
+  /**
+   * false (the default): active members do not get the volume tiers or a
+   * stack's set price on top of their member pricing, which already beats
+   * what a retail shopper pays for a bundle (the owner's call, 2026-12-30).
+   * true: members get both, as before.
+   */
+  membersToo: boolean
 }
 
-// Single tier table — applies to everyone. Subscribers stack their
-// permanent member discount (5/10/15% by CLUB/PLUS/PREMIUM) on top
-// at checkout, not in this calc.
+// Single tier table for retail shoppers. Members keep their member pricing
+// and, unless membersToo is on, get no volume % on top (lib/pricing).
 export const DEFAULT_VOLUME_CONFIG: VolumeConfig = {
-  tiers: [
-    { atLeast: 4, pct: 15 },
-    { atLeast: 3, pct: 10 },
-    { atLeast: 2, pct: 5 },
-  ],
+  tiers: [{ atLeast: 3, pct: 25 }],
   qualifyingCategorySlugs: [...QUALIFYING_CATEGORY_SLUGS],
+  membersToo: false,
 }
 
 const byBest = (tiers: Tier[]) => [...tiers].sort((a, b) => b.atLeast - a.atLeast)

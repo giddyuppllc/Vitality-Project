@@ -28,7 +28,7 @@ describe('membership page claims come from the tiers checkout uses', () => {
 
   it('has no hand-typed figures: up-to %, prices, per-tier discounts', () => {
     expect(page).not.toMatch(/up to \d+\s*%/i)
-    expect(page).toContain('Up to {claims.maxDiscountPct}% off')
+    expect(page).not.toMatch(/\d+% off|% permanent discount|bacteriostatic|BAC water/i)
     expect(page).not.toMatch(/price: '\$\d+'/)
     expect(page).not.toMatch(/Club 5%|Plus 10%|Premium 15%/)
   })
@@ -36,14 +36,17 @@ describe('membership page claims come from the tiers checkout uses', () => {
   it('at the defaults the page reads exactly as before', () => {
     const plans = buildPlans(live())
     expect(plans.map((p) => p.price)).toEqual(['$25', '$150', '$250'])
-    expect(plans[0].features[0]).toBe('5% permanent discount on every order')
-    expect(plans[1].features).toContain('1 free peptide coupon every month')
-    expect(plans[2].features).toContain('3 free peptides every month')
+    expect(plans[0].features[0]).toBe('Vital tier pricing with participating partners')
+    expect(plans[0].features).toContain('Member-exclusive supplies and promos')
+    expect(plans[1].features).toContain('1 free product voucher every month')
+    expect(plans[2].features).toContain('3 free product vouchers every month, some restrictions apply')
+    // supplies are shown once (lowest tier), and never named on the tier cards
+    expect(plans.flatMap((p) => p.features).filter((f) => f === 'Member-exclusive supplies and promos')).toHaveLength(1)
+    expect(plans.flatMap((p) => p.features).join(' ')).not.toMatch(/BAC|bacteriostatic|% (permanent )?discount|% off/i)
     const terms = buildTerms(live())
-    expect(terms.discounts).toBe('Club 5%, Plus 10%, Premium 15%')
-    expect(terms.credits).toBe('Plus includes 1 free peptide credit per paid cycle; Premium includes 3')
-    expect(terms.shipping).toBe('Plus and Premium')
-    expect(terms.bottom).toBe('Discounts on every order. Free bac water + syringes on Plus. 1–3 free peptides each cycle on Plus / Premium. Cancel anytime.')
+    expect(terms.credits).toBe('Vital Plus includes 1 free product voucher per paid cycle; Vital Elite includes 3')
+    expect(terms.shipping).toBe('Vital Plus and Vital Elite')
+    expect(terms.bottom).toBe('Tier pricing on every order. Member-exclusive supplies from Vital up. Free product vouchers every month on Vital Plus and Vital Elite. Cancel anytime.')
   })
 
   it('follows an admin edit, and hides a tier closed to signups', () => {
@@ -51,7 +54,6 @@ describe('membership page claims come from the tiers checkout uses', () => {
     const plans = buildPlans(tiers)
     expect(plans.map((p) => p.tier)).toEqual(['PLUS', 'PREMIUM'])
     expect(plans[1].price).toBe('$275')
-    expect(plans[1].features).toContain('20% permanent discount')
-    expect(membershipClaims(tiers)).toEqual({ maxDiscountPct: 20, freeShippingTiers: 'Plus and Premium Stacks' })
+    expect(membershipClaims(tiers)).toEqual({ maxDiscountPct: 20, freeShippingTiers: 'Vital Plus and Vital Elite' })
   })
 })

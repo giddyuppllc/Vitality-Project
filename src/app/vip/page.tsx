@@ -76,10 +76,16 @@ export default async function VipLanding() {
     { label: 'Workouts, habits & check-ins', cells: { CLUB: true, PLUS: true, PREMIUM: true } },
     { label: 'Points for learning', cells: { CLUB: true, PLUS: true, PREMIUM: true } },
     { label: 'Store credit on the 1st', cells: { CLUB: credits.CLUB ? usd(credits.CLUB) : false, PLUS: credits.PLUS ? usd(credits.PLUS) : false, PREMIUM: credits.PREMIUM ? usd(credits.PREMIUM) : false } },
+    { label: 'Tier pricing at vitalityproject.global', cells: { CLUB: true, PLUS: true, PREMIUM: true } },
     {
-      label: 'Member pricing at vitalityproject.global',
-      cells: { CLUB: `${TIER_BENEFITS.CLUB.permanentDiscountPct}%`, PLUS: `${TIER_BENEFITS.PLUS.permanentDiscountPct}%`, PREMIUM: `${TIER_BENEFITS.PREMIUM.permanentDiscountPct}%` },
+      label: 'Free product vouchers every month',
+      cells: {
+        CLUB: TIER_BENEFITS.CLUB.freePeptideCreditsPerPeriod ? String(TIER_BENEFITS.CLUB.freePeptideCreditsPerPeriod) : false,
+        PLUS: TIER_BENEFITS.PLUS.freePeptideCreditsPerPeriod ? String(TIER_BENEFITS.PLUS.freePeptideCreditsPerPeriod) : false,
+        PREMIUM: TIER_BENEFITS.PREMIUM.freePeptideCreditsPerPeriod ? String(TIER_BENEFITS.PREMIUM.freePeptideCreditsPerPeriod) : false,
+      },
     },
+    { label: 'Member-exclusive supplies', cells: { CLUB: TIER_BENEFITS.CLUB.freeBacAndSyringes, PLUS: TIER_BENEFITS.PLUS.freeBacAndSyringes, PREMIUM: TIER_BENEFITS.PREMIUM.freeBacAndSyringes } },
     { label: 'Free shipping', cells: { CLUB: TIER_BENEFITS.CLUB.freeShipping, PLUS: TIER_BENEFITS.PLUS.freeShipping, PREMIUM: TIER_BENEFITS.PREMIUM.freeShipping } },
   ]
 
@@ -337,7 +343,7 @@ export default async function VipLanding() {
                     <span className="text-sm font-medium text-white/60"> / month</span>
                   </p>
                   <ul className="mt-5 flex-1 space-y-2.5 text-sm">
-                    {tierBullets(t, { monthlyCreditCents: credits[t], discountPct: b.permanentDiscountPct, freeShipping: b.freeShipping }, names, inclusions).map((x) => (
+                    {tierBullets(t, { monthlyCreditCents: credits[t], discountPct: b.permanentDiscountPct, freeShipping: b.freeShipping, vouchers: b.freePeptideCreditsPerPeriod }, names, inclusions).map((x) => (
                       <li key={x} className="flex gap-2.5 text-white/80">
                         <Check className={cn('mt-0.5 h-4 w-4 shrink-0', premium ? 'vip-gold' : 'text-brand-300')} aria-hidden="true" />
                         {x}

@@ -122,14 +122,16 @@ describe('stack & bundle set pricing (pure)', () => {
     expect(previewSetPrice({ pricing: 'VOLUME', discountPct: null, setPriceCents: null }, 9000)).toEqual({ payCents: 9000, offCents: 0 })
   })
 
-  it('volume tiers: the built-in table is unchanged; a custom table and category list apply', () => {
+  it('volume tiers: the built-in table is 3+ items for 25% (retail only); a custom table and category list apply', () => {
     const items = [{ productId: 'x', categorySlug: 'repair-recovery', price: 1000, quantity: 3 }]
-    expect(calculateBundleDiscount(items).discountPct).toBe(10)
-    expect(calculateBundleDiscount(items, { config: DEFAULT_VOLUME_CONFIG }).discountCents).toBe(300)
-    expect(calculateBundleDiscount([{ ...items[0], categorySlug: 'growth-performance' }]).discountPct).toBe(0)
-    const custom = { tiers: [{ atLeast: 2, pct: 8 }], qualifyingCategorySlugs: ['growth-performance'] }
+    expect(calculateBundleDiscount(items).discountPct).toBe(25)
+    expect(calculateBundleDiscount(items, { config: DEFAULT_VOLUME_CONFIG }).discountCents).toBe(750)
+    expect(calculateBundleDiscount([{ ...items[0], quantity: 2 }]).discountPct).toBe(0)
+    expect(calculateBundleDiscount([{ ...items[0], categorySlug: 'growth-performance' }]).discountPct).toBe(25)
+    expect(DEFAULT_VOLUME_CONFIG.membersToo).toBe(false)
+    const custom = { tiers: [{ atLeast: 2, pct: 8 }], qualifyingCategorySlugs: ['growth-performance'], membersToo: false }
     expect(calculateBundleDiscount([{ ...items[0], categorySlug: 'growth-performance' }], { config: custom }).discountPct).toBe(8)
-    expect(calculateBundleDiscount(items, { config: { tiers: [], qualifyingCategorySlugs: [] } }).discountCents).toBe(0)
+    expect(calculateBundleDiscount(items, { config: { tiers: [], qualifyingCategorySlugs: [], membersToo: false } }).discountCents).toBe(0)
   })
 })
 
@@ -338,7 +340,7 @@ describe('membership tiers: perks and price changes for existing members', () =>
       create: { slug: 'vitality-membership', name: 'Vitality Membership', description: 'zz', price: 2500, status: 'DRAFT' },
     })
     const mp = await prisma.product.findUniqueOrThrow({ where: { slug: 'vitality-membership' }, include: { variants: true } })
-    const planName = labels.label === 'Plus' ? 'Vitality Plus' : labels.label
+    const planName = labels.label === 'Vital Plus' ? 'Vital Plus Membership' : labels.label
     if (!mp.variants.some((v) => v.name === planName)) await prisma.productVariant.create({ data: { productId: mp.id, name: planName, price: 15000 } })
     expect((await monthlyGET(req('http://x/api/cron/membership-monthly'))).status).toBe(200)
     const renewed = await prisma.membership.findUniqueOrThrow({ where: { id: m.id } })

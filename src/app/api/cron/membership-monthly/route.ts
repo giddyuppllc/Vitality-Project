@@ -5,7 +5,7 @@ import { notifyEmail } from '@/lib/notify'
 import { membershipInvoice } from '@/lib/email-templates'
 import { getZelleIdentity } from '@/lib/zelle'
 import { getTierBenefits, getTierLabels } from '@/lib/tier-benefits'
-import { tierPlanName } from '@/lib/membership-tiers'
+import { findMembershipVariant, tierPlanName } from '@/lib/membership-tiers'
 import { generateOrderNumber } from '@/lib/utils'
 import { trackCronRun } from '@/lib/cron-tracker'
 
@@ -144,7 +144,7 @@ async function doRun() {
       continue
     }
 
-    const variant = product.variants.find((v) => v.name === planLabel)
+    const variant = findMembershipVariant(product.variants, tierKey, planLabel)
     if (!variant) {
       failed += 1
       results.push({

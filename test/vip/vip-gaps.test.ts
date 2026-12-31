@@ -351,7 +351,7 @@ describe('My membership page', () => {
     expect(out).toContain('data-testid="membership-card"')
     expect(out).toContain('data-testid="clubhouse-inclusions"')
     expect(out).toContain('data-testid="store-perks"')
-    expect(out).toContain('member pricing on every order')
+    expect(out).toContain('tier pricing with participating partners on every order')
     expect(out).toContain('data-testid="level-PREMIUM"')
     expect(out).not.toContain('data-testid="level-PLUS"')
     expect(out).not.toContain('data-testid="level-CLUB"')

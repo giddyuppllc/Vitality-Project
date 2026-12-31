@@ -59,8 +59,8 @@ export default async function AccountMembershipPage() {
           <Sparkles className="w-12 h-12 mx-auto text-white/15 mb-4" />
           <h2 className="text-xl font-bold mb-2">No active membership</h2>
           <p className="text-white/40 mb-6 max-w-md mx-auto">
-            Join The Vitality Project to unlock permanent discounts{bacTiers ? `, free BAC water on ${bacTiers}` : ''}, and
-            free peptides each cycle.
+            Join The Vitality Project to unlock tier pricing with participating partners{bacTiers ? `, member-exclusive supplies on ${bacTiers}` : ''}, and
+            free product vouchers every month.
           </p>
           <Link
             href="/membership"

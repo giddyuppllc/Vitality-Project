@@ -246,7 +246,7 @@ describe('GET /api/membership/pricing — member prices are per shopper, never s
     setSession(m)
     const res = await get()
     expect(res.headers.get('cache-control')).toBe('private, no-store')
-    expect(await res.json()).toEqual({ isMember: true, discountPct: 10, tierLabel: 'Plus' })
+    expect(await res.json()).toEqual({ isMember: true, discountPct: 10, tierLabel: 'Vital Plus' })
   })
 
   it('a guest, a non-member and a lapsed member get regular prices', async () => {
